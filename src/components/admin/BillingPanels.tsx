@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Check, CheckCircle2, ChevronRight, CreditCard, FileDown, FileText, Sparkles, ChevronsUpDown, Gift } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import { cop as fmt } from "@/lib/money";
-import { annualPrice, daysLeft, DEFAULT_PRICING, listName, listPrice, modulesMonthly, monthlyAmount, needsReminder, normalizeMode, packApplies, planById, planFeatures, planLabel, SITE_MODE_LABEL, type PeriodKind } from "@/lib/billing";
+import { daysLeft, DEFAULT_PRICING, modulesMonthly, monthlyAmount, needsReminder, normalizeMode, planById, planLabel, type PeriodKind } from "@/lib/billing";
 import { MODULE_INFO } from "@/lib/pos";
-import { promoBenefit, promoPrice } from "@/lib/promos";
-import { today } from "@/lib/service";
+import { promoPrice } from "@/lib/promos";
 import { getBilling, startPayment, confirmPayment } from "@/lib/billing.functions";
 import { useBrand } from "@/lib/brand-context";
 import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, providerWa, type AccountKey } from "@/lib/provider";
+import { PlanBuilder } from "@/components/admin/PlanBuilder";
 import nequiLogo from "@/assets/pay-nequi.png";
 import bancoLogo from "@/assets/pay-bancolombia.png";
 import daviLogo from "@/assets/pay-daviplata.png";
@@ -26,111 +26,9 @@ const dateEs = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDa
 const METHOD: Record<string, string> = { wompi: "Wompi", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata", efectivo: "Efectivo", transferencia: "Transferencia", promocion: "Promoción" };
 const STATUS: Record<string, string> = { paid: "Pagado", pending: "Pendiente", failed: "Rechazado" };
 
-function useBilling() {
+export function useBilling(enabled = true) {
   const get = useServerFn(getBilling);
-  return useQuery({ queryKey: ["billing"], queryFn: () => get() });
-}
-
-const LIMIT: Record<string, { cuentas: number; sedes: number }> = { esencial: { cuentas: 0, sedes: 1 }, pro: { cuentas: 4, sedes: 1 }, multi: { cuentas: 4, sedes: 99 }, ar: { cuentas: 0, sedes: 1 } };
-const pc = "rounded-xl border border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-[color-mix(in_oklab,var(--background)_82%,transparent)]";
-const pill = "w-full rounded-full bg-primary py-3 text-base font-bold text-primary-foreground shadow-[0_8px_20px_-10px_var(--primary)] transition hover:brightness-110 disabled:opacity-50";
-
-function Bar({ label, used, max }: { label: string; used: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, (used / max) * 100) : 0;
-  return (
-    <div>
-      <div className="flex justify-between text-sm"><span>{label}</span><span>{used} / {max >= 99 ? "ilimitadas" : max}</span></div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-[color-mix(in_oklab,var(--foreground)_12%,transparent)]"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
-}
-
-export function SubscriptionPanel({ onRenew }: { onRenew?: () => void }) {
-  const { name: brandName } = useBrand();
-  const q = useBilling();
-  const sub = q.data?.sub;
-  if (q.isLoading) return <section className={box}>Cargando…</section>;
-  if (q.isError) return <section className={box}>No se pudieron cargar los pagos. <button onClick={() => q.refetch()}>Reintentar</button></section>;
-  if (!sub) return <section className={box}>No hay una suscripción registrada.</section>;
-  const pr = q.data?.pricing ?? DEFAULT_PRICING, provider = q.data?.provider ?? DEFAULT_PROVIDER;
-  const plan = planById(sub.plan, pr), left = daysLeft(sub.paid_until), lim = LIMIT[plan.id]!;
-  const maxAccounts = plan.id === "esencial" ? 0 : (q.data?.maxAccounts ?? lim.cuentas);
-  const mods = q.data?.modules, pack = packApplies(mods, pr);
-  const mode = normalizeMode(sub.plan, sub.site_mode), bonus = !!sub.landing_bonus && mode === "full";
-  const features = planFeatures(sub.plan, mode, pr);
-  const ask = (name: string) => window.open(providerWa(provider, `Hola, quiero cambiar el plan de ${brandName} a ${name}.`), "_blank");
-  const options = pr.plans.filter((p) => !p.soon);
-  const ar = pr.plans.find((p) => p.soon);
-  const free = q.data?.payments.find((p) => p.method === "promocion" && p.status === "paid" && (p.period_end ?? "") >= today());
-  return (
-    <section className="space-y-4 rounded-b-2xl rounded-tr-2xl border bg-card/40 p-3 sm:p-4">
-      <div className="flex items-start justify-between gap-3 px-2 pt-1">
-        <div><h2 className="text-3xl text-[var(--amber)]">Mi suscripción</h2><p className="text-muted-foreground">Gestiona el plan de tu restaurante</p></div>
-        <div className="text-right"><p className="text-sm">Renueva en</p><p className="text-2xl font-bold text-[var(--amber)]" style={head}>{Math.max(left, 0)} días</p></div>
-      </div>
-      {(free || !!q.data?.promos.length) && <div className={`${pc} grid gap-3 p-5`}>
-        {free && <p className="flex items-start gap-3"><Gift size={20} className="mt-0.5 shrink-0 text-[var(--amber)]" /><span className="min-w-0"><b>{free.concept}</b><br /><span className="text-sm">Promoción aplicada: vas gratis hasta el {dateEs(free.period_end!)}.</span></span></p>}
-        {q.data?.promos.map((p) => <p key={p.id} className="flex items-start gap-3"><Gift size={20} className="mt-0.5 shrink-0 text-[var(--amber)]" /><span className="min-w-0"><b>{p.name}</b><br /><span className="text-sm">{promoBenefit(p)}. Disponible hasta el {dateEs(p.to)}. {p.kind === "percent" ? "Se aplica al pagar, si supera el descuento del período." : <a className="font-semibold underline" href={providerWa(provider, `Hola, quiero activar la promoción «${p.name}» de ${brandName}.`)} target="_blank" rel="noopener noreferrer">Activarla por WhatsApp</a>}</span></span></p>)}
-      </div>}
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <div className={`${pc} flex flex-wrap justify-between gap-4 p-5`}>
-          <div>
-            <p className="text-sm text-muted-foreground">Plan actual</p>
-            <h3 className="text-2xl normal-case tracking-normal">{planLabel(sub.plan, mode, pr)}</h3>
-            <p className="text-sm">{plan.desc}</p>
-            <p className="mt-1 text-sm">Modalidad: <b>{SITE_MODE_LABEL[mode]}</b></p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <span className="inline-block rounded-md bg-[oklch(0.5_0.13_150)] px-2.5 py-0.5 text-sm font-semibold text-white">{left >= 0 ? "Activo" : "Vencido"}</span>
-              {bonus && <span className="inline-block rounded-md bg-[var(--gold)] px-2.5 py-0.5 text-sm font-semibold text-[#141110]">Landing de regalo</span>}
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-sm uppercase text-muted-foreground">Plan</p>
-            <p><span className="text-3xl font-bold text-[var(--amber)]" style={head}>{fmt(annualPrice(sub.plan, mode, bonus, pr))}</span> <span className="text-sm">/ año</span></p>
-            {bonus && <p className="text-sm text-muted-foreground line-through">{fmt(annualPrice(sub.plan, mode, false, pr))} / año</p>}
-            {plan.monthly > 0 && <p className="text-sm font-semibold">+ {fmt(plan.monthly)} / mes servidor y mantenimiento</p>}
-            {modulesMonthly(mods, pr) > 0 && <p className="text-sm font-semibold">+ {fmt(modulesMonthly(mods, pr))} / mes módulos: {[...(pack ? [`${pr.pack.name} ${fmt(pr.pack.price)}`] : []), ...MODULE_INFO.filter((m) => mods?.[m.key] && !(pack && pr.pack.modules.includes(m.key))).map((m) => `${m.name} ${fmt(pr.modules[m.key].price)}`)].join(" · ")}</p>}
-          </div>
-        </div>
-        <div className={`${pc} space-y-3 p-5`}>
-          <p className="text-sm text-muted-foreground">Consumo del plan</p>
-          <Bar label="Cuentas" used={q.data?.cuentas ?? 0} max={maxAccounts} />
-          <Bar label="Platos en la carta" used={MENU.reduce((n, c) => n + c.items.length, 0)} max={MENU.reduce((n, c) => n + c.items.length, 0)} />
-          <Bar label="Sedes" used={1} max={lim.sedes} />
-        </div>
-      </div>
-      <div className={`${pc} p-5`}>
-        <h3 className="text-xl normal-case tracking-normal">Incluido en tu plan</h3>
-        <p className="mb-3 text-sm text-muted-foreground">{features.length} funciones activas en tu restaurante</p>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((f) => <div key={f} className="flex items-center gap-2 rounded-md border border-[color-mix(in_oklab,var(--foreground)_16%,transparent)] px-3 py-2"><Check size={16} className="shrink-0 text-primary" />{f}</div>)}
-        </div>
-      </div>
-      <div className={`${pc} px-5 py-4`}>
-        <h3 className="text-xl normal-case tracking-normal">Cambiar de plan</h3>
-        <p className="text-sm text-muted-foreground">Elige el plan que mejor se adapte a tu restaurante. Alojado en el servidor de {provider.name}.</p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {options.map((p) => {
-          const on = p.id === plan.id;
-          const higher = pr.plans.findIndex((x) => x.id === p.id) > pr.plans.findIndex((x) => x.id === plan.id);
-          return (
-            <div key={p.id} className={`${pc} flex flex-col p-6 ${on ? "border-2 border-primary shadow-[0_0_30px_-12px_var(--primary)]" : ""}`}>
-              {on && <span className="mb-2 self-start rounded-md bg-primary/20 px-2.5 py-0.5 text-sm font-semibold text-[var(--amber)]">Plan actual</span>}
-              <h3 className="text-2xl normal-case tracking-normal">{listName(p)}</h3>
-              <p className="mt-3"><span className="text-3xl font-bold text-[var(--amber)] sm:text-4xl" style={head}>{fmt(listPrice(p))}</span> <span>/ año</span></p>
-              <p className="mb-4 mt-1 text-sm font-semibold text-muted-foreground">{p.note}</p>
-              <ul className="mb-6 flex-1 space-y-2">
-                {p.features.map((f) => <li key={f} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-primary" />{f}</li>)}
-              </ul>
-              <button className={pill} onClick={() => on ? onRenew?.() : ask(listName(p))}>{on ? "Renovar" : higher ? "Actualizar" : "Elegir plan"}</button>
-            </div>
-          );
-        })}
-      </div>
-      {ar && <p className="flex items-center gap-2 px-2 text-sm text-muted-foreground"><Sparkles size={16} className="text-[var(--amber)]" />{ar.name}: Próximamente.</p>}
-    </section>
-  );
+  return useQuery({ queryKey: ["billing"], queryFn: () => get(), enabled });
 }
 
 async function invoicePdf(p: any, planName: string, client: string, provider: string) {
@@ -161,6 +59,15 @@ const shortDate = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocal
 const shortNoYear = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("es-CO", { day: "numeric", month: "short" }).replace(/\./g, "").replace(/ de /g, " ");
 type SortKey = "date" | "concept" | "period" | "method" | "reference" | "amount";
 
+/** Plan, modules and price of the restaurant. The client adds or removes what it needs. */
+export function SubscriptionPanel({ onRenew }: { onRenew: () => void }) {
+  const q = useBilling();
+  if (q.isLoading) return <section className={box}>Cargando…</section>;
+  if (q.isError || !q.data) return <section className={box}>No se pudo cargar tu suscripción. <button type="button" className="underline" onClick={() => void q.refetch()}>Reintentar</button></section>;
+  if (!q.data.sub) return <section className={box}>No hay una suscripción registrada.</section>;
+  return <PlanBuilder data={{ ...q.data, sub: q.data.sub }} onRenew={onRenew} />;
+}
+
 export function PaymentsPanel() {
   const { name: brandName } = useBrand();
   const q = useBilling();
@@ -173,7 +80,7 @@ export function PaymentsPanel() {
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<{ k: SortKey; asc: boolean }>({ k: "date", asc: false });
   const pay = useMutation({
-    mutationFn: (method: "wompi" | AccountKey) => start({ data: { kind, method, origin: window.location.origin, amount: amountFor(kind) } }),
+    mutationFn: (method: "wompi" | AccountKey) => start({ data: { kind, method, amount: amountFor(kind) } }),
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.error); if ("changed" in r) void qc.invalidateQueries({ queryKey: ["billing"] }); return; }
       qc.invalidateQueries({ queryKey: ["billing"] });
@@ -190,7 +97,7 @@ export function PaymentsPanel() {
   const plan = planById(sub.plan, pr);
   const label = planLabel(sub.plan, normalizeMode(sub.plan, sub.site_mode), pr);
   const left = daysLeft(sub.paid_until);
-  const monthly = monthlyAmount(sub.plan, 0, modulesMonthly(q.data?.modules, pr), pr);
+  const monthly = monthlyAmount(sub.plan, Number(sub.extra_branches ?? 0), modulesMonthly(q.data?.modules, pr), pr);
   const priceFor = (k: PeriodKind) => promoPrice(k, monthly, pr, q.data?.promos ?? []);
   const amountFor = (k: PeriodKind) => priceFor(k).amount;
   const offer = (k: PeriodKind) => { const x = priceFor(k); return x.promo ? `${x.promo.name}: ${x.percent}% de descuento (antes ${fmt(x.base)})` : x.percent ? `${x.percent}% de descuento` : undefined; };
@@ -214,6 +121,7 @@ export function PaymentsPanel() {
     );
   };
   const cols: [SortKey, string][] = [["date", "Fecha"], ["concept", "Concepto"], ["period", "Periodo"], ["method", "Método"], ["reference", "Referencia"], ["amount", "Monto"]];
+  if (q.data?.service.state !== "active") return <section className={box}><h2 className="text-xl">Aún no tienes un plan activo</h2><p>Elige tu plan en «Suscripción». Las renovaciones y tus comprobantes aparecerán aquí.</p></section>;
   return (
     <section className="payx space-y-4 rounded-b-2xl rounded-tr-2xl border bg-card/40 p-3 sm:p-4">
       {monthly === 0 ? <div className="pcard p-5">Tu plan {label} es de pago único anual; vence el {shortDate(sub.cycle_end)}.</div> : (
@@ -274,13 +182,13 @@ export function PaymentsPanel() {
           <div className="flex items-start gap-3 rounded-lg border border-[color-mix(in_oklab,var(--wa)_45%,transparent)] bg-[color-mix(in_oklab,var(--wa)_10%,transparent)] p-4">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--wa)]"><Check size={18} strokeWidth={3} className="text-white" /></span>
             <div><p className="text-base font-semibold text-[color-mix(in_oklab,var(--wa)_65%,var(--foreground))]">La activación se realiza de inmediato una vez confirmado el pago.</p>
-              <p className="text-sm text-muted-foreground">Los pagos manuales se revisan por el desarrollador. Wompi confirma automáticamente cuando esté activado.</p></div>
+              <p className="text-sm text-muted-foreground">Las transferencias las revisamos nosotros; los pagos con Wompi se confirman solos.</p></div>
           </div>
         </div>
       </div>
       )}
 
-      {notice && <div className="pcard p-4"><p>El pago quedó pendiente de revisión.</p><a className="btn-wa mt-3" href={notice} target="_blank" rel="noopener noreferrer">Avisar al desarrollador por WhatsApp</a></div>}
+      {notice && <div className="pcard p-4"><p>El pago quedó pendiente de revisión.</p><a className="btn-wa mt-3" href={notice} target="_blank" rel="noopener noreferrer">Avisar por WhatsApp</a></div>}
       <div className="pcard min-w-0 p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-3 text-xl"><FileText size={24} strokeWidth={1.5} className="shrink-0 text-[var(--amber)]" />Historial de pagos</h2>

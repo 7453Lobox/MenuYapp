@@ -1,24 +1,32 @@
-import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
-import { useBrand } from "@/lib/brand-context";
+import { Logo } from "@/components/app/Pages";
+import { PasswordField } from "@/components/admin/PasswordField";
 import { appClient } from "@/lib/app-client";
 import type { LockInfo } from "@/lib/service";
+import type { MyRestaurant } from "@/lib/session.server";
+import { PROVIDER_NAME, signInOptions, type Provider } from "@/lib/social";
 
 const email = z.string().trim().email("Correo no válido").max(255);
+const ICON: Record<Provider, ReactNode> = {
+  google: <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8L20 3.1A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" /></svg>,
+  facebook: <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z" /></svg>,
+  apple: <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M17.1 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3.1 2.5 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.7-4zM14.7 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z" /></svg>,
+};
+export const useSignInOptions = () => useQuery({ queryKey: ["sign-in"], queryFn: () => signInOptions(), staleTime: Infinity });
 
-export function LoginForm({ onLocked }: { onLocked: (lock: LockInfo) => void }) {
-  const { name, logoSrc } = useBrand();
-  const [mode, setMode] = useState<"in" | "forgot">("in");
-  const [mail, setMail] = useState("");
-  const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
+/** Buttons of the providers that are set up; nothing when there are none. */
+export function SocialButtons({ next, label = "Continuar con" }: { next: string; label?: string }) {
+  const list = useSignInOptions().data?.providers ?? [];
+  if (!list.length) return null;
+  return <div className="grid gap-2">{list.map((p) => <a key={p} className="social-btn" href={`/api/auth/${p}?next=${encodeURIComponent(next)}`}>{ICON[p]} {label} {PROVIDER_NAME[p]}</a>)}</div>;
+}
 
-  useEffect(() => { try { const t = localStorage.getItem("hw-theme"); if (t) document.documentElement.dataset["theme"] = t; } catch { /* ignore */ } }, []);
-
+/** Sign in to the platform, or to one restaurant when it shows its brand. */
+export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { name: string; logoSrc: string } | undefined; next: string; onIn?: ((r: { superadmin: boolean; restaurants: MyRestaurant[] }) => void) | undefined; onLocked?: ((lock: LockInfo) => void) | undefined; footer?: ReactNode }) {
+  const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const m = email.safeParse(mail);
@@ -26,39 +34,29 @@ export function LoginForm({ onLocked }: { onLocked: (lock: LockInfo) => void }) 
     setBusy(true);
     try {
       if (mode === "forgot") {
-        const { error } = await appClient.auth.resetPasswordForEmail(m.data, { redirectTo: `${window.location.origin}/reset-password` });
+        const { error } = await appClient.auth.resetPasswordForEmail(m.data);
         if (error) throw error;
-        toast.success("Si el correo tiene acceso, te llegará un enlace para crear una nueva contraseña.");
-        setMode("in");
+        toast.success("Si el correo tiene una cuenta, te llegará un enlace para crear una nueva contraseña."); setMode("in");
       } else {
-        if (password.length < 6) { toast.error("Escribe tu contraseña"); return; }
-        const { error, locked } = await appClient.auth.signInWithPassword({ email: m.data, password });
-        if (error) throw error;
-        if (locked) onLocked(locked);
+        if (!password) { toast.error("Escribe tu contraseña"); return; }
+        const r = await appClient.auth.signInWithPassword({ email: m.data, password });
+        if (r.error) throw r.error;
+        if (r.locked) onLocked?.(r.locked); else onIn?.({ superadmin: !!r.superadmin, restaurants: r.restaurants ?? [] });
       }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo completar. Intenta de nuevo.");
-    } finally { setBusy(false); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "No se pudo completar. Intenta de nuevo."); } finally { setBusy(false); }
   };
-
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border bg-card p-7 shadow-2xl space-y-4">
-        <img src={logoSrc} alt={name} className="mx-auto h-28 w-28 object-contain" />
-        <h1 className="text-center text-2xl text-primary">Panel de administración</h1>
-        <p className="text-center text-sm text-muted-foreground">{mode === "in" ? "Inicia sesión con la cuenta que te dio el administrador." : "Escribe tu correo y te enviaremos un enlace para recuperar tu contraseña."}</p>
-        <input className="adm-field" type="email" placeholder="Correo" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} aria-label="Correo" />
-        {mode === "in" && (
-          <div className="relative">
-            <input className="adm-field !pr-10" type={show ? "text" : "password"} placeholder="Contraseña" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Contraseña" />
-            <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-          </div>
-        )}
-        <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : mode === "in" ? "Iniciar sesión" : "Enviar enlace"}</button>
-        <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => setMode(mode === "in" ? "forgot" : "in")}>
-          {mode === "in" ? "¿Olvidaste tu contraseña?" : "Volver a iniciar sesión"}
-        </button>
-        <Link to="/" className="block text-center text-sm text-primary">← Volver a la carta</Link>
+    <main className="auth-page">
+      <form onSubmit={submit} className="auth-card" noValidate>
+        {brand ? <div className="auth-brand">{brand.logoSrc && <img src={brand.logoSrc} alt="" />}<b>{brand.name}</b></div> : <a href="/" aria-label="MenuyApp, inicio"><Logo /></a>}
+        <h1>{mode === "in" ? (brand ? "Entra a tu panel" : "Bienvenido de nuevo") : "Recupera tu acceso"}</h1>
+        <p>{mode === "in" ? "Pedidos, carta y caja en un solo lugar." : "Escribe tu correo y te enviamos un enlace para crear una contraseña nueva."}</p>
+        {mode === "in" && <SocialButtons next={next} />}
+        <label>Correo<input className="adm-field" type="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} /></label>
+        {mode === "in" && <label>Contraseña<PasswordField value={password} onChange={setPassword} placeholder="Tu contraseña" autoComplete="current-password" /></label>}
+        <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : mode === "in" ? "Entrar" : "Enviar enlace"}</button>
+        <button type="button" className="auth-link" onClick={() => setMode(mode === "in" ? "forgot" : "in")}>{mode === "in" ? "¿Olvidaste tu contraseña?" : "Volver"}</button>
+        {footer}
       </form>
     </main>
   );

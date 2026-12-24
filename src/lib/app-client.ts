@@ -1,13 +1,14 @@
 import { access } from './access.functions';
 import type { AdminCategory, AdminItem } from './menu';
 import type { LockInfo } from './service';
+import type { MyRestaurant } from './session.server';
 const notify=(event:string)=>window.dispatchEvent(new CustomEvent('my-auth',{detail:event}));
 async function call(action: 'me'|'login'|'logout'|'forgot'|'adminMenu'|'saveMenu'|'deleteMenu'|'saveCategory'|'deleteCategory'|'sortMenu'|'stock',payload?:unknown) {return access({data:{action,payload}});}
 export const appClient = {
  auth: {
-  async getUser() {const r=await call('me');return {data:{user:'user' in r?r.user:null,locked:('locked' in r?r.locked:null) as LockInfo|null}};},
+  async getUser() {const r=await call('me');const me='restaurants' in r&&'canPay' in r?r:null;return {data:{user:'user' in r?r.user:null,locked:('locked' in r?r.locked:null) as LockInfo|null,canPay:!!me?.canPay,superadmin:!!me?.superadmin,restaurants:me?.restaurants??[]}};},
   onAuthStateChange(cb:(event:string,session:unknown)=>void) {const listener=()=>{void call('me').then(r=>cb('user' in r && r.user?'SIGNED_IN':'SIGNED_OUT','user' in r?r.user:null));};window.addEventListener('my-auth',listener);return {data:{subscription:{unsubscribe:()=>window.removeEventListener('my-auth',listener)}}};},
-  async signInWithPassword(p:{email:string;password:string}):Promise<{error:Error|null;locked?:LockInfo}> {try {const r=await call('login',p);if('locked' in r&&r.locked)return {error:null,locked:r.locked};notify('SIGNED_IN');return {error:null};}catch(e){return {error:e instanceof Error?e:new Error('No se pudo ingresar')}}},
+  async signInWithPassword(p:{email:string;password:string}):Promise<{error:Error|null;locked?:LockInfo;superadmin?:boolean;restaurants?:MyRestaurant[]}> {try {const r=await call('login',p);if('locked' in r&&r.locked)return {error:null,locked:r.locked};notify('SIGNED_IN');return {error:null,superadmin:'superadmin' in r&&!!r.superadmin,restaurants:'restaurants' in r?r.restaurants??[]:[]};}catch(e){return {error:e instanceof Error?e:new Error('No se pudo ingresar')}}},
   async signOut(){await call('logout');notify('SIGNED_OUT');},
   async resetPasswordForEmail(email:string,_options?:unknown){try{await call('forgot',{email});return {error:null};}catch(e){return {error:e instanceof Error?e:new Error('No se pudo completar')}}},
  },

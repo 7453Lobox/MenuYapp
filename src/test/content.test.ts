@@ -1,29 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { cleanDomain, CONTENT_TEXTS, DEFAULT_CONTENT, fillText, listText, normalizeContent, photoUrl, richParts } from "@/lib/content";
+import { DEFAULT_CONTENT, fillText, listText, normalizeContent, richParts } from "@/lib/content";
 import { DEFAULT_BRAND, handle, instagramError, normalizeBrand } from "@/lib/brand";
 import { orderCode, parseCode } from "@/lib/pos";
-import { defaultQrUrl, resolveQrUrl } from "@/lib/qr-url";
+import { TEMPLATES } from "@/templates/registry";
 
-describe("contenido de la landing", () => {
-  it("sin nada guardado usa los textos originales", () => {
+describe("contenido de la página", () => {
+  it("sin nada guardado usa los textos de la plantilla elegida", () => {
     expect(normalizeContent(null)).toEqual(DEFAULT_CONTENT);
-    expect(normalizeContent({ texts: { heroLead: "  ", railTitle: "Nuestros arroces" }, domain: "mal", prefix: "12" })).toEqual({ ...DEFAULT_CONTENT, texts: { ...CONTENT_TEXTS, railTitle: "Nuestros arroces" } });
+    expect(normalizeContent({ texts: { heroLead: "  ", featTitle: "Lo nuestro" }, prefix: "12" }).texts.featTitle).toBe("Lo nuestro");
+    expect(normalizeContent({ texts: { heroLead: "  " } }).texts.heroLead).toBe(DEFAULT_CONTENT.texts.heroLead);
+    for (const t of TEMPLATES) { const c = normalizeContent(null, t.id); expect(Object.values(c.texts).every(Boolean)).toBe(true); expect(c.photos.hero).toMatch(/^\/t\//); }
   });
   it("llena los datos de la marca y separa formato y listas", () => {
-    expect(fillText("Pide en {nombre}, {ciudad}: {telefono} {otro}", DEFAULT_BRAND)).toBe("Pide en Happy Wok, Barranquilla: 320 305 6948 {otro}");
+    const b = { ...DEFAULT_BRAND, name: "La Brasa", city: "Medellín", whatsapp: "573001234567" };
+    expect(fillText("Pide en {nombre}, {ciudad}: {telefono} {otro}", b)).toBe("Pide en La Brasa, Medellín: 300 123 4567 {otro}");
     expect(richParts("Hola **a** y *b*\nfin")).toEqual([{ t: "text", v: "Hola " }, { t: "b", v: "a" }, { t: "text", v: " y " }, { t: "em", v: "b" }, { t: "br" }, { t: "text", v: "fin" }]);
     expect(listText("a, b,, c ")).toEqual(["a", "b", "c"]);
   });
-  it("limpia el dominio y arma los enlaces", () => {
-    expect(cleanDomain(" https://Mi-Sitio.co/carta?x=1 ")).toBe("mi-sitio.co");
-    expect(defaultQrUrl("mi-sitio.co")).toBe("https://mi-sitio.co/carta");
-    expect(resolveQrUrl("/carta", undefined, "mi-sitio.co")).toEqual({ ok: true, url: "https://mi-sitio.co/carta" });
-    expect(resolveQrUrl("https://happywok.xatrix.co", undefined, "mi-sitio.co").ok).toBe(false);
-  });
-  it("usa la foto subida solo con una versión válida", () => {
-    const c = normalizeContent({ photos: { hero: "0123456789ab", step1: "../x" } });
-    expect(photoUrl(c, "hero", "/a.webp")).toBe("/api/site-photo?slot=hero&v=0123456789ab");
-    expect(photoUrl(c, "step1", "/a.webp")).toBe("/a.webp");
+  it("usa solo fotos propias y guarda el orden de las secciones", () => {
+    const c = normalizeContent({ photos: { hero: "/api/media/3/abc", step1: "https://malo.com/x.png" }, sections: [{ id: "visit", on: false }, { id: "visit", on: true }, { id: "nada", on: true }] });
+    expect(c.photos.hero).toBe("/api/media/3/abc");
+    expect(c.photos.step1).toBe(DEFAULT_CONTENT.photos.step1);
+    expect(c.sections[0]).toEqual({ id: "visit", on: false });
+    expect(c.sections).toHaveLength(7);
   });
 });
 describe("prefijo de los pedidos", () => {
@@ -39,9 +38,9 @@ describe("prefijo de los pedidos", () => {
 });
 describe("Instagram", () => {
   it("acepta usuario o enlace del perfil y rechaza otros sitios", () => {
-    for (const v of ["", "@happywokcol", "happywokcol", "https://www.instagram.com/happywokcol/?hl=es", "instagram.com/happywokcol"]) expect(instagramError(v)).toBe("");
+    for (const v of ["", "@mirestaurante", "mirestaurante", "https://www.instagram.com/mirestaurante/?hl=es", "instagram.com/mirestaurante"]) expect(instagramError(v)).toBe("");
     for (const v of ["https://facebook.com/x", "https://instagram.com.evil.com/x", "https://www.instagram.com/p/abc/", "dos palabras"]) expect(instagramError(v)).not.toBe("");
-    expect(handle("instagram.com/happywokcol")).toBe("happywokcol");
+    expect(handle("instagram.com/mirestaurante")).toBe("mirestaurante");
   });
   it("viene activado, con invitación", () => {
     expect(normalizeBrand({})).toMatchObject({ igQr: true, igText: "¡Síguenos en Instagram!" });

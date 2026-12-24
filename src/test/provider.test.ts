@@ -13,7 +13,7 @@ describe("Cobros y contacto", () => {
   });
   it("descarta datos inválidos y completa el indicativo", () => {
     const p = normalizeProvider({ name: "  ", whatsapp: "12", accounts: { bancolombia: { on: false, number: 5 } } });
-    expect([p.name, p.whatsapp]).toEqual(["Xatrix", "573022525442"]);
+    expect([p.name, p.whatsapp]).toEqual(["MenuyApp", "573022525442"]);
     expect(p.accounts.bancolombia).toEqual({ on: false, number: "", holder: "" });
     expect(normalizeProvider({ whatsapp: "311 222 3344" }).whatsapp).toBe("573112223344");
   });
@@ -23,7 +23,7 @@ describe("Cobros y contacto", () => {
     expect(providerWa(DEFAULT_PROVIDER, "a & b")).toBe("https://api.whatsapp.com/send?phone=573022525442&text=a%20%26%20b");
   });
   it("resumen de cambios y avisos", () => {
-    const b = normalizeProvider({ name: "Xatrix", whatsapp: "3112223344", accounts: { nequi: { on: true, number: "300", holder: "" }, bancolombia: { on: false }, daviplata: { on: false } } });
+    const b = normalizeProvider({ name: "MenuyApp", whatsapp: "3112223344", accounts: { nequi: { on: true, number: "300", holder: "" }, bancolombia: { on: false }, daviplata: { on: false } } });
     expect(providerDiff(DEFAULT_PROVIDER, DEFAULT_PROVIDER)).toEqual([]);
     expect(providerDiff(DEFAULT_PROVIDER, b)).toEqual(["WhatsApp: 302 252 5442 → 311 222 3344", "Nequi · cuenta: vacío → 300", "Bancolombia: se oculta", "Daviplata: se oculta"]);
     expect(providerWarnings(b)).toEqual([expect.stringMatching(/Nequi no tiene titular/)]);

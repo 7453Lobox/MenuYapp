@@ -34,7 +34,7 @@ describe("Planes y precios editables", () => {
     const p = custom((x) => { x.pack.price = 90000; });
     expect(packApplies(all, p)).toBe(true);
     expect(modulesMonthly(all, p)).toBe(90000);
-    expect(modulesMonthly({ ...all, facturacion: true }, p)).toBe(115000);
+    expect(modulesMonthly({ ...all, facturacion: true }, p)).toBe(125000);
     expect(modulesMonthly({ caja: true, cocina: true }, p)).toBe(80000);
     expect(packApplies({ caja: true }, custom((x) => { x.pack.modules = ["caja"]; }))).toBe(false);
   });
@@ -45,7 +45,7 @@ describe("Planes y precios editables", () => {
   });
   it("precios v5.2: módulos solo en Pro y Multi, y el paquete ahorra", () => {
     const m = DEFAULT_PRICING.modules;
-    expect([m.caja.price, m.cocina.price, m.mesero.price, m.domicilios.price, m.facturacion.price]).toEqual([43300, 36700, 32900, 27100, 25000]);
+    expect([m.caja.price, m.cocina.price, m.mesero.price, m.domicilios.price, m.facturacion.price]).toEqual([43300, 36700, 32900, 27100, 35000]);
     for (const x of Object.values(m)) expect(x.plans).toEqual(["pro", "multi"]);
     const sum = DEFAULT_PRICING.pack.modules.reduce((s, k) => s + m[k].price, 0);
     expect(sum - DEFAULT_PRICING.pack.price).toBe(50100);
@@ -57,10 +57,10 @@ describe("Planes y precios editables", () => {
     expect(pricingWarnings(custom((x) => { x.modules.mesero.plans = []; }))[0]).toMatch(/mesero/);
   });
   it("historial legible", () => {
-    const b = custom((x) => { x.plans[1]!.monthly = 80000; x.discounts.year = 20; x.modules.facturacion.soon = true; });
+    const b = custom((x) => { x.plans[1]!.monthly = 80000; x.discounts.year = 20; x.modules.facturacion.soon = false; });
     expect(pricingDiff(DEFAULT_PRICING, b)).toEqual([
       "Pro Autogestionable · mensualidad: $70.000 → $80.000",
-      "Facturación electrónica · próximamente: no → sí",
+      "Facturación electrónica · próximamente: sí → no",
       "Descuento 12 meses: 15 % → 20 %",
     ]);
     expect(pricingDiff(DEFAULT_PRICING, DEFAULT_PRICING)).toEqual([]);

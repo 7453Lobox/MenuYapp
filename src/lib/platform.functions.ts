@@ -1,0 +1,127 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { emailSchema, personName, safeErrors, strongPassword } from './access.functions';
+import { COUNTRIES, country } from './country';
+import { LANGS } from '@/i18n/langs';
+import type { ServiceState } from './service';
+
+const codes = COUNTRIES.map((c) => c.code) as [string, ...string[]];
+const restaurant = z.object({
+  name: z.string().trim().min(2, 'Escribe el nombre de tu restaurante').max(60), country: z.enum(codes), lang: z.enum(LANGS), template: z.string().max(20),
+  whatsapp: z.string().trim().max(24), city: z.string().trim().max(60).optional(), primary: z.string().regex(/^(#[0-9a-f]{6})?$/i).optional(),
+  logo: z.string().max(3_000_000, 'El logo pesa demasiado').regex(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/, 'El logo no es válido').optional(), sample: z.boolean(),
+}).superRefine((d, c) => { const digits = d.whatsapp.replace(/\D/g, ''), k = country(d.country); if (!k.phone.test(digits) && !(digits.startsWith(k.dial) && k.phone.test(digits.slice(k.dial.length)))) c.addIssue({ code: 'custom', path: ['whatsapp'], message: `Revisa el WhatsApp. Ejemplo: ${k.phoneHint}` }); });
+const person = z.object({ name: personName, email: emailSchema, password: strongPassword });
+
+/** Sign-up: creates the account when there is no session, the restaurant with its trial, and signs in. */
+export const createRestaurant = createServerFn({ method: 'POST' }).middleware([safeErrors])
+  .inputValidator((d: unknown) => z.object({ restaurant, account: person.nullable(), site: z.string().max(200).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const s = await import('./session.server');
+    s.sameOrigin(); s.noStore();
+    // Field people never see: only robots fill it.
+    if (data.site) throw new Error('No se pudo completar la operación');
+    const { must } = await import('./rate.server');
+    const { clientIp } = await import('./tenant.server');
+    must(`create-ip:${clientIp()}`, 12, 60 * 60_000);
+    const { createTenant, inTransaction, newId } = await import('./create.server');
+    const { rows } = await import('./db.server');
+    const actor = await s.sessionActor();
+    if (!actor && !data.account) throw new Error('Crea tu cuenta para guardar tu menú');
+    const hash = !actor && data.account ? await (await import('bcryptjs')).hash(data.account.password, 12) : '';
+    const out = await inTransaction(async (conn) => {
+      let id = actor?.id;
+      if (!id && data.account) {
+        const [old] = await rows(conn, 'SELECT id FROM accounts WHERE email=? FOR UPDATE', [data.account.email]);
+        if (old) throw new Error('Ese correo ya tiene una cuenta. Entra y crea tu restaurante desde ahí.');
+        id = newId();
+        await conn.execute('INSERT INTO accounts(id,email,display_name,password_hash,lang) VALUES (?,?,?,?,?)', [id, data.account.email, data.account.name, hash, data.restaurant.lang]);
+      }
+      if (actor && !actor.is_superadmin) {
+        await conn.execute('SELECT id FROM accounts WHERE id=? FOR UPDATE', [actor.id]);
+        const [n] = await rows<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM tenants WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)', [actor.id]);
+        if (Number(n?.n ?? 0) >= 5) throw new Error('Ya creaste varios restaurantes este mes. Escríbenos y te ayudamos con los demás.');
+      }
+      return { t: await createTenant(conn, { ...data.restaurant, ownerId: id! }), id: id! };
+    });
+    if (!actor) await s.issueSession({ id: out.id, session_version: 0 });
+    await s.audit('restaurant.create', out.t.slug, out.id);
+    return { slug: out.t.slug };
+  });
+
+const lead = z.object({ kind: z.enum(['llave', 'multi', 'ar', 'carta', 'duda']), name: z.string().trim().min(2, 'Escribe tu nombre').max(80), contact: z.string().trim().min(6, 'Escribe tu WhatsApp o tu correo').max(120), restaurant: z.string().trim().max(80).default(''), country: z.enum(codes).default('CO'), lang: z.enum(LANGS).default('es'), message: z.string().trim().max(1000).default(''), site: z.string().max(200).optional() });
+/** «Solicitar diseño a medida»: saved for the SuperAdmin; the page then opens WhatsApp. */
+export const sendLead = createServerFn({ method: 'POST' }).middleware([safeErrors]).inputValidator((d: unknown) => lead.parse(d)).handler(async ({ data }) => {
+  const s = await import('./session.server'); s.sameOrigin(); s.noStore();
+  if (data.site) return { ok: true as const };
+  const { must } = await import('./rate.server');
+  const { clientIp } = await import('./tenant.server');
+  must(`lead:${clientIp()}`, 8, 60 * 60_000);
+  const { database } = await import('./db.server');
+  await database().execute('INSERT INTO leads(id,kind,name,contact,restaurant,country,lang,message) VALUES (UUID(),?,?,?,?,?,?,?)', [data.kind, data.name, data.contact, data.restaurant, data.country, data.lang, data.message]);
+  const { sendMail } = await import('./mail.server');
+  const to = process.env['PAYMENT_NOTIFY_EMAIL'];
+  if (to) void sendMail(to, 'Nuevo interesado en MenuyApp', `${data.name} · ${data.contact}\n${data.restaurant}\n\n${data.message}`);
+  return { ok: true as const };
+});
+
+export type RestaurantRow = {
+  slug: string; name: string; country: string; currency: string; template: string; demo: boolean; createdAt: string; plan: string; mode: string; state: ServiceState; trialEnds: string; paidUntil: string; cycleEnd: string;
+  owner: string; ownerName: string; items: number; orders30: number; lastOrder: string | null; monthly: number;
+};
+export type LeadRow = { id: string; kind: string; name: string; contact: string; restaurant: string; country: string; message: string; status: 'new' | 'contacted' | 'won' | 'lost'; createdAt: string };
+export type PendingRow = { reference: string; concept: string; amount: number; method: string; createdAt: string; restaurant: string; slug: string };
+export type LogRow = { at: string; who: string; restaurant: string; action: string; detail: string };
+const iso = (d: Date | string) => (d instanceof Date ? d : new Date(`${String(d).replace(' ', 'T')}Z`)).toISOString();
+const day = (d: Date | string | null) => (d instanceof Date ? d.toISOString() : String(d ?? '')).slice(0, 10);
+
+/** SuperAdmin: every restaurant of the platform. */
+export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safeErrors])
+  .inputValidator((d: unknown) => z.discriminatedUnion('action', [
+    z.object({ action: z.literal('get') }),
+    z.object({ action: z.literal('lead'), id: z.string().uuid(), status: z.enum(['new', 'contacted', 'won', 'lost']) }),
+    z.object({ action: z.literal('create'), restaurant, owner: person }),
+  ]).parse(d))
+  .handler(async ({ data }) => {
+    const { requireSuperadmin, audit } = await import('./session.server');
+    const actor = await requireSuperadmin();
+    const { database, rows } = await import('./db.server');
+    const { modulesMonthly, monthlyAmount, normalizeMode } = await import('./billing');
+    const { normalizeService } = await import('./service');
+    const { readPricing } = await import('./billing.server');
+    const db = database();
+    let created: string | null = null;
+    if (data.action === 'lead') await db.execute('UPDATE leads SET status=? WHERE id=?', [data.status, data.id]);
+    if (data.action === 'create') {
+      const { createTenant, inTransaction, newId } = await import('./create.server');
+      const hash = await (await import('bcryptjs')).hash(data.owner.password, 12);
+      created = await inTransaction(async (conn) => {
+        const [old] = await rows<{ id: string }>(conn, 'SELECT id FROM accounts WHERE email=? FOR UPDATE', [data.owner.email]);
+        const id = old?.id ?? newId();
+        // Someone who already has an account keeps their own password.
+        if (!old) await conn.execute('INSERT INTO accounts(id,email,display_name,password_hash,lang) VALUES (?,?,?,?,?)', [id, data.owner.email, data.owner.name, hash, data.restaurant.lang]);
+        return (await createTenant(conn, { ...data.restaurant, ownerId: id })).slug;
+      });
+      await audit('restaurant.create', created, actor.id);
+    }
+    type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode'> & { demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
+    const [list, leads, pending, log, pricing] = await Promise.all([
+      rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
+        (SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='service') AS service,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS modules,
+        COALESCE(a.email,'') AS owner,COALESCE(a.display_name,'') AS ownerName,(SELECT COUNT(*) FROM menu_items m WHERE m.tenant_id=t.id) AS items,
+        (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
+        FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id=t.id LEFT JOIN accounts a ON a.id=(SELECT r.user_id FROM user_roles r WHERE r.tenant_id=t.id AND r.role='owner' LIMIT 1) ORDER BY t.created_at DESC LIMIT 2000`),
+      rows<Omit<LeadRow, 'createdAt'> & { createdAt: Date }>(db, 'SELECT id,kind,name,contact,restaurant,country,message,status,created_at AS createdAt FROM leads ORDER BY created_at DESC LIMIT 200'),
+      rows<Omit<PendingRow, 'createdAt'> & { createdAt: Date }>(db, "/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200"),
+      rows<Omit<LogRow, 'at'> & { at: Date }>(db, "/*all-tenants*/ SELECT l.at,COALESCE(NULLIF(a.display_name,''),a.email,'') AS who,COALESCE(t.name,'') AS restaurant,l.action,l.detail FROM audit_log l LEFT JOIN accounts a ON a.id=l.user_id LEFT JOIN tenants t ON t.id=l.tenant_ref ORDER BY l.id DESC LIMIT 150"),
+      readPricing(db),
+    ]);
+    const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+    const restaurants: RestaurantRow[] = list.map(({ service, modules, extra, ...r }) => {
+      const sv = normalizeService(parse(service));
+      const paying = !r.demo && sv.state === 'active';
+      return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30),
+        state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
+    });
+    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })), log: log.map((l) => ({ ...l, at: iso(l.at) })) };
+  });

@@ -86,16 +86,19 @@ async function finishPayment(d:{method:string;amount:number;reference:string;con
   return {ok:true as const,url,reference:d.reference,amount:d.amount,noticeUrl:providerWa(await readProvider(database()),message)};
 }
 const modulesIn=z.object({caja:z.boolean(),cocina:z.boolean(),mesero:z.boolean(),domicilios:z.boolean(),facturacion:z.boolean(),ar:z.boolean()});
+export type PayWith='wompi'|'nequi'|'bancolombia'|'daviplata';
 const payMethod=z.enum(['wompi','nequi','bancolombia','daviplata']);
 /**
  * «Arma tu plan»: buy a plan with its modules, or add modules to the one in use. The price is always calculated here,
  * and nothing is activated until the payment is confirmed.
  */
-export const buy=createServerFn({method:'POST'})
-  .inputValidator((d:unknown)=>z.discriminatedUnion('kind',[
+const buyInput=z.discriminatedUnion('kind',[
     z.object({kind:z.literal('plan'),plan:z.enum(['esencial','pro','multi']),mode:z.enum(['full','menu','landing']),extraBranches:z.number().int().min(0).max(200),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative()}),
     z.object({kind:z.literal('modules'),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative()}),
-  ]).parse(d))
+  ]);
+export type BuyInput=z.infer<typeof buyInput>;
+export const buy=createServerFn({method:'POST'})
+  .inputValidator((d:unknown)=>buyInput.parse(d))
   .handler(async({data})=>{
     const {requireBillingActor}=await import('./billing-auth.server');const actor=await requireBillingActor();
     const {database,rows}=await import('./db.server');const {normalizeSub,readPricing}=await import('./billing.server');

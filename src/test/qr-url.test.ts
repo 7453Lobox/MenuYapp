@@ -1,26 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { resolveQrUrl, QR_FOREIGN_MSG, tableFromParam, tableUrl } from "@/lib/qr-url";
+import { resolveQrUrl as resolve, QR_FOREIGN_MSG, tableFromParam, tableUrl } from "@/lib/qr-url";
+
+const SITE = "https://menuyapp.com/r/la-brasa";
+const resolveQrUrl = (v: string) => resolve(v, SITE);
 
 describe("resolveQrUrl", () => {
   it("defaults to the menu page", () => {
-    expect(resolveQrUrl("")).toEqual({ ok: true, url: "https://happywok.xatrix.co/carta" });
+    expect(resolveQrUrl("")).toEqual({ ok: true, url: "https://menuyapp.com/r/la-brasa/carta" });
   });
   it("accepts a section of the same page", () => {
-    expect(resolveQrUrl("https://happywok.xatrix.co/#carta")).toEqual({ ok: true, url: "https://happywok.xatrix.co/#carta" });
+    expect(resolveQrUrl("https://menuyapp.com/r/la-brasa#carta")).toEqual({ ok: true, url: "https://menuyapp.com/r/la-brasa#carta" });
   });
   it("accepts a path without the domain", () => {
-    expect(resolveQrUrl("#carta")).toEqual({ ok: true, url: "https://happywok.xatrix.co/#carta" });
+    expect(resolveQrUrl("#carta")).toEqual({ ok: true, url: "https://menuyapp.com/r/la-brasa#carta" });
   });
   it("rejects another website", () => {
+    expect(resolveQrUrl("https://menuyapp.com/r/otro/carta")).toEqual({ ok: false, error: QR_FOREIGN_MSG });
+    expect(resolveQrUrl("https://menuyapp.com/r/la-brasa-2/carta")).toEqual({ ok: false, error: QR_FOREIGN_MSG });
     expect(resolveQrUrl("https://google.com")).toEqual({ ok: false, error: QR_FOREIGN_MSG });
-    expect(resolveQrUrl("happywok.xatrix.co.evil.com")).toEqual({ ok: false, error: QR_FOREIGN_MSG });
+    expect(resolveQrUrl("menuyapp.com.evil.com")).toEqual({ ok: false, error: QR_FOREIGN_MSG });
   });
 });
 
 describe("table QR", () => {
   it("adds the table to the link", () => {
-    expect(tableUrl("https://happywok.xatrix.co/carta", 5)).toBe("https://happywok.xatrix.co/carta?mesa=5");
-    expect(tableUrl("https://happywok.xatrix.co/carta#cat-arroces", 12)).toBe("https://happywok.xatrix.co/carta?mesa=12#cat-arroces");
+    expect(tableUrl("https://menuyapp.com/r/la-brasa/carta", 5)).toBe("https://menuyapp.com/r/la-brasa/carta?mesa=5");
+    expect(tableUrl("https://menuyapp.com/r/la-brasa/carta#cat-arroces", 12)).toBe("https://menuyapp.com/r/la-brasa/carta?mesa=12#cat-arroces");
   });
   it("reads only valid table numbers", () => {
     expect(tableFromParam("5")).toBe("5");

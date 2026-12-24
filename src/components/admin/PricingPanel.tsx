@@ -115,7 +115,7 @@ export function PricingPanel() {
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 <span className="text-xs font-semibold">Se ofrece en:</span>
-                {draft.plans.filter((x) => x.id !== "ar").map((pl) => <Check key={pl.id} label={pl.name} checked={m.plans.includes(pl.id)} onChange={(v) => setMod(k, { plans: toggle(m.plans, pl.id, v) })} />)}
+                {draft.plans.map((pl) => <Check key={pl.id} label={pl.name} checked={m.plans.includes(pl.id)} onChange={(v) => setMod(k, { plans: toggle(m.plans, pl.id, v) })} />)}
                 <Check label="Próximamente" checked={m.soon} onChange={(v) => setMod(k, { soon: v })} />
               </div>
             </div>
@@ -144,6 +144,9 @@ export function PricingPanel() {
           <label className="grid min-w-0 gap-1 text-xs"><span className="font-semibold">Días de aviso antes del vencimiento</span><input className={field} type="number" inputMode="numeric" min={0} max={60} value={p.reminderDays} onChange={(e) => setP((x) => ({ ...x, reminderDays: Math.min(60, toInt(e.target.value)) }))} /></label>
           <Money label="Sede adicional · anual" value={p.extraBranch.setup} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, setup: n } }))} />
           <Money label="Sede adicional · mensual" value={p.extraBranch.monthly} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, monthly: n } }))} />
+          <Money label="3D y realidad aumentada · preparación inicial" value={p.arSetup} onChange={(n) => setP((x) => ({ ...x, arSetup: n }))} />
+          <Money label="Plan mensual «solo menú» · precio" value={p.diy.price} onChange={(n) => setP((x) => ({ ...x, diy: { ...x.diy, price: n } }))} />
+          <Check label="Mostrar el plan mensual «solo menú»" checked={p.diy.on} onChange={(v) => setP((x) => ({ ...x, diy: { ...x.diy, on: v } }))} />
         </div>
       </fieldset>
 

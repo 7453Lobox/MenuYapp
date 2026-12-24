@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MENU, RICE_OPTIONS } from "@/data/menu";
 import { demoCost, demoOrders } from "@/lib/demo-data";
+import type { Category } from "@/lib/menu";
 import { checkoutSchema } from "@/lib/order";
+import { template } from "@/templates/registry";
+
+const MENU: Category[] = template("street").menu.map((c) => ({ ...c, items: c.items.map((i) => ({ ...i, options: i.options ?? [] })) }));
 
 const end = new Date("2026-12-18T23:00:00Z");
 const orders = demoOrders(MENU, { days: 60, end, seed: 7 });
@@ -24,14 +27,16 @@ describe("datos de prueba", () => {
       expect(h).toBeLessThan(20);
     }
   });
-  it("cuadra totales, precios y elecciones del ejecutivo", () => {
-    const prices = new Map(MENU.flatMap((c) => c.items.flatMap((i) => [[i.id, i.price], ...(i.priceLarge ? [[`${i.id}@grande`, i.priceLarge]] : [])] as [string, number][])));
+  it("cuadra totales y cumple las opciones obligatorias", () => {
+    const items = new Map(MENU.flatMap((c) => c.items.map((i) => [i.id, i] as const)));
     for (const o of orders) {
       expect(o.total).toBe(o.lines.reduce((s, l) => s + l.lineTotal, 0));
       for (const l of o.lines) {
-        expect(l.unitBasePrice).toBe(prices.get(l.itemId));
+        const it = items.get(l.itemId.split("@")[0]!)!;
+        expect(it).toBeDefined();
         expect(l.unitCost).toBeLessThan(l.unitBasePrice);
-        if (l.itemId === "ejecutivos-ejecutivo-happy-de-la-casa") { expect(RICE_OPTIONS).toContain(l.sauces[0]); expect(l.friesSauces).toHaveLength(1); }
+        expect(l.lineTotal).toBe((l.unitBasePrice + l.unitAddonsTotal) * l.quantity);
+        for (const g of it.options.filter((x) => x.kind === "choice")) expect(l.options.filter((x) => x.g === g.id).length).toBeGreaterThanOrEqual(g.min);
       }
       expect(checkoutSchema.safeParse({ name: o.name, phone: o.phone, delivery: o.delivery, table: o.table, address: o.address, payment: o.payment }).success).toBe(true);
     }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, CheckCircle2, ChefHat, PackageCheck, ReceiptText, X } from "lucide-react";
+import { Bike, CheckCircle2, ChefHat, PackageCheck, ReceiptText, X, type LucideIcon } from "lucide-react";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { useLang } from "@/i18n/site";
 import { orderProgress, type OrderProgress } from "@/lib/dashboard.functions";
@@ -36,7 +36,7 @@ export function OrderSent() {
   }, [sent, open]);
   if (!sent) return null;
   const step = data ? stepOf(data) : 0, off = data?.status === "cancelled";
-  const steps = [[ReceiptText, t("st0")], [ChefHat, t("st1")], data?.delivery === "domicilio" ? [Bike, t("st2d")] : [PackageCheck, t("st2")]] as const;
+  const steps: [LucideIcon, string][] = [[ReceiptText, t("st0")], [ChefHat, t("st1")], data?.delivery === "domicilio" ? [Bike, t("st2d")] : [PackageCheck, t("st2")]];
   if (!open) return (
     <div className="track-pill" role="status">
       <button type="button" onClick={() => setOpen(true)}>#{sent.code} · <b>{off ? "✕" : steps[step]![1]}</b></button>

@@ -11,7 +11,7 @@ export function LockedScreen({ lock, onBack }: { lock: LockInfo; onBack: () => v
   return (
     <main className="min-h-screen flex items-center justify-center px-4 py-10">
       <section className="lock-card" role="alert">
-        <img src={logoSrc} alt={name} />
+        {logoSrc && <img src={logoSrc} alt={name} />}
         <h1><LockKeyhole size={22} aria-hidden /> {suspended ? "Servicios suspendidos" : "Servicio cancelado"}</h1>
         <p>{suspended ? `El panel de administración de ${name} está en pausa. Tu carta sigue publicada y tu información está guardada.` : `El servicio de ${name} fue cancelado y el panel ya no está disponible.`}</p>
         {suspended && (

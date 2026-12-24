@@ -10,13 +10,13 @@ describe("cookies", () => {
     expect(allowed("prefs") || allowed("client")).toBe(false);
   });
   it("rechazar borra lo guardado y conserva el carrito", () => {
-    localStorage.setItem("hw-theme", "dark"); localStorage.setItem("hw-client", "{}"); localStorage.setItem("hw-cart-v1", "[1]");
+    localStorage.setItem("my:app:theme", "dark"); localStorage.setItem("my:app:client", "{}"); localStorage.setItem("my:app:cart", "[1]");
     saveConsent({ prefs: true, client: false });
-    expect([localStorage.getItem("hw-theme"), localStorage.getItem("hw-client")]).toEqual(["dark", null]);
+    expect([localStorage.getItem("my:app:theme"), localStorage.getItem("my:app:client")]).toEqual(["dark", null]);
     expect([allowed("prefs"), allowed("client")]).toEqual([true, false]);
     saveConsent({ prefs: false, client: false });
-    expect(localStorage.getItem("hw-theme")).toBeNull();
-    expect(localStorage.getItem("hw-cart-v1")).toBe("[1]");
+    expect(localStorage.getItem("my:app:theme")).toBeNull();
+    expect(localStorage.getItem("my:app:cart")).toBe("[1]");
   });
   it("vuelve a preguntar a los 12 meses o si la decisión no es válida", () => {
     saveConsent({ prefs: true, client: true });
@@ -29,7 +29,7 @@ describe("cookies", () => {
   it("con lo legal apagado funciona como antes", () => { setConsentRequired(false); expect(allowed("client")).toBe(true); });
 });
 describe("paso a WhatsApp", () => {
-  const url = brandInfo(DEFAULT_BRAND).wa("Hola & chao");
+  const url = brandInfo({ ...DEFAULT_BRAND, whatsapp: "573001234567" }).wa("Hola & chao");
   it("elige la forma según el equipo", () => {
     expect(handoff({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140" })).toBe("tab");
     expect(handoff({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari" })).toBe("app");
@@ -38,7 +38,7 @@ describe("paso a WhatsApp", () => {
     expect(handoff({ userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile" })).toBe("link");
     expect(handoff({ userAgent: "Mozilla/5.0 (iPhone) Instagram 350.0" })).toBe("link");
   });
-  it("el enlace de la app conserva número y mensaje", () => expect(appLink(url)).toBe("whatsapp://send?phone=573203056948&text=Hola%20%26%20chao"));
+  it("el enlace de la app conserva número y mensaje", () => expect(appLink(url)).toBe("whatsapp://send?phone=573001234567&text=Hola%20%26%20chao"));
   it("el aviso del pedido caduca y solo acepta enlaces de WhatsApp", () => {
     const at = 1_000_000;
     expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 1000)?.code).toBe("HW-1");

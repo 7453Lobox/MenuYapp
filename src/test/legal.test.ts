@@ -23,7 +23,7 @@ describe("páginas legales", () => {
   });
   it("omite la línea del dato que falta y lo reporta", () => {
     const t = fillLegal(LEGAL_TEXTS.datos, DEFAULT_LEGAL, DEFAULT_BRAND, "sitio.co");
-    expect(t).toContain("Responsable: Happy Wok");
+    expect(t).toContain("Responsable: Mi restaurante");
     expect(t).not.toContain("NIT");
     expect(fillLegal(LEGAL_TEXTS.datos, full, brand, "sitio.co")).toMatch(/Responsable: Ana Pérez\n- NIT o cédula: 900123456-7/);
     expect(legalMissing(DEFAULT_BRAND)).toHaveLength(4);

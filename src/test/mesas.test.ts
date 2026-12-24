@@ -32,18 +32,18 @@ describe("table zones", () => {
 });
 
 const round = (p: Partial<PosOrder>): PosOrder => ({
-  id: "o1", code: "HW-0001", createdAt: "2026-12-21T17:30:00.000Z", receivedAt: "2026-12-21T17:30:00.000Z", status: "confirmed", cancelReason: "",
+  id: "o1", code: "MY-0001", createdAt: "2026-12-21T17:30:00.000Z", receivedAt: "2026-12-21T17:30:00.000Z", status: "confirmed", cancelReason: "",
   customerName: "Mesa 5", phone: "", delivery: "mesa", table: "5", address: "", payment: "Efectivo", cashWith: "", notes: "",
   subtotal: 0, tip: 0, tipPercent: null, tipBy: "none", kitchen: "pending", kitchenSentAt: "2026-12-21T17:30:00.000Z", kitchenStartedAt: null, kitchenDoneAt: null,
   courierId: null, courier: "", dispatchedAt: null, deliveredAt: null, receipt: null, items: [],
   tabId: "t1", round: 1, source: "mesero", waiterId: "w1", waiter: "pedro", servedAt: null, comandaPrinted: false, collected: null, ...p,
 });
 const r1 = round({ id: "o1", round: 1, subtotal: 70000, kitchen: "done", items: [
-  { id: "a", name: "Costeño · Grande", qty: 1, unit: 48000, total: 48000, rice: "", side: "", note: "" },
-  { id: "b", name: "Limonada cerezada", qty: 2, unit: 11000, total: 22000, rice: "", side: "", note: "" },
+  { id: "a", name: "Costeño · Grande", qty: 1, unit: 48000, total: 48000, options: [], note: "" },
+  { id: "b", name: "Limonada cerezada", qty: 2, unit: 11000, total: 22000, options: [], note: "" },
 ] });
-const r2 = round({ id: "o2", round: 2, subtotal: 22000, items: [{ id: "c", name: "Ejecutivo Happy de la Casa", qty: 1, unit: 22000, total: 22000, rice: "Costeño", side: "Pollo Mielmostaza", note: "" }] });
-const r3 = round({ id: "o3", round: 3, subtotal: 9000, status: "cancelled", items: [{ id: "d", name: "Gaseosa", qty: 1, unit: 9000, total: 9000, rice: "", side: "", note: "" }] });
+const r2 = round({ id: "o2", round: 2, subtotal: 22000, items: [{ id: "c", name: "Ejecutivo de la Casa", qty: 1, unit: 22000, total: 22000, options: [{ g: "a", id: "c", group: "Arroz", name: "Costeño", price: 0 }, { g: "b", id: "s", group: "Acompañante", name: "Pollo Mielmostaza", price: 0 }], note: "" }] });
+const r3 = round({ id: "o3", round: 3, subtotal: 9000, status: "cancelled", items: [{ id: "d", name: "Gaseosa", qty: 1, unit: 9000, total: 9000, options: [], note: "" }] });
 
 describe("table accounts", () => {
   it("map state follows the account", () => {
@@ -89,7 +89,7 @@ describe("table accounts", () => {
 });
 
 describe("table tickets", () => {
-  const receipt: TabReceipt = { id: "r1", prefix: "HW", number: 200, subtotal: 46000, tip: 4600, total: 50600, createdAt: "2026-12-21T18:00:00.000Z", cashier: "caja", voided: false,
+  const receipt: TabReceipt = { id: "r1", prefix: "MY", number: 200, subtotal: 46000, tip: 4600, total: 50600, createdAt: "2026-12-21T18:00:00.000Z", cashier: "caja", voided: false,
     payments: [{ id: "p1", method: "efectivo", amount: 50600, reference: "", cashReceived: 60000, byCourier: false, settled: false }], items: null, einvoice: null };
   const tab: PosTab = { id: "t1", table: "5", zone: "Salón", status: "bill", openedAt: "2026-12-21T17:20:00.000Z", billAt: null, closedAt: null, waiterId: "w1", waiter: "pedro", guests: 2, extras: [],
     rounds: [r1, r2, r3], subtotal: 92000, paid: 46000, remaining: 46000, receipts: [receipt], clientTip: 0 };
@@ -109,7 +109,7 @@ describe("table tickets", () => {
   });
   it("comprobante of one part says it is a split bill and what is still owed", () => {
     const text = layout(tabReceiptTicket(tab, receipt, DEFAULT_POS), 48).map((l) => l.text).join("\n");
-    expect(text).toContain("No. HW-000200");
+    expect(text).toContain("No. MY-000200");
     expect(text).toMatch(/Cuenta dividida\s+Parte 1/);
     expect(text).toMatch(/Saldo pendiente de la mesa\s+\$46\.000/);
     expect(text).toMatch(/Cambio\s+\$9\.400/);
@@ -124,7 +124,7 @@ describe("logo on receipts only", () => {
   it("receipts carry the logo, comandas and precuentas don't", () => {
     const tab: PosTab = { id: "t1", table: "5", zone: "Salón", status: "bill", openedAt: "2026-12-21T17:20:00.000Z", billAt: null, closedAt: null, waiterId: null, waiter: "", guests: 2, extras: [],
       rounds: [r2], subtotal: 22000, paid: 0, remaining: 22000, receipts: [], clientTip: 0 };
-    const rec: TabReceipt = { id: "x", prefix: "HW", number: 1, subtotal: 22000, tip: 0, total: 22000, createdAt: "2026-12-21T18:00:00.000Z", cashier: "", voided: false, payments: [], items: null, einvoice: null };
+    const rec: TabReceipt = { id: "x", prefix: "MY", number: 1, subtotal: 22000, tip: 0, total: 22000, createdAt: "2026-12-21T18:00:00.000Z", cashier: "", voided: false, payments: [], items: null, einvoice: null };
     expect(tabReceiptTicket({ ...tab, receipts: [rec] }, rec, DEFAULT_POS).logo).toBe(true);
     expect(comandaTicket(r2).logo).toBeFalsy();
     expect(precuentaTicket(tab, DEFAULT_POS).logo).toBeFalsy();

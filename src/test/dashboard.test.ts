@@ -5,7 +5,7 @@ const dish: DashboardDish = { id: "arroces-costeno", categoryId: "arroces", name
 const order = (status: DashboardOrder["status"], total: number): DashboardOrder => ({
   id: status, customerName: "Cliente", customerPhone: "3001234567", delivery: "domicilio", tableNumber: "", address: "Calle 1",
   payment: "Nequi", cashWith: "", notes: "", status, total, createdAt: "2026-12-14T01:30:00.000Z", confirmedAt: null,
-  items: [{ id: status, itemId: dish.id, categoryId: dish.categoryId, name: dish.name, unitBasePrice: 26000, unitCost: 11000, quantity: 1, unitAddonsTotal: 0, lineTotal: total, addons: [], sauces: [], friesSauces: [], note: "" }],
+  items: [{ id: status, itemId: dish.id, categoryId: dish.categoryId, name: dish.name, unitBasePrice: 26000, unitCost: 11000, quantity: 1, unitAddonsTotal: 0, lineTotal: total, options: [], note: "" }],
 });
 
 describe("Dashboard", () => {

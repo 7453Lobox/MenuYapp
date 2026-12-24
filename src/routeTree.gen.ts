@@ -9,35 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as CartaRouteImport } from './routes/carta'
+import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AdminConfirmarRouteImport } from './routes/admin_.confirmar'
-import { Route as ApiBrandLogoRouteImport } from './routes/api/brand-logo'
-import { Route as ApiSitePhotoRouteImport } from './routes/api/site-photo'
-import { Route as LegalDocRouteImport } from './routes/legal.$doc'
+import { Route as SuperadminRouteImport } from './routes/superadmin'
+import { Route as ApiLiveRouteImport } from './routes/api/live'
+import { Route as ApiModelRouteImport } from './routes/api/model'
+import { Route as DemoPlantillaRouteImport } from './routes/demo.$plantilla'
+import { Route as RSlugRouteImport } from './routes/r.$slug'
+import { Route as ApiAuthProviderRouteImport } from './routes/api/auth.$provider'
 import { Route as ApiPublicWompiWebhookRouteImport } from './routes/api/public/wompi-webhook'
+import { Route as RSlugIndexRouteImport } from './routes/r.$slug.index'
+import { Route as RSlugAdminRouteImport } from './routes/r.$slug.admin'
+import { Route as RSlugCartaRouteImport } from './routes/r.$slug.carta'
+import { Route as ApiMediaTidIdRouteImport } from './routes/api/media.$tid.$id'
+import { Route as RSlugLegalDocRouteImport } from './routes/r.$slug.legal.$doc'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CartaRoute = CartaRouteImport.update({
-  id: '/carta',
-  path: '/carta',
+const IngresarRoute = IngresarRouteImport.update({
+  id: '/ingresar',
+  path: '/ingresar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -45,24 +34,34 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminConfirmarRoute = AdminConfirmarRouteImport.update({
-  id: '/admin_/confirmar',
-  path: '/admin/confirmar',
+const SuperadminRoute = SuperadminRouteImport.update({
+  id: '/superadmin',
+  path: '/superadmin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiBrandLogoRoute = ApiBrandLogoRouteImport.update({
-  id: '/api/brand-logo',
-  path: '/api/brand-logo',
+const ApiLiveRoute = ApiLiveRouteImport.update({
+  id: '/api/live',
+  path: '/api/live',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSitePhotoRoute = ApiSitePhotoRouteImport.update({
-  id: '/api/site-photo',
-  path: '/api/site-photo',
+const ApiModelRoute = ApiModelRouteImport.update({
+  id: '/api/model',
+  path: '/api/model',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LegalDocRoute = LegalDocRouteImport.update({
-  id: '/legal/$doc',
-  path: '/legal/$doc',
+const DemoPlantillaRoute = DemoPlantillaRouteImport.update({
+  id: '/demo/$plantilla',
+  path: '/demo/$plantilla',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RSlugRoute = RSlugRouteImport.update({
+  id: '/r/$slug',
+  path: '/r/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthProviderRoute = ApiAuthProviderRouteImport.update({
+  id: '/api/auth/$provider',
+  path: '/api/auth/$provider',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWompiWebhookRoute = ApiPublicWompiWebhookRouteImport.update({
@@ -70,124 +69,150 @@ const ApiPublicWompiWebhookRoute = ApiPublicWompiWebhookRouteImport.update({
   path: '/api/public/wompi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RSlugIndexRoute = RSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RSlugRoute,
+} as any)
+const RSlugAdminRoute = RSlugAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => RSlugRoute,
+} as any)
+const RSlugCartaRoute = RSlugCartaRouteImport.update({
+  id: '/carta',
+  path: '/carta',
+  getParentRoute: () => RSlugRoute,
+} as any)
+const ApiMediaTidIdRoute = ApiMediaTidIdRouteImport.update({
+  id: '/api/media/$tid/$id',
+  path: '/api/media/$tid/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RSlugLegalDocRoute = RSlugLegalDocRouteImport.update({
+  id: '/legal/$doc',
+  path: '/legal/$doc',
+  getParentRoute: () => RSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
-  '/auth': typeof AuthRoute
-  '/carta': typeof CartaRoute
+  '/ingresar': typeof IngresarRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/admin/confirmar': typeof AdminConfirmarRoute
-  '/api/brand-logo': typeof ApiBrandLogoRoute
-  '/api/site-photo': typeof ApiSitePhotoRoute
-  '/legal/$doc': typeof LegalDocRoute
+  '/superadmin': typeof SuperadminRoute
+  '/api/live': typeof ApiLiveRoute
+  '/api/model': typeof ApiModelRoute
+  '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/r/$slug': typeof RSlugRouteWithChildren
+  '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/r/$slug/admin': typeof RSlugAdminRoute
+  '/r/$slug/carta': typeof RSlugCartaRoute
+  '/r/$slug/': typeof RSlugIndexRoute
+  '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
-  '/auth': typeof AuthRoute
-  '/carta': typeof CartaRoute
+  '/ingresar': typeof IngresarRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/admin/confirmar': typeof AdminConfirmarRoute
-  '/api/brand-logo': typeof ApiBrandLogoRoute
-  '/api/site-photo': typeof ApiSitePhotoRoute
-  '/legal/$doc': typeof LegalDocRoute
+  '/superadmin': typeof SuperadminRoute
+  '/api/live': typeof ApiLiveRoute
+  '/api/model': typeof ApiModelRoute
+  '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/r/$slug/admin': typeof RSlugAdminRoute
+  '/r/$slug/carta': typeof RSlugCartaRoute
+  '/r/$slug': typeof RSlugIndexRoute
+  '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
-  '/auth': typeof AuthRoute
-  '/carta': typeof CartaRoute
+  '/ingresar': typeof IngresarRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/admin_/confirmar': typeof AdminConfirmarRoute
-  '/api/brand-logo': typeof ApiBrandLogoRoute
-  '/api/site-photo': typeof ApiSitePhotoRoute
-  '/legal/$doc': typeof LegalDocRoute
+  '/superadmin': typeof SuperadminRoute
+  '/api/live': typeof ApiLiveRoute
+  '/api/model': typeof ApiModelRoute
+  '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/r/$slug': typeof RSlugRouteWithChildren
+  '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/r/$slug/admin': typeof RSlugAdminRoute
+  '/r/$slug/carta': typeof RSlugCartaRoute
+  '/r/$slug/': typeof RSlugIndexRoute
+  '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/admin'
-    | '/auth'
-    | '/carta'
+    | '/ingresar'
     | '/reset-password'
-    | '/admin/confirmar'
-    | '/api/brand-logo'
-    | '/api/site-photo'
-    | '/legal/$doc'
+    | '/superadmin'
+    | '/api/live'
+    | '/api/model'
+    | '/demo/$plantilla'
+    | '/r/$slug'
+    | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/r/$slug/admin'
+    | '/r/$slug/carta'
+    | '/r/$slug/'
+    | '/api/media/$tid/$id'
+    | '/r/$slug/legal/$doc'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/admin'
-    | '/auth'
-    | '/carta'
+    | '/ingresar'
     | '/reset-password'
-    | '/admin/confirmar'
-    | '/api/brand-logo'
-    | '/api/site-photo'
-    | '/legal/$doc'
+    | '/superadmin'
+    | '/api/live'
+    | '/api/model'
+    | '/demo/$plantilla'
+    | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/r/$slug/admin'
+    | '/r/$slug/carta'
+    | '/r/$slug'
+    | '/api/media/$tid/$id'
+    | '/r/$slug/legal/$doc'
   id:
     | '__root__'
-    | '/'
-    | '/admin'
-    | '/auth'
-    | '/carta'
+    | '/ingresar'
     | '/reset-password'
-    | '/admin_/confirmar'
-    | '/api/brand-logo'
-    | '/api/site-photo'
-    | '/legal/$doc'
+    | '/superadmin'
+    | '/api/live'
+    | '/api/model'
+    | '/demo/$plantilla'
+    | '/r/$slug'
+    | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/r/$slug/admin'
+    | '/r/$slug/carta'
+    | '/r/$slug/'
+    | '/api/media/$tid/$id'
+    | '/r/$slug/legal/$doc'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
-  AuthRoute: typeof AuthRoute
-  CartaRoute: typeof CartaRoute
+  IngresarRoute: typeof IngresarRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  AdminConfirmarRoute: typeof AdminConfirmarRoute
-  ApiBrandLogoRoute: typeof ApiBrandLogoRoute
-  ApiSitePhotoRoute: typeof ApiSitePhotoRoute
-  LegalDocRoute: typeof LegalDocRoute
+  SuperadminRoute: typeof SuperadminRoute
+  ApiLiveRoute: typeof ApiLiveRoute
+  ApiModelRoute: typeof ApiModelRoute
+  DemoPlantillaRoute: typeof DemoPlantillaRoute
+  RSlugRoute: typeof RSlugRouteWithChildren
+  ApiAuthProviderRoute: typeof ApiAuthProviderRoute
   ApiPublicWompiWebhookRoute: typeof ApiPublicWompiWebhookRoute
+  ApiMediaTidIdRoute: typeof ApiMediaTidIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/carta': {
-      id: '/carta'
-      path: '/carta'
-      fullPath: '/carta'
-      preLoaderRoute: typeof CartaRouteImport
+    '/ingresar': {
+      id: '/ingresar'
+      path: '/ingresar'
+      fullPath: '/ingresar'
+      preLoaderRoute: typeof IngresarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -197,32 +222,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/confirmar': {
-      id: '/admin_/confirmar'
-      path: '/admin/confirmar'
-      fullPath: '/admin/confirmar'
-      preLoaderRoute: typeof AdminConfirmarRouteImport
+    '/superadmin': {
+      id: '/superadmin'
+      path: '/superadmin'
+      fullPath: '/superadmin'
+      preLoaderRoute: typeof SuperadminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/brand-logo': {
-      id: '/api/brand-logo'
-      path: '/api/brand-logo'
-      fullPath: '/api/brand-logo'
-      preLoaderRoute: typeof ApiBrandLogoRouteImport
+    '/api/live': {
+      id: '/api/live'
+      path: '/api/live'
+      fullPath: '/api/live'
+      preLoaderRoute: typeof ApiLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/site-photo': {
-      id: '/api/site-photo'
-      path: '/api/site-photo'
-      fullPath: '/api/site-photo'
-      preLoaderRoute: typeof ApiSitePhotoRouteImport
+    '/api/model': {
+      id: '/api/model'
+      path: '/api/model'
+      fullPath: '/api/model'
+      preLoaderRoute: typeof ApiModelRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/legal/$doc': {
-      id: '/legal/$doc'
-      path: '/legal/$doc'
-      fullPath: '/legal/$doc'
-      preLoaderRoute: typeof LegalDocRouteImport
+    '/demo/$plantilla': {
+      id: '/demo/$plantilla'
+      path: '/demo/$plantilla'
+      fullPath: '/demo/$plantilla'
+      preLoaderRoute: typeof DemoPlantillaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$slug': {
+      id: '/r/$slug'
+      path: '/r/$slug'
+      fullPath: '/r/$slug'
+      preLoaderRoute: typeof RSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$provider': {
+      id: '/api/auth/$provider'
+      path: '/api/auth/$provider'
+      fullPath: '/api/auth/$provider'
+      preLoaderRoute: typeof ApiAuthProviderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/wompi-webhook': {
@@ -232,20 +271,71 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWompiWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$slug/': {
+      id: '/r/$slug/'
+      path: '/'
+      fullPath: '/r/$slug/'
+      preLoaderRoute: typeof RSlugIndexRouteImport
+      parentRoute: typeof RSlugRoute
+    }
+    '/r/$slug/admin': {
+      id: '/r/$slug/admin'
+      path: '/admin'
+      fullPath: '/r/$slug/admin'
+      preLoaderRoute: typeof RSlugAdminRouteImport
+      parentRoute: typeof RSlugRoute
+    }
+    '/r/$slug/carta': {
+      id: '/r/$slug/carta'
+      path: '/carta'
+      fullPath: '/r/$slug/carta'
+      preLoaderRoute: typeof RSlugCartaRouteImport
+      parentRoute: typeof RSlugRoute
+    }
+    '/api/media/$tid/$id': {
+      id: '/api/media/$tid/$id'
+      path: '/api/media/$tid/$id'
+      fullPath: '/api/media/$tid/$id'
+      preLoaderRoute: typeof ApiMediaTidIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$slug/legal/$doc': {
+      id: '/r/$slug/legal/$doc'
+      path: '/legal/$doc'
+      fullPath: '/r/$slug/legal/$doc'
+      preLoaderRoute: typeof RSlugLegalDocRouteImport
+      parentRoute: typeof RSlugRoute
+    }
   }
 }
 
+interface RSlugRouteChildren {
+  RSlugAdminRoute: typeof RSlugAdminRoute
+  RSlugCartaRoute: typeof RSlugCartaRoute
+  RSlugIndexRoute: typeof RSlugIndexRoute
+  RSlugLegalDocRoute: typeof RSlugLegalDocRoute
+}
+
+const RSlugRouteChildren: RSlugRouteChildren = {
+  RSlugAdminRoute: RSlugAdminRoute,
+  RSlugCartaRoute: RSlugCartaRoute,
+  RSlugIndexRoute: RSlugIndexRoute,
+  RSlugLegalDocRoute: RSlugLegalDocRoute,
+}
+
+const RSlugRouteWithChildren = RSlugRoute._addFileChildren(RSlugRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
-  AuthRoute: AuthRoute,
-  CartaRoute: CartaRoute,
+  IngresarRoute: IngresarRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  AdminConfirmarRoute: AdminConfirmarRoute,
-  ApiBrandLogoRoute: ApiBrandLogoRoute,
-  ApiSitePhotoRoute: ApiSitePhotoRoute,
-  LegalDocRoute: LegalDocRoute,
+  SuperadminRoute: SuperadminRoute,
+  ApiLiveRoute: ApiLiveRoute,
+  ApiModelRoute: ApiModelRoute,
+  DemoPlantillaRoute: DemoPlantillaRoute,
+  RSlugRoute: RSlugRouteWithChildren,
+  ApiAuthProviderRoute: ApiAuthProviderRoute,
   ApiPublicWompiWebhookRoute: ApiPublicWompiWebhookRoute,
+  ApiMediaTidIdRoute: ApiMediaTidIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

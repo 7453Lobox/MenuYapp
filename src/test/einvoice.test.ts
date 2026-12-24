@@ -27,11 +27,11 @@ describe("Fase 3 · factura electrónica: montos", () => {
 });
 
 describe("Fase 3 · documento para Factus", () => {
-  const bill = factusBill("HW-000123-ab12cd", lines, null, "efectivo", { ...DEFAULT_EINVOICE, rangeId: 8 }, "Pedido #HW-0012");
+  const bill = factusBill("MY-000123-ab12cd", lines, null, "efectivo", { ...DEFAULT_EINVOICE, rangeId: 8 }, "Pedido #MY-0012");
   it("consumidor final, INC code 04, net prices, cash payment for the invoice total (tip out)", () => {
     expect(bill.customer).toEqual(FINAL_CONSUMER);
     expect(bill.numbering_range_id).toBe(8);
-    expect(bill.reference_code).toBe("HW-000123-ab12cd");
+    expect(bill.reference_code).toBe("MY-000123-ab12cd");
     expect(bill.items[0]).toMatchObject({ quantity: "2.00", price: "23981.48", unit_measure_code: "94", standard_code: "999", taxes: [{ code: "04", rate: "8.00" }] });
     expect(bill.payment_details).toEqual([{ payment_form: "1", payment_method_code: "10", amount: "57800.00" }]);
     expect(bill.send_email).toBe(false);
@@ -47,7 +47,7 @@ describe("Fase 3 · documento para Factus", () => {
   });
   it("credit note cancels the whole invoice (concept 2) with the same lines", () => {
     const nc = factusCreditNote(bill, "SETP990000550", { ...DEFAULT_EINVOICE, creditRangeId: 9 }, "Cliente devolvió");
-    expect(nc).toMatchObject({ reference_code: "HW-000123-ab12cd-NC", correction_concept_code: "2", customization_id: "20", bill_number: "SETP990000550", numbering_range_id: 9 });
+    expect(nc).toMatchObject({ reference_code: "MY-000123-ab12cd-NC", correction_concept_code: "2", customization_id: "20", bill_number: "SETP990000550", numbering_range_id: 9 });
     expect(nc.items).toEqual(bill.items);
     expect("document" in nc).toBe(false);
   });
@@ -77,19 +77,19 @@ describe("Fase 3 · resolución", () => {
 
 describe("Fase 3 · comprobante impreso", () => {
   const order: PosOrder = {
-    id: "o1", code: "HW-0012", createdAt: "2026-12-21T17:30:00.000Z", receivedAt: "2026-12-21T17:31:00.000Z", status: "confirmed", cancelReason: "",
+    id: "o1", code: "MY-0012", createdAt: "2026-12-21T17:30:00.000Z", receivedAt: "2026-12-21T17:31:00.000Z", status: "confirmed", cancelReason: "",
     customerName: "Beto", phone: "3001234567", delivery: "recoger", table: "", address: "", payment: "Efectivo", cashWith: "", notes: "",
     subtotal: 57800, tip: 0, tipPercent: null, tipBy: "none", kitchen: "none", kitchenSentAt: null, kitchenStartedAt: null, kitchenDoneAt: null,
     courierId: null, courier: "", dispatchedAt: null, deliveredAt: null, receipt: null,
-    items: [{ id: "i1", name: "Arroz Costeño · Grande", qty: 2, unit: 25900, total: 51800, rice: "", side: "", note: "" }, { id: "i2", name: "Limonada", qty: 1, unit: 6000, total: 6000, rice: "", side: "", note: "" }],
+    items: [{ id: "i1", name: "Arroz Costeño · Grande", qty: 2, unit: 25900, total: 51800, options: [], note: "" }, { id: "i2", name: "Limonada", qty: 1, unit: 6000, total: 6000, options: [], note: "" }],
     tabId: null, round: null, source: "web", waiterId: null, waiter: "", servedAt: null, comandaPrinted: false, collected: null,
   };
   const fe: EInvoiceInfo = {
     status: "issued", number: "SETP990000550", cufe: "a".repeat(96), qr: "https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=abc", error: "", attempts: 1,
     credit: null, creditNumber: "", creditError: "",
-    print: { issuer: "Happy Wok SAS", nit: "901234567-1", resolution: "Resolución DIAN No. 1876 · Prefijo SETP del 1 al 1000", taxRate: 8, sandbox: true },
+    print: { issuer: "La Brasa SAS", nit: "901234567-1", resolution: "Resolución DIAN No. 1876 · Prefijo SETP del 1 al 1000", taxRate: 8, sandbox: true },
   };
-  const receipt: PosReceipt = { id: "r1", prefix: "HW", number: 123, subtotal: 57800, tip: 0, total: 57800, createdAt: "2026-12-21T17:40:00.000Z", cashier: "Carla", voided: false,
+  const receipt: PosReceipt = { id: "r1", prefix: "MY", number: 123, subtotal: 57800, tip: 0, total: 57800, createdAt: "2026-12-21T17:40:00.000Z", cashier: "Carla", voided: false,
     payments: [{ id: "p1", method: "efectivo", amount: 57800, reference: "", cashReceived: null, byCourier: false, settled: false }], einvoice: fe };
   it("issued: invoice number, tax included, resolution, CUFE, QR and the test-environment mark", () => {
     const laid = layout(receiptTicket(order, receipt, DEFAULT_POS), 48);
