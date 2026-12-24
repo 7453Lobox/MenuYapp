@@ -7,10 +7,13 @@ import { useLang } from "@/i18n/site";
 type Viewer = HTMLElement & { activateAR?: () => Promise<void>; canActivateAR?: boolean };
 let loading: Promise<void> | undefined;
 /** The 3D engine is heavy: it is downloaded only when someone opens a dish in 3D. Its decoders come from this site. */
-export const loadViewer = () => (loading ??= import("@google/model-viewer").then((m) => {
-  const E = m.ModelViewerElement as unknown as { dracoDecoderLocation: string; ktx2TranscoderLocation: string };
-  E.dracoDecoderLocation = "/vendor/draco/"; E.ktx2TranscoderLocation = "/vendor/basis/";
-}).catch((e: unknown) => { loading = undefined; throw e; }));
+const DECODERS = { dracoDecoderLocation: "/vendor/draco/", ktx2TranscoderLocation: "/vendor/basis/" };
+export const loadViewer = () => (loading ??= (async () => {
+  // Read by the engine while it starts, so it never asks another site for its decoders.
+  const w = window as unknown as { ModelViewerElement?: object };
+  w.ModelViewerElement ??= { ...DECODERS };
+  Object.assign((await import("@google/model-viewer")).ModelViewerElement, DECODERS);
+})().catch((e: unknown) => { loading = undefined; throw e; }));
 
 export type ArTexts = { loading: string; failed: string; ar: string; hint: string; phone: string };
 /** 3D dish that turns with the finger, and the button that places it on the table (Android and iPhone, no app). */

@@ -18,7 +18,7 @@ type State = { p: Provider; s: string; v: string; n: string; to: string };
 // Apple answers with a form sent from its own site, so this short-lived cookie must travel there.
 const cookie = (p: Provider) => ({ httpOnly: true, secure: appOrigin().startsWith('https:'), sameSite: (p === 'apple' ? 'none' : 'lax') as 'none' | 'lax', path: '/api/auth', maxAge: 600 });
 /** Only pages of ours: never an address that comes from outside. */
-export const safeNext = (v: string | null) => (v && (/^\/(ingresar|crear)$/.test(v) || (/^\/r\/[^/]+\/admin$/.test(v) && SLUG.test(v.split('/')[2]!))) ? v : '/ingresar');
+export const safeNext = (v: string | null) => (v && (/^\/(ingresar|((en|pt|fr|de|it)\/)?crear)$/.test(v) || (/^\/r\/[^/]+\/admin$/.test(v) && SLUG.test(v.split('/')[2]!))) ? v : '/ingresar');
 
 export function begin(p: Provider, next: string | null): string {
   const st: State = { p, s: randomBytes(24).toString('hex'), v: randomBytes(32).toString('base64url'), n: randomBytes(16).toString('hex'), to: safeNext(next) };

@@ -1,10 +1,11 @@
+import { fullPhone } from "@/lib/country";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Banknote, CheckCircle2, MapPin, MessageCircle, Phone, Wallet } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBrand } from "@/lib/brand-context";
-import { fmt } from "@/lib/money";
+import { fmt, local } from "@/lib/money";
 import { CART_TO_METHOD, PAY_LABEL, payMethods, type PaymentInput, type PayMethod } from "@/lib/pos";
 import type { PosOrder } from "@/lib/pos.server";
 import { ChargeDialog } from "./ChargeDialog";
@@ -72,7 +73,7 @@ export function CourierPanel() {
             <div className="courier-links">
               <a className="pos-btn" href={maps(o.address)} target="_blank" rel="noopener noreferrer"><MapPin size={14} /> Mapa</a>
               <a className="pos-btn" href={`tel:${o.phone}`}><Phone size={14} /> Llamar</a>
-              <a className="pos-btn" href={`https://wa.me/57${o.phone}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> WhatsApp</a>
+              <a className="pos-btn" href={`https://wa.me/${fullPhone(o.phone, local().country)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> WhatsApp</a>
             </div>
             <div className="courier-pay">
               {r && amount === 0 ? <Pill tone="green">Pagado · no cobrar</Pill> : <><span>Cobrar</span><b>{fmt(amount)}</b></>}

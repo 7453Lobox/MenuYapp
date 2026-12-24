@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { ArrowRight, Globe, Menu, X } from "lucide-react";
+import { Logo } from "@/components/app/Pages";
+import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
+import { LANG_NAME, LANGS } from "@/i18n/langs";
+import { localPath } from "@/i18n/path";
+import { CURRENCIES, type Currency } from "@/lib/country";
+import { useScrollFx } from "@/lib/scroll-fx";
+import { useSales } from "./context";
+
+export function LangPicker({ id }: { id: string }) {
+  const { lang, t } = useSales(), path = useRouterState({ select: (s) => s.location.pathname });
+  const bare = lang === "es" ? path : path.replace(`/${lang}`, "") || "/";
+  return (
+    <span className="sl-lang"><Globe size={16} aria-hidden /><label className="sr-only" htmlFor={id}>{t.nav.lang}</label>
+      <select id={id} value={lang} onChange={(e) => { window.location.href = localPath(e.target.value as typeof lang, bare) + window.location.search; }}>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAME[l]}</option>)}</select></span>
+  );
+}
+export function CurrencyPicker() {
+  const { t, currency, setCurrency } = useSales();
+  return <select className="sl-cur" aria-label={t.nav.currency} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>{(Object.keys(CURRENCIES) as Currency[]).map((c) => <option key={c}>{c}</option>)}</select>;
+}
+
+function Nav() {
+  const { t, to } = useSales(), [open, setOpen] = useState(false), [solid, setSolid] = useState(false), btn = useRef<HTMLButtonElement>(null);
+  const links: [string, string][] = [[t.nav.features, "/caracteristicas"], [t.nav.templates, "/plantillas"], [t.nav.ar, "/menu-3d"], [t.nav.roi, "/#calculadora"], [t.nav.prices, "/precios"], [t.nav.faq, "/preguntas"]];
+  const href = (p: string) => (p.startsWith("/#") ? `${to("/")}${p.slice(1)}` : to(p));
+  useEffect(() => { const f = () => setSolid(scrollY > 12); f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, []);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
+    document.body.style.overflow = "hidden"; addEventListener("keydown", k);
+    return () => { document.body.style.overflow = ""; removeEventListener("keydown", k); };
+  }, [open]);
+  return (
+    <header className={`sl-nav ${solid || open ? "solid" : ""}`}>
+      <a className="sl-skip" href="#contenido">{t.nav.skip}</a>
+      <div className="sl-wrap sl-nav-in">
+        <a href={to("/")} aria-label="MenuyApp"><Logo /></a>
+        <nav className="sl-links" aria-label={t.nav.menu}>{links.map(([n, p]) => <a key={p} href={href(p)}>{n}</a>)}</nav>
+        <div className="sl-nav-end"><LangPicker id="lang-top" /><a className="sl-in" href="/ingresar">{t.nav.signIn}</a><a className="btn-fire sm" href={to("/crear")}>{t.nav.create}</a>
+          <button ref={btn} type="button" className="sl-burger" aria-expanded={open} aria-controls="menu-movil" aria-label={open ? t.nav.close : t.nav.menu} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button></div>
+      </div>
+      {open && <div className="sl-sheet" id="menu-movil"><nav>{links.map(([n, p]) => <a key={p} href={href(p)} onClick={() => setOpen(false)}>{n}</a>)}<a href="/ingresar">{t.nav.signIn}</a></nav><LangPicker id="lang-m" /><a className="btn-fire" href={to("/crear")}>{t.nav.create} <ArrowRight size={17} /></a></div>}
+    </header>
+  );
+}
+export const MODULE_SLUGS = ["carta", "pedidos", "caja", "cocina", "mesero", "domicilios", "panel", "sedes", "factura"] as const;
+export const NICHE_SLUGS = ["hamburgueserias", "pizzerias", "sushi", "cafeterias", "bares", "comida-rapida", "saludable", "alta-cocina"] as const;
+
+function Footer() {
+  const { t, to, wa } = useSales();
+  return (
+    <footer className="sl-foot">
+      <div className="sl-wrap sl-foot-in">
+        <div><Logo dark /><p>{t.foot.text}</p><LangPicker id="lang-foot" /></div>
+        <nav aria-label={t.foot.product}><b>{t.foot.product}</b>{MODULE_SLUGS.map((k) => <a key={k} href={to(`/caracteristicas/${k}`)}>{t.features[k]!.name}</a>)}<a href={to("/menu-3d")}>{t.nav.ar}</a></nav>
+        <nav aria-label={t.foot.business}><b>{t.foot.business}</b>{NICHE_SLUGS.map((k) => <a key={k} href={to(`/para/${k}`)}>{t.niche.items[k]!.name}</a>)}</nav>
+        <nav aria-label={t.foot.company}><b>{t.foot.company}</b><a href={to("/plantillas")}>{t.nav.templates}</a><a href={to("/llave-en-mano")}>{t.ways.done.name}</a><a href={to("/precios")}>{t.nav.prices}</a><a href={to("/preguntas")}>{t.nav.faq}</a><a href="/ingresar">{t.nav.signIn}</a><a href={wa()} target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:hola@menuyapp.com">hola@menuyapp.com</a></nav>
+      </div>
+      <div className="sl-wrap sl-foot-end"><span>© {new Date().getFullYear()} MenuyApp. {t.foot.rights}</span><span><a href={to("/terminos")}>{t.foot.terms}</a><a href={to("/privacidad")}>{t.foot.privacy}</a></span></div>
+    </footer>
+  );
+}
+export function Shell({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+  const { t, wa } = useSales();
+  useScrollFx();
+  return (
+    <div className="sl">
+      <Nav /><main id="contenido">{children}</main>{!bare && <Footer />}
+      {!bare && <a className="sl-wa" href={wa()} target="_blank" rel="noopener noreferrer" aria-label={t.final.wa}><WhatsAppIcon size={28} /></a>}
+    </div>
+  );
+}

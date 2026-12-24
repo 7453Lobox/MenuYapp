@@ -1,10 +1,11 @@
+import { fullPhone } from "@/lib/country";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Armchair, Bike, CheckCircle2, ChefHat, ChevronDown, Lock, MessageCircle, Phone, Printer, Receipt, RotateCcw, Unlock, Wallet, XCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MoneyInput } from "@/components/admin/MoneyInput";
-import { fmt } from "@/lib/money";
+import { fmt, local } from "@/lib/money";
 import { choiceLines } from "@/lib/menu";
 import { PAY_LABEL, PAY_METHODS, type PaymentInput } from "@/lib/pos";
 import type { PosOrder } from "@/lib/pos.server";
@@ -209,7 +210,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                       </ul>
                       <div className="pos-meta">
                         {o.delivery === "domicilio" && <p><b>Dirección:</b> {o.address}</p>}
-                        <p><b>Teléfono:</b> <a href={`tel:${o.phone}`}><Phone size={13} className="inline" /> {o.phone}</a> · <a href={`https://wa.me/57${o.phone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>
+                        <p><b>Teléfono:</b> <a href={`tel:${o.phone}`}><Phone size={13} className="inline" /> {o.phone}</a> · <a href={`https://wa.me/${fullPhone(o.phone, local().country)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>
                         <p><b>Pago elegido:</b> {o.payment}{o.cashWith ? ` (paga con ${o.cashWith})` : ""}</p>
                         {o.tipBy === "client" && <p><b>Propina del cliente:</b> {fmt(o.tip)}{o.tipPercent ? ` (${o.tipPercent}%)` : ""}</p>}
                         {o.notes && <p><b>Notas:</b> {o.notes}</p>}

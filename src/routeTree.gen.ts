@@ -10,17 +10,33 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IngresarRouteImport } from './routes/ingresar'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SuperadminRouteImport } from './routes/superadmin'
+import { Route as Char123LangChar125RouteRouteImport } from './routes/{-$lang}/route'
 import { Route as ApiLiveRouteImport } from './routes/api/live'
 import { Route as ApiModelRouteImport } from './routes/api/model'
 import { Route as DemoPlantillaRouteImport } from './routes/demo.$plantilla'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
+import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
+import { Route as Char123LangChar125CrearRouteImport } from './routes/{-$lang}/crear'
+import { Route as Char123LangChar125LlaveEnManoRouteImport } from './routes/{-$lang}/llave-en-mano'
+import { Route as Char123LangChar125Menu3dRouteImport } from './routes/{-$lang}/menu-3d'
+import { Route as Char123LangChar125PlantillasRouteImport } from './routes/{-$lang}/plantillas'
+import { Route as Char123LangChar125PreciosRouteImport } from './routes/{-$lang}/precios'
+import { Route as Char123LangChar125PreguntasRouteImport } from './routes/{-$lang}/preguntas'
+import { Route as Char123LangChar125PrivacidadRouteImport } from './routes/{-$lang}/privacidad'
+import { Route as Char123LangChar125TerminosRouteImport } from './routes/{-$lang}/terminos'
 import { Route as ApiAuthProviderRouteImport } from './routes/api/auth.$provider'
 import { Route as ApiPublicWompiWebhookRouteImport } from './routes/api/public/wompi-webhook'
 import { Route as RSlugIndexRouteImport } from './routes/r.$slug.index'
 import { Route as RSlugAdminRouteImport } from './routes/r.$slug.admin'
 import { Route as RSlugCartaRouteImport } from './routes/r.$slug.carta'
+import { Route as Char123LangChar125CaracteristicasIndexRouteImport } from './routes/{-$lang}/caracteristicas.index'
+import { Route as Char123LangChar125CaracteristicasModuloRouteImport } from './routes/{-$lang}/caracteristicas.$modulo'
+import { Route as Char123LangChar125ParaTipoRouteImport } from './routes/{-$lang}/para.$tipo'
 import { Route as ApiMediaTidIdRouteImport } from './routes/api/media.$tid.$id'
 import { Route as RSlugLegalDocRouteImport } from './routes/r.$slug.legal.$doc'
 
@@ -29,14 +45,34 @@ const IngresarRoute = IngresarRouteImport.update({
   path: '/ingresar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SuperadminRoute = SuperadminRouteImport.update({
   id: '/superadmin',
   path: '/superadmin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char123LangChar125RouteRoute = Char123LangChar125RouteRouteImport.update({
+  id: '/{-$lang}',
+  path: '/{-$lang}',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLiveRoute = ApiLiveRouteImport.update({
@@ -59,6 +95,58 @@ const RSlugRoute = RSlugRouteImport.update({
   path: '/r/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => Char123LangChar125RouteRoute,
+} as any)
+const Char123LangChar125CrearRoute = Char123LangChar125CrearRouteImport.update({
+  id: '/crear',
+  path: '/crear',
+  getParentRoute: () => Char123LangChar125RouteRoute,
+} as any)
+const Char123LangChar125LlaveEnManoRoute =
+  Char123LangChar125LlaveEnManoRouteImport.update({
+    id: '/llave-en-mano',
+    path: '/llave-en-mano',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125Menu3dRoute =
+  Char123LangChar125Menu3dRouteImport.update({
+    id: '/menu-3d',
+    path: '/menu-3d',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125PlantillasRoute =
+  Char123LangChar125PlantillasRouteImport.update({
+    id: '/plantillas',
+    path: '/plantillas',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125PreciosRoute =
+  Char123LangChar125PreciosRouteImport.update({
+    id: '/precios',
+    path: '/precios',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125PreguntasRoute =
+  Char123LangChar125PreguntasRouteImport.update({
+    id: '/preguntas',
+    path: '/preguntas',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125PrivacidadRoute =
+  Char123LangChar125PrivacidadRouteImport.update({
+    id: '/privacidad',
+    path: '/privacidad',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125TerminosRoute =
+  Char123LangChar125TerminosRouteImport.update({
+    id: '/terminos',
+    path: '/terminos',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const ApiAuthProviderRoute = ApiAuthProviderRouteImport.update({
   id: '/api/auth/$provider',
   path: '/api/auth/$provider',
@@ -84,6 +172,24 @@ const RSlugCartaRoute = RSlugCartaRouteImport.update({
   path: '/carta',
   getParentRoute: () => RSlugRoute,
 } as any)
+const Char123LangChar125CaracteristicasIndexRoute =
+  Char123LangChar125CaracteristicasIndexRouteImport.update({
+    id: '/caracteristicas/',
+    path: '/caracteristicas/',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125CaracteristicasModuloRoute =
+  Char123LangChar125CaracteristicasModuloRouteImport.update({
+    id: '/caracteristicas/$modulo',
+    path: '/caracteristicas/$modulo',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125ParaTipoRoute =
+  Char123LangChar125ParaTipoRouteImport.update({
+    id: '/para/$tipo',
+    path: '/para/$tipo',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const ApiMediaTidIdRoute = ApiMediaTidIdRouteImport.update({
   id: '/api/media/$tid/$id',
   path: '/api/media/$tid/$id',
@@ -96,106 +202,204 @@ const RSlugLegalDocRoute = RSlugLegalDocRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/ingresar': typeof IngresarRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/r/$slug': typeof RSlugRouteWithChildren
+  '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
+  '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
+  '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
+  '/{-$lang}/precios': typeof Char123LangChar125PreciosRoute
+  '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
+  '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
+  '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
+  '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
+  '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
   '/r/$slug/': typeof RSlugIndexRoute
+  '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
+  '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
+  '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
+  '/{-$lang}/precios': typeof Char123LangChar125PreciosRoute
+  '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
+  '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
+  '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
+  '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
+  '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
   '/r/$slug': typeof RSlugIndexRoute
+  '/{-$lang}/caracteristicas': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/ingresar': typeof IngresarRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/r/$slug': typeof RSlugRouteWithChildren
+  '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
+  '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
+  '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
+  '/{-$lang}/precios': typeof Char123LangChar125PreciosRoute
+  '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
+  '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
+  '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
+  '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
+  '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
   '/r/$slug/': typeof RSlugIndexRoute
+  '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/{-$lang}'
     | '/ingresar'
+    | '/llms.txt'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/superadmin'
     | '/api/live'
     | '/api/model'
     | '/demo/$plantilla'
     | '/r/$slug'
+    | '/{-$lang}/crear'
+    | '/{-$lang}/llave-en-mano'
+    | '/{-$lang}/menu-3d'
+    | '/{-$lang}/plantillas'
+    | '/{-$lang}/precios'
+    | '/{-$lang}/preguntas'
+    | '/{-$lang}/privacidad'
+    | '/{-$lang}/terminos'
+    | '/{-$lang}/'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
+    | '/{-$lang}/caracteristicas/$modulo'
+    | '/{-$lang}/para/$tipo'
     | '/r/$slug/'
+    | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
     | '/r/$slug/legal/$doc'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ingresar'
+    | '/llms.txt'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/superadmin'
     | '/api/live'
     | '/api/model'
     | '/demo/$plantilla'
+    | '/{-$lang}/crear'
+    | '/{-$lang}/llave-en-mano'
+    | '/{-$lang}/menu-3d'
+    | '/{-$lang}/plantillas'
+    | '/{-$lang}/precios'
+    | '/{-$lang}/preguntas'
+    | '/{-$lang}/privacidad'
+    | '/{-$lang}/terminos'
+    | '/{-$lang}'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
+    | '/{-$lang}/caracteristicas/$modulo'
+    | '/{-$lang}/para/$tipo'
     | '/r/$slug'
+    | '/{-$lang}/caracteristicas'
     | '/api/media/$tid/$id'
     | '/r/$slug/legal/$doc'
   id:
     | '__root__'
+    | '/{-$lang}'
     | '/ingresar'
+    | '/llms.txt'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/superadmin'
     | '/api/live'
     | '/api/model'
     | '/demo/$plantilla'
     | '/r/$slug'
+    | '/{-$lang}/crear'
+    | '/{-$lang}/llave-en-mano'
+    | '/{-$lang}/menu-3d'
+    | '/{-$lang}/plantillas'
+    | '/{-$lang}/precios'
+    | '/{-$lang}/preguntas'
+    | '/{-$lang}/privacidad'
+    | '/{-$lang}/terminos'
+    | '/{-$lang}/'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
+    | '/{-$lang}/caracteristicas/$modulo'
+    | '/{-$lang}/para/$tipo'
     | '/r/$slug/'
+    | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
     | '/r/$slug/legal/$doc'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  Char123LangChar125RouteRoute: typeof Char123LangChar125RouteRouteWithChildren
   IngresarRoute: typeof IngresarRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SuperadminRoute: typeof SuperadminRoute
   ApiLiveRoute: typeof ApiLiveRoute
   ApiModelRoute: typeof ApiModelRoute
@@ -215,6 +419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IngresarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -222,11 +433,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/superadmin': {
       id: '/superadmin'
       path: '/superadmin'
       fullPath: '/superadmin'
       preLoaderRoute: typeof SuperadminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/{-$lang}': {
+      id: '/{-$lang}'
+      path: '/{-$lang}'
+      fullPath: '/{-$lang}'
+      preLoaderRoute: typeof Char123LangChar125RouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/live': {
@@ -256,6 +488,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/r/$slug'
       preLoaderRoute: typeof RSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/{-$lang}/': {
+      id: '/{-$lang}/'
+      path: '/'
+      fullPath: '/{-$lang}/'
+      preLoaderRoute: typeof Char123LangChar125IndexRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/crear': {
+      id: '/{-$lang}/crear'
+      path: '/crear'
+      fullPath: '/{-$lang}/crear'
+      preLoaderRoute: typeof Char123LangChar125CrearRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/llave-en-mano': {
+      id: '/{-$lang}/llave-en-mano'
+      path: '/llave-en-mano'
+      fullPath: '/{-$lang}/llave-en-mano'
+      preLoaderRoute: typeof Char123LangChar125LlaveEnManoRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/menu-3d': {
+      id: '/{-$lang}/menu-3d'
+      path: '/menu-3d'
+      fullPath: '/{-$lang}/menu-3d'
+      preLoaderRoute: typeof Char123LangChar125Menu3dRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/plantillas': {
+      id: '/{-$lang}/plantillas'
+      path: '/plantillas'
+      fullPath: '/{-$lang}/plantillas'
+      preLoaderRoute: typeof Char123LangChar125PlantillasRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/precios': {
+      id: '/{-$lang}/precios'
+      path: '/precios'
+      fullPath: '/{-$lang}/precios'
+      preLoaderRoute: typeof Char123LangChar125PreciosRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/preguntas': {
+      id: '/{-$lang}/preguntas'
+      path: '/preguntas'
+      fullPath: '/{-$lang}/preguntas'
+      preLoaderRoute: typeof Char123LangChar125PreguntasRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/privacidad': {
+      id: '/{-$lang}/privacidad'
+      path: '/privacidad'
+      fullPath: '/{-$lang}/privacidad'
+      preLoaderRoute: typeof Char123LangChar125PrivacidadRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/terminos': {
+      id: '/{-$lang}/terminos'
+      path: '/terminos'
+      fullPath: '/{-$lang}/terminos'
+      preLoaderRoute: typeof Char123LangChar125TerminosRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/api/auth/$provider': {
       id: '/api/auth/$provider'
@@ -292,6 +587,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RSlugCartaRouteImport
       parentRoute: typeof RSlugRoute
     }
+    '/{-$lang}/caracteristicas/': {
+      id: '/{-$lang}/caracteristicas/'
+      path: '/caracteristicas'
+      fullPath: '/{-$lang}/caracteristicas/'
+      preLoaderRoute: typeof Char123LangChar125CaracteristicasIndexRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/caracteristicas/$modulo': {
+      id: '/{-$lang}/caracteristicas/$modulo'
+      path: '/caracteristicas/$modulo'
+      fullPath: '/{-$lang}/caracteristicas/$modulo'
+      preLoaderRoute: typeof Char123LangChar125CaracteristicasModuloRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/para/$tipo': {
+      id: '/{-$lang}/para/$tipo'
+      path: '/para/$tipo'
+      fullPath: '/{-$lang}/para/$tipo'
+      preLoaderRoute: typeof Char123LangChar125ParaTipoRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/api/media/$tid/$id': {
       id: '/api/media/$tid/$id'
       path: '/api/media/$tid/$id'
@@ -308,6 +624,44 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface Char123LangChar125RouteRouteChildren {
+  Char123LangChar125CrearRoute: typeof Char123LangChar125CrearRoute
+  Char123LangChar125LlaveEnManoRoute: typeof Char123LangChar125LlaveEnManoRoute
+  Char123LangChar125Menu3dRoute: typeof Char123LangChar125Menu3dRoute
+  Char123LangChar125PlantillasRoute: typeof Char123LangChar125PlantillasRoute
+  Char123LangChar125PreciosRoute: typeof Char123LangChar125PreciosRoute
+  Char123LangChar125PreguntasRoute: typeof Char123LangChar125PreguntasRoute
+  Char123LangChar125PrivacidadRoute: typeof Char123LangChar125PrivacidadRoute
+  Char123LangChar125TerminosRoute: typeof Char123LangChar125TerminosRoute
+  Char123LangChar125IndexRoute: typeof Char123LangChar125IndexRoute
+  Char123LangChar125CaracteristicasModuloRoute: typeof Char123LangChar125CaracteristicasModuloRoute
+  Char123LangChar125ParaTipoRoute: typeof Char123LangChar125ParaTipoRoute
+  Char123LangChar125CaracteristicasIndexRoute: typeof Char123LangChar125CaracteristicasIndexRoute
+}
+
+const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren =
+  {
+    Char123LangChar125CrearRoute: Char123LangChar125CrearRoute,
+    Char123LangChar125LlaveEnManoRoute: Char123LangChar125LlaveEnManoRoute,
+    Char123LangChar125Menu3dRoute: Char123LangChar125Menu3dRoute,
+    Char123LangChar125PlantillasRoute: Char123LangChar125PlantillasRoute,
+    Char123LangChar125PreciosRoute: Char123LangChar125PreciosRoute,
+    Char123LangChar125PreguntasRoute: Char123LangChar125PreguntasRoute,
+    Char123LangChar125PrivacidadRoute: Char123LangChar125PrivacidadRoute,
+    Char123LangChar125TerminosRoute: Char123LangChar125TerminosRoute,
+    Char123LangChar125IndexRoute: Char123LangChar125IndexRoute,
+    Char123LangChar125CaracteristicasModuloRoute:
+      Char123LangChar125CaracteristicasModuloRoute,
+    Char123LangChar125ParaTipoRoute: Char123LangChar125ParaTipoRoute,
+    Char123LangChar125CaracteristicasIndexRoute:
+      Char123LangChar125CaracteristicasIndexRoute,
+  }
+
+const Char123LangChar125RouteRouteWithChildren =
+  Char123LangChar125RouteRoute._addFileChildren(
+    Char123LangChar125RouteRouteChildren,
+  )
 
 interface RSlugRouteChildren {
   RSlugAdminRoute: typeof RSlugAdminRoute
@@ -326,8 +680,12 @@ const RSlugRouteChildren: RSlugRouteChildren = {
 const RSlugRouteWithChildren = RSlugRoute._addFileChildren(RSlugRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  Char123LangChar125RouteRoute: Char123LangChar125RouteRouteWithChildren,
   IngresarRoute: IngresarRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SuperadminRoute: SuperadminRoute,
   ApiLiveRoute: ApiLiveRoute,
   ApiModelRoute: ApiModelRoute,

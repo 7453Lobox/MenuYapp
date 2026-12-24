@@ -47,8 +47,8 @@ export type PosSettings = {
   tableZones: TableZone[];
 };
 export const DEFAULT_POS: PosSettings = {
-  kitchenScreen: false,
-  printWithScreen: false,
+  kitchenScreen: true,
+  printWithScreen: true,
   docLabel: "Comprobante de caja",
   prefix: "",
   headerLines: [],
