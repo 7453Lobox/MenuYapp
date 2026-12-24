@@ -98,3 +98,6 @@ export const selectionSubtotal = (items: TabItem[], sel: PartItem[]) => {
   const byId = new Map(items.map((i) => [i.id, i]));
   return sel.reduce((s, x) => s + (byId.get(x.id)?.unit ?? 0) * x.qty, 0);
 };
+
+/** Browser cookie with the branch chosen in the panel. */
+export const SCOPE_COOKIE = 'my_sede';

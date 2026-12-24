@@ -985,7 +985,7 @@ html.fx-on .hw-rail-hint { display: none; }
 .kds-card header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .kds-card header b { font: 900 22px var(--font-display); }
 .kds-type { font: 800 11px var(--font-head); letter-spacing: .08em; padding: 3px 8px; border-radius: 99px; background: #141110; color: #fff; }
-.kds-type.domicilio { background: #D91A1A; }
+.kds-type.domicilio { background: #0E0F0D; }
 .kds-type.recoger { background: #9A6E05; }
 .kds-time { margin-left: auto; font: 900 18px var(--font-display); }
 .kds-card.late .kds-time { color: #dc2626; }
@@ -996,8 +996,8 @@ html.fx-on .hw-rail-hint { display: none; }
 .kds-notes { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: #fef3c7; font-weight: 700; font-size: 14px; }
 .kds-card footer { display: flex; gap: 8px; margin-top: 10px; }
 .kds-go { flex: 1; padding: 12px; border-radius: 12px; font: 900 16px var(--font-head); color: #fff; background: #141110; }
-.kds-go.pending { background: #D91A1A; }
-.kds-go.preparing { background: #1FA855; }
+.kds-go.pending { background: #FF5A1F; color: #0E0F0D; }
+.kds-go.preparing { background: #0B7F48; }
 
 /* Rider */
 .courier-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1404,3 +1404,5 @@ button.mesa.ready i { background: var(--wa); }
 @media (max-width: 860px) { .pf { grid-template-columns: 1fr; } .pf-open { display: grid !important; position: fixed; right: 14px; top: 14px; z-index: 50; background: var(--ink); color: var(--ink-fg); } .pf-side { position: fixed; inset: 0 auto 0 0; width: 268px; z-index: 45; transform: translateX(-102%); transition: transform .25s; } .pf-side.open { transform: none; box-shadow: var(--shadow); } .pf-row { grid-template-columns: 1fr 1fr; } .pf-row > :first-child { grid-column: 1 / -1; } .pf-row > :last-child { grid-column: 1 / -1; } }
 /* The twelve tabs of an owner fit in one row on a laptop. */
 @media (min-width: 1200px) { .adm-tabs { flex-wrap: nowrap; } .adm-tabs button { padding: 10px 9px; gap: 5px; font-size: 13px; white-space: nowrap; } .adm-tabs button svg { width: 14px; height: 14px; flex: none; } }
+.adm-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
+.adm-scope > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }

@@ -2,12 +2,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { slugFromPath, SLUG, TENANT_HEADER } from './tenant';
 
 export type Tenant = { id: number; slug: string; name: string; country: string; currency: string; lang: string; template: string; status: string; demo: boolean };
-type Ctx = { tenant: Tenant | null; ip: string; nonce: string };
+type Ctx = { tenant: Tenant | null; ip: string; nonce: string; scope?: import('./scope.server').Scope };
 // One store even if the bundler splits this module in two.
 const g = globalThis as { __myTenant?: AsyncLocalStorage<Ctx> };
 const store = (g.__myTenant ??= new AsyncLocalStorage<Ctx>());
 
 export const currentTenant = () => store.getStore()?.tenant ?? null;
+export const requestCtx = () => store.getStore();
 export const tenant = (): Tenant => { const t = currentTenant(); if (!t) throw new Error('No se encontró el restaurante'); return t; };
 export const tenantId = () => tenant().id;
 export const clientIp = () => store.getStore()?.ip ?? '';

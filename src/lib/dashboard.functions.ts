@@ -57,7 +57,9 @@ export const submitOrder = createServerFn({ method: "POST" })
         }
         tip = data.tip.amount;
       }
-      const branch = c.branch ? (await rows<{ id: string }>(db, "SELECT id FROM branches WHERE tenant_id={T} AND id=? AND active=1", [c.branch]))[0] : undefined;
+      const open = await rows<{ id: string }>(db, "SELECT id FROM branches WHERE tenant_id={T} AND active=1");
+      const branch = open.find((b) => b.id === c.branch);
+      if (open.length > 1 && !c.branch) return { ok: false as const, error: "Elige la sede a la que va tu pedido." };
       if (c.branch && !branch) return { ok: false as const, error: "Esa sede ya no está disponible. Elige otra." };
       const orderId = randomUUID();
       const conn = await db.getConnection();
@@ -103,6 +105,10 @@ async function requireDashboardRole(): Promise<TeamRole> {
   const me = await access({ data: { action: "me" } });
   const role = "role" in me ? me.role : null;
   if (!role || !canSeeDashboard(role)) throw new Error("Sin permiso");
+  const { sessionActor } = await import("@/lib/session.server");
+  const u = await sessionActor();
+  if (!u) throw new Error("Sin permiso");
+  await (await import("@/lib/scope.server")).loadScope(u.id, role);
   return role;
 }
 
@@ -149,12 +155,13 @@ export const getDashboardOrders = createServerFn({ method: "POST" })
       // With the Caja module, an order counts only once the till confirmed it arrived by WhatsApp.
       const { getModules } = await import("@/lib/pos.server");
       const onlySent = (await getModules(db).catch(() => ({ caja: false }))).caja ? " AND (code IS NULL OR wa_received_at IS NOT NULL)" : "";
+      const b = (await import("@/lib/scope.server")).inScope("branch_id");
       const orderRows = await rows<OrderRow>(db, `SELECT id,customer_name,customer_phone,delivery,table_number,address,IF(source='mesero','Mesa (cobro en caja)',payment) AS payment,cash_with,notes,status,total,created_at,confirmed_at,is_demo
-        FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent} ORDER BY created_at DESC LIMIT 1000`, [sqlDate(data.from), sqlDate(data.to)]);
+        FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent}${b.sql} ORDER BY created_at DESC LIMIT 1000`, [sqlDate(data.from), sqlDate(data.to), ...b.values]);
       const itemRows = orderRows.length ? await rows<ItemRow>(db, `SELECT i.id,i.order_id,i.item_id,i.category_id,i.name,i.unit_base_price,i.unit_cost,i.quantity,i.unit_addons_total,i.line_total,i.addons,i.note
         FROM order_items i JOIN (
-          SELECT id FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent} ORDER BY created_at DESC LIMIT 1000
-        ) selected ON selected.id=i.order_id`, [sqlDate(data.from), sqlDate(data.to)]) : [];
+          SELECT id FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent}${b.sql} ORDER BY created_at DESC LIMIT 1000
+        ) selected ON selected.id=i.order_id`, [sqlDate(data.from), sqlDate(data.to), ...b.values]) : [];
       const byOrder = new Map<string, ItemRow[]>();
       for (const item of itemRows) byOrder.set(item.order_id, [...(byOrder.get(item.order_id) ?? []), item]);
       const orders: DashboardOrder[] = orderRows.map((o) => ({
@@ -191,8 +198,9 @@ export const setOrderStatus = createServerFn({ method: "POST" })
     await requireDashboardRole();
     const { database, rows } = await import("@/lib/db.server");
     const db = database();
-    await db.execute("UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [data.status, data.status, data.id]);
-    const updated = await rows<{ id: string }>(db, "SELECT id FROM orders WHERE tenant_id={T} AND id=?", [data.id]);
+    const b = (await import("@/lib/scope.server")).inScope("branch_id");
+    await db.execute(`UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?${b.sql}`, [data.status, data.status, data.id, ...b.values]);
+    const updated = await rows<{ id: string }>(db, `SELECT id FROM orders WHERE tenant_id={T} AND id=?${b.sql}`, [data.id, ...b.values]);
     if (!updated.length) throw new Error("No se pudo actualizar el pedido");
     const { publish } = await import("@/lib/realtime.server");
     publish({ type: "orders" }); publish({ type: "status", order: data.id });

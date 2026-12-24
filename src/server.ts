@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { hit } from "./lib/rate.server";
+import { visitorIp } from "./lib/client-ip";
 import { findTenant, slugOf, withRequest } from "./lib/tenant.server";
 
 type ServerEntry = {
@@ -48,14 +49,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 /** Address of the visitor. The forwarded headers are only believed when our own proxy (nginx) is in front. */
-function ipOf(request: Request): string {
-  if (process.env["TRUST_PROXY"] === "1") {
-    const cf = request.headers.get("cf-connecting-ip");
-    // nginx adds the real address at the end of the list; what comes before can be invented by the visitor.
-    return (cf ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",").at(-1) ?? "local").trim().slice(0, 45);
-  }
-  return "local";
-}
+const ipOf = (request: Request) => (process.env["TRUST_PROXY"] === "1" ? visitorIp(request.headers) : "local");
 
 const DEV = process.env["NODE_ENV"] !== "production";
 function csp(nonce: string): string {

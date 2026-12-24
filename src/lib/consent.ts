@@ -21,6 +21,7 @@ export const CONSENT_CATS: { id: ConsentCat | "need"; name: string; help: string
     { key: "mesa", use: "Recuerda la mesa cuando entras con el QR.", time: "Hasta cerrar la pestaña" },
     { key: "sent", use: "Muestra el número del pedido que acabas de registrar.", time: "Hasta cerrar la pestaña" },
     { key: CONSENT_KEY, use: "Recuerda tu decisión sobre las cookies.", time: "12 meses" },
+    { key: "my_sede", use: "Recuerda la sede que el equipo eligió en el panel. No se usa con los clientes.", time: "12 meses" },
     { key: "my_session", use: "Mantiene la sesión del equipo del restaurante. No se usa con los clientes.", time: "12 horas" },
   ] },
   { id: "prefs", name: "Preferencias", help: "Recuerdan cómo te gusta ver la página.", items: [

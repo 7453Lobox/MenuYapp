@@ -30,6 +30,7 @@ import { useLive } from "@/lib/live";
 import type { LockInfo } from "@/lib/service";
 import { siteQuery, useTenant } from "@/lib/site-context";
 import { getMyRole } from "@/lib/team.functions";
+import { ScopeBar } from "@/components/admin/ScopeBar";
 import { canDeliver, canEditMenu, canSeeAllPeriods, canSeeDashboard, canSeeQr, canSeeTeam, canSetStock, canUseCaja, canUseKitchen, canWait, ROLE_LABEL, type TeamRole } from "@/lib/team-rules";
 
 const TABS = ["dashboard", "caja", "mesas", "cocina", "entregas", "menu", "pagina", "qr", "equipo", "sedes", "ajustes", "cuenta", "suscripcion", "pagos", "super"] as const;
@@ -146,6 +147,7 @@ function Admin() {
       {isSa && <SuperAdminMenu at={tab === "super" ? saAt : null} folded={saFolded} onFold={(v) => { setSaFolded(v); keep("my:sa-folded", v ? "1" : "0"); }} onGo={(id) => { setSaAt(id); setTab("super"); }} />}
       <main className="adm-main mx-auto max-w-6xl px-4 py-6">
         {tab !== "super" && <h2 className="mb-2 text-xl sm:hidden">{tabs.find(([k]) => k === tab)?.[1]}</h2>}
+        {posQ.data?.scope?.many && r !== "domiciliario" && <ScopeBar scope={posQ.data.scope} />}
         <div className="adm-tabs hidden flex-wrap gap-1 sm:flex">
           {tabs.map(([k, label]) => { const I = ICON[k]; return <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`inline-flex items-center gap-2 rounded-t-xl font-semibold ${tab === k ? "bg-primary text-primary-foreground" : ""}`}><I size={16} /> {label}</button>; })}
         </div>

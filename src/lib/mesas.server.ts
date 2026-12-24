@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection } from 'mysql2/promise';
 import { fmt } from './money';
+import { inScope, needsBranch, scope } from './scope.server';
 import { database } from './db.server';
 import { customerError, mainMethod, type EInvoiceCustomer } from './einvoice';
 import { infoFor, queueInvoice, voidInvoice } from './einvoice.server';
@@ -36,7 +37,8 @@ const splitExtras = (v: unknown): string[] => String(v ?? '').split(',').map((x)
 
 /** Which open account holds each table, counting the tables joined to an account. Call inside a transaction holding app_lock. */
 async function occupancy(c: Conn): Promise<Map<string, { id: string; table: string }>> {
-  const open = await q<{ id: string; table_number: string; extra_tables: string }>(c, "SELECT id,table_number,extra_tables FROM table_tabs WHERE tenant_id={T} AND status IN ('open','bill') FOR UPDATE");
+  const b = inScope('branch_id');
+  const open = await q<{ id: string; table_number: string; extra_tables: string }>(c, `SELECT id,table_number,extra_tables FROM table_tabs WHERE tenant_id={T} AND status IN ('open','bill')${b.sql} FOR UPDATE`, b.values);
   const m = new Map<string, { id: string; table: string }>();
   for (const t of open) {
     m.set(String(t.table_number), { id: t.id, table: String(t.table_number) });
@@ -44,6 +46,8 @@ async function occupancy(c: Conn): Promise<Map<string, { id: string; table: stri
   }
   return m;
 }
+/** Table 4 exists in every branch: the open account is unique per branch and table. */
+const openKey = (table: string) => (scope().id ? `${scope().id}:${table}` : table);
 const lockTables = (c: Conn) => q(c, 'SELECT id FROM tenants WHERE id={T} FOR UPDATE');
 
 /** Checks the extra tables for a group: on the map, not repeated, not the main table and free. */
@@ -68,11 +72,13 @@ const parseItems = (v: unknown): PartItem[] | null => {
 async function needMesero(conn: Conn) {
   const m = await getModules(conn);
   if (!m.mesero || !m.caja) fail('El módulo de Mesero no está activo');
+  if (needsBranch()) fail('Elige arriba la sede para ver sus mesas');
 }
 
 /** Table accounts with their rounds, parts charged and what is left to pay. */
 export async function loadTabs(conn: Conn, where: string, values: (string | number)[] = [], pos?: PosSettings): Promise<PosTab[]> {
-  const tabRows = await q<Record<string, unknown>>(conn, `SELECT t.*,${nameSql('a')} AS waiter_email FROM table_tabs t LEFT JOIN accounts a ON a.id=t.waiter_id WHERE t.tenant_id={T} AND (${where}) ORDER BY t.opened_at`, values);
+  const b = inScope('t.branch_id');
+  const tabRows = await q<Record<string, unknown>>(conn, `SELECT t.*,${nameSql('a')} AS waiter_email FROM table_tabs t LEFT JOIN accounts a ON a.id=t.waiter_id WHERE t.tenant_id={T} AND (${where})${b.sql} ORDER BY t.opened_at`, [...values, ...b.values]);
   if (!tabRows.length) return [];
   const ids = tabRows.map((t) => String(t['id']));
   const marks = ids.map(() => '?').join(',');
@@ -143,7 +149,7 @@ export async function openTab(actor: Actor, table: string, guests: number | null
     const list = checkExtras(pos.tableZones, n, extras, busy);
     const id = randomUUID();
     try {
-      await run(c, 'INSERT INTO table_tabs(tenant_id,id,table_number,open_key,waiter_id,guests,status,opened_at,extra_tables) VALUES ({T},?,?,?,?,?,\'open\',UTC_TIMESTAMP(3),?)', [id, n, n, actor.id, guests, list.join(',')]);
+      await run(c, 'INSERT INTO table_tabs(tenant_id,branch_id,id,table_number,open_key,waiter_id,guests,status,opened_at,extra_tables) VALUES ({T},?,?,?,?,?,?,\'open\',UTC_TIMESTAMP(3),?)', [scope().id, id, n, openKey(n), actor.id, guests, list.join(',')]);
     } catch (e) {
       if (e && typeof e === 'object' && 'code' in e && e.code === 'ER_DUP_ENTRY') fail(`La mesa ${n} ya tiene una cuenta abierta`);
       throw e;
@@ -167,7 +173,7 @@ export async function setExtras(tabId: string, extras: string[]) {
   });
 }
 
-/** A round goes straight to the kitchen: it is confirmed (no WhatsApp) and gets its own #HW code. */
+/** A round goes straight to the kitchen: it is confirmed (no WhatsApp) and gets its own code. */
 export async function sendRound(actor: Actor, tabId: string, token: string, lines: LineInput[], notes: string) {
   const db = database();
   await needMesero(db);
@@ -183,10 +189,10 @@ export async function sendRound(actor: Actor, tabId: string, token: string, line
     const code = await nextOrderCode(c);
     await run(c, `INSERT INTO orders
       (tenant_id,id,client_token,code,customer_name,customer_phone,delivery,table_number,address,payment,cash_with,notes,status,total,tip,tip_by,
-       created_at,updated_at,confirmed_at,wa_received_at,kitchen,kitchen_sent_at,tab_id,round_no,source,waiter_id)
+       created_at,updated_at,confirmed_at,wa_received_at,kitchen,kitchen_sent_at,tab_id,round_no,source,waiter_id,branch_id)
       VALUES ({T},?,?,?,?,'','mesa',?,'','Efectivo','',?,'confirmed',?,0,'none',
-       UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'pending',UTC_TIMESTAMP(3),?,?,'mesero',?)`, [
-      orderId, token, code, `Mesa ${tab.table}`, tab.table, notes.trim().slice(0, 200), ok.total, tabId, nextRound(tab.rounds), actor.id,
+       UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'pending',UTC_TIMESTAMP(3),?,?,'mesero',?,?)`, [
+      orderId, token, code, `Mesa ${tab.table}`, tab.table, notes.trim().slice(0, 200), ok.total, tabId, nextRound(tab.rounds), actor.id, scope().id,
     ]);
     await insertLines(c, orderId, ok.lines, randomUUID);
     if (tab.status === 'bill') await run(c, "UPDATE table_tabs SET status='open', bill_at=NULL WHERE tenant_id={T} AND id=?", [tabId]);
@@ -232,7 +238,7 @@ export async function moveTab(tabId: string, table: string) {
     const other = holder && holder.id !== tabId ? { id: holder.id } : null;
     if (!other) {
       // Moving takes the account to one table; tables joined to it are released (join them again if needed).
-      await run(c, "UPDATE table_tabs SET table_number=?, open_key=?, extra_tables='' WHERE tenant_id={T} AND id=?", [n, n, tabId]);
+      await run(c, "UPDATE table_tabs SET table_number=?, open_key=?, extra_tables='' WHERE tenant_id={T} AND id=?", [n, openKey(n), tabId]);
       await run(c, "UPDATE orders SET table_number=?, customer_name=?, updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND tab_id=?", [n, `Mesa ${n}`, tabId]);
       return { tab: await oneTab(c, tabId), merged: false };
     }
@@ -321,8 +327,8 @@ export async function chargeTab(actor: Actor, tabId: string, part: { items?: Par
     if (payments.some((p) => p.byCourier)) fail('En mesa no hay pagos contra entrega');
     const number = await nextCounter(c, 'receipt');
     const receiptId = randomUUID();
-    await run(c, `INSERT INTO receipts(tenant_id,id,prefix,number,order_id,session_id,subtotal,tip,total,cashier_id,created_at,tab_id,items_json) VALUES ({T},?,?,?,NULL,?,?,?,?,?,UTC_TIMESTAMP(3),?,?)`,
-      [receiptId, pos.prefix.slice(0, 10), number, session!.id, subtotal, tip, total, actor.id, tabId, items ? JSON.stringify(items) : null]);
+    await run(c, `INSERT INTO receipts(tenant_id,branch_id,id,prefix,number,order_id,session_id,subtotal,tip,total,cashier_id,created_at,tab_id,items_json) VALUES ({T},?,?,?,?,NULL,?,?,?,?,?,UTC_TIMESTAMP(3),?,?)`,
+      [scope().id, receiptId, pos.prefix.slice(0, 10), number, session!.id, subtotal, tip, total, actor.id, tabId, items ? JSON.stringify(items) : null]);
     for (const p of payments) {
       await run(c, 'INSERT INTO receipt_payments(id,receipt_id,method,amount,reference,cash_received,by_courier,courier_id) VALUES (?,?,?,?,?,?,0,NULL)', [
         randomUUID(), receiptId, p.method, p.amount, (p.reference ?? '').slice(0, 40), p.method === 'efectivo' ? p.cashReceived ?? null : null,
@@ -365,7 +371,7 @@ export async function voidTabReceipt(actor: Actor, receiptId: string, reason: st
       const busy = await occupancy(c);
       // Reopens on its table if still free; joined tables that someone else took are left out.
       const extras = tab.extras.filter((x) => !busy.has(x));
-      await run(c, "UPDATE table_tabs SET status='bill', open_key=?, extra_tables=?, closed_at=NULL WHERE tenant_id={T} AND id=?", [busy.has(tab.table) ? null : tab.table, extras.join(','), tab.id]);
+      await run(c, "UPDATE table_tabs SET status='bill', open_key=?, extra_tables=?, closed_at=NULL WHERE tenant_id={T} AND id=?", [busy.has(tab.table) ? null : openKey(tab.table), extras.join(','), tab.id]);
       await run(c, 'UPDATE orders SET delivered_at=NULL, updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND tab_id=?', [tab.id]);
     }
     return oneTab(c, tab.id);
