@@ -20,7 +20,7 @@ export function SalesProvider({ lang, t, data, children }: { lang: Lang; t: Sale
       lang, t, data, currency, converted: !!rate, to: (p) => localPath(lang, p),
       wa: (text) => `https://api.whatsapp.com/send?phone=${data.whatsapp}&text=${encodeURIComponent(text ?? t.foot.hello)}`,
       setCurrency: (c) => { set(c); try { localStorage.setItem(KEY, c); } catch { /* private mode */ } },
-      price: (cop) => (rate ? `≈ ${money(Math.round(cop / rate) * 100, currency)}${currency === "MXN" ? " MXN" : ""}` : money(cop, "COP")),
+      price: (cop) => (rate ? `≈ ${money(Math.round(cop / rate) * 100, currency)}${currency === "MXN" ? " MXN" : ""}` : `${money(cop, "COP")}${lang === "es" && currency === "COP" ? "" : " COP"}`),
     };
   }, [lang, t, data, currency]);
   return <C.Provider value={value}>{children}</C.Provider>;

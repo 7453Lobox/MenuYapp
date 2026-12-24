@@ -81,6 +81,8 @@ function finish(request: Request, response: Response, nonce: string): Response {
   headers.set("permissions-policy", "camera=(self), microphone=(), geolocation=(), payment=(), xr-spatial-tracking=(self)");
   headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
   if ((process.env["APP_ORIGIN"] ?? "").startsWith("https:")) headers.set("strict-transport-security", "max-age=31536000");
+  // Test address: visible to people with the link, never in search engines.
+  if (process.env["NOINDEX"] === "1") headers.set("x-robots-tag", "noindex, nofollow");
   if (html) {
     headers.set("content-security-policy", csp(nonce));
     if (!headers.has("cache-control")) headers.set("cache-control", "no-cache");

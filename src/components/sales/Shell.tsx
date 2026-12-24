@@ -18,8 +18,11 @@ export function LangPicker({ id }: { id: string }) {
   );
 }
 export function CurrencyPicker() {
-  const { t, currency, setCurrency } = useSales();
-  return <select className="sl-cur" aria-label={t.nav.currency} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>{(Object.keys(CURRENCIES) as Currency[]).map((c) => <option key={c}>{c}</option>)}</select>;
+  const { t, data, currency, converted, setCurrency } = useSales();
+  // Only currencies with a live exchange rate; without rates, prices stay in Colombian pesos.
+  const list = (Object.keys(CURRENCIES) as Currency[]).filter((c) => c === "COP" || data.rates?.[c]);
+  if (list.length < 2) return null;
+  return <select className="sl-cur" aria-label={t.nav.currency} value={converted ? currency : "COP"} onChange={(e) => setCurrency(e.target.value as Currency)}>{list.map((c) => <option key={c}>{c}</option>)}</select>;
 }
 
 function Nav() {
