@@ -1,0 +1,2 @@
+export type Subscription = { id: number; plan: string; started_at: string; paid_until: string; cycle_end: string; site_mode?: string | null; landing_bonus?: number | boolean | null; extra_branches?: number | null };
+export type Payment = { id: string; reference: string; invoice_no: number; concept: string; months: number; amount: number; method: string; status: string; created_at: string; paid_at: string | null; period_start: string | null; period_end: string | null };

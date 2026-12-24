@@ -1,0 +1,20 @@
+/** Run against disposable MariaDB only: MYSQL_URL supplied by verification runner. */
+import {database,rows} from '../lib/db.server';
+import {applyPayment} from '../lib/billing.server';
+import {strict as assert} from 'node:assert';
+const db=database();
+await db.execute("UPDATE subscriptions SET paid_until='2030-01-10' WHERE id=1");
+await db.execute("INSERT INTO payments(id,reference,concept,months,amount,method,status) VALUES ('test-payment','integration-payment','Test',1,50000,'nequi','pending')");
+const outcomes=await Promise.all([applyPayment('integration-payment'),applyPayment('integration-payment')]);
+assert.equal(outcomes.filter(Boolean).length,1);
+const [sub]=await rows<{date:string}>(db,"SELECT DATE_FORMAT(paid_until,'%Y-%m-%d') AS date FROM subscriptions WHERE id=1");
+assert.equal(sub?.date,'2030-02-10');
+await assert.rejects(()=>applyPayment('unknown-reference'));
+await db.execute("INSERT INTO payments(id,reference,concept,months,amount,method,status) VALUES ('test-wompi','integration-wompi','Test',1,50000,'wompi','pending')");
+assert.equal(await applyPayment('integration-wompi',{amountInCents:1,currency:'COP'}),false);
+assert.equal(await applyPayment('integration-wompi',{amountInCents:5000000,currency:'USD'}),false);
+await assert.rejects(()=>applyPayment('integration-wompi'));
+assert.equal(await applyPayment('integration-wompi',{amountInCents:5000000,currency:'COP'}),true);
+assert.equal(await applyPayment('integration-wompi',{amountInCents:5000000,currency:'COP'}),false);
+console.log('PASS: confirmación concurrente, monto, moneda y reintentos');
+await db.end();

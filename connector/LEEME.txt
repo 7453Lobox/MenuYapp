@@ -1,0 +1,27 @@
+CONECTOR DE IMPRESORAS HAPPY WOK
+================================
+
+Permite que el panel de Happy Wok imprima comprobantes de caja y comandas
+directamente en tus impresoras térmicas, sin ventanas de impresión.
+
+INSTALAR (una sola vez, en el computador de caja con Windows)
+1. Descomprime este ZIP en cualquier carpeta.
+2. Haz doble clic en "Instalar.cmd". Si Windows muestra un aviso de
+   SmartScreen, elige "Más información" y luego "Ejecutar de todas formas".
+3. Listo: el conector queda funcionando en segundo plano y arranca solo
+   cada vez que se enciende el computador.
+
+CONFIGURAR LAS IMPRESORAS (en el panel)
+Ajustes de caja > Impresoras > Buscar impresoras.
+- Impresora USB: instálala primero en Windows con su controlador y elígela
+  de la lista.
+- Impresora de red (cable o Wi-Fi): escribe su dirección IP (puerto 9100).
+- Asigna una para Comprobantes de caja y otra para Comandas de cocina y
+  pulsa "Imprimir prueba".
+
+Si Chrome pregunta si el sitio puede acceder a dispositivos de tu red
+local, elige "Permitir".
+
+Recomendado: impresoras térmicas de 80 mm compatibles con ESC/POS.
+
+DESINSTALAR: doble clic en "Desinstalar.cmd".

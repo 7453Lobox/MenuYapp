@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState } from "react";
+import { Box, Plus, Search } from "lucide-react";
+import { fmt } from "@/lib/money";
+import { fromPrice, sizeGroup, tr, variablePrice, type Category, type MenuItem } from "@/lib/menu";
+import { useLang } from "@/i18n/site";
+import { useTenant } from "@/lib/site-context";
+import { template } from "@/templates/registry";
+import { Reveal } from "@/components/site/Reveal";
+
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/* ---------------- CARTA ---------------- */
+export function ItemRow({ item, onClick }: { item: MenuItem; onClick: () => void }) {
+  const { lang, t } = useLang(), text = tr(item, lang), sizes = sizeGroup(item);
+  return (
+    <button className={`item ${item.soldOut ? "sold" : ""} ${item.img ? "has-img" : ""}`} disabled={item.soldOut} onClick={onClick}>
+      {item.img && <span className="item-pic"><img className="item-thumb" src={item.img} alt="" loading="lazy" />{item.model && <i className="item-3d"><Box size={12} /> 3D</i>}</span>}
+      <div className="item-main">
+        <div className="item-head">
+          <span className="item-name">{text.name}</span>
+          {item.soldOut ? <span className="item-tag sold-tag">{t("soldOut")}</span> : item.tag && <span className="item-tag">{item.tag}</span>}
+          {item.model && !item.img && <i className="item-3d in"><Box size={12} /> 3D</i>}
+        </div>
+        {text.desc && <p className="item-desc">{text.desc}</p>}
+        {sizes && sizes.choices.length > 1 && <p className="item-sizes">{sizes.choices.map((c) => `${c.name} ${fmt(c.price)}`).join(" · ")}</p>}
+      </div>
+      <div className="item-side">
+        <span className="item-price">{variablePrice(item) && <small>{t("from")} </small>}{fmt(fromPrice(item))}</span>
+        {!item.soldOut && <span className="item-add" aria-hidden><Plus size={16} /></span>}
+      </div>
+    </button>
+  );
+}
+
+export function Carta({ menu, onOpen }: { menu: Category[]; onOpen: (c: Category, i: MenuItem) => void }) {
+  const { lang, t } = useLang(), layout = template(useTenant().template).list;
+  const [q, setQ] = useState("");
+  // The first category is already open, so the visitor sees dishes at once.
+  const [openCat, setOpenCat] = useState<string | null>(menu[0]?.id ?? null);
+  const [active, setActive] = useState(menu[0]?.id ?? "");
+  const [tick, setTick] = useState(0);
+  const searching = q.trim() !== "";
+  const isOpen = (id: string) => searching || openCat === id;
+  const toggle = (id: string) => (openCat === id ? setOpenCat(null) : openAndShow(id));
+  const openAndShow = (id: string) => { setOpenCat(id); setActive(id); setTick((n) => n + 1); };
+
+  // A link such as /carta#cat-arroces opens that category directly.
+  useEffect(() => {
+    const id = location.hash.startsWith("#cat-") ? location.hash.slice(5) : "";
+    if (id && menu.some((c) => c.id === id)) openAndShow(id);
+    // "Tu pedido" sends here the category of its suggestion.
+    const show = (e: Event) => { setQ(""); openAndShow((e as CustomEvent<string>).detail); };
+    addEventListener("my-open-cat", show);
+    return () => removeEventListener("my-open-cat", show);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const filtered = useMemo(() => {
+    const w = norm(q.trim());
+    const withItems = menu.filter((c) => c.items.length);
+    if (!w) return withItems;
+    return withItems.map((c) => ({ ...c, items: c.items.filter((i) => norm(`${i.name} ${i.desc ?? ""} ${tr(i, lang).name} ${tr(i, lang).desc} ${c.name}`).includes(w)) })).filter((c) => c.items.length);
+  }, [q, menu, lang]);
+
+  // Bring an opened category to the top of the screen, below the sticky bars.
+  useEffect(() => {
+    if (!openCat || searching || !tick) return;
+    const go = () => {
+      const el = document.getElementById(`cat-${openCat}`);
+      if (!el) return;
+      const top = (document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 60) + 14;
+      const tools = document.querySelector<HTMLElement>(".sticky-tools")?.offsetHeight ?? 0;
+      scrollTo({ top: el.getBoundingClientRect().top + scrollY - top - tools - 4, behavior: "smooth" });
+    };
+    const w = [setTimeout(go, 520), setTimeout(go, 1300)];
+    return () => w.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCat, tick]);
+
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id.replace("cat-", ""))), { rootMargin: "-45% 0px -50% 0px" });
+    filtered.forEach((c) => { const el = document.getElementById(`cat-${c.id}`); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [filtered]);
+
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".catnav");
+    const a = nav?.querySelector<HTMLElement>(`button[data-id="${active}"]`);
+    if (nav && a) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.clientWidth / 2, behavior: "smooth" });
+  }, [active]);
+
+  return (
+    <section id="carta" className="carta">
+      <div className="sticky-tools">
+        <label className="searchbox">
+          <Search size={16} />
+          <input type="search" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("search")} />
+        </label>
+        <nav className="catnav" aria-label={t("categories")}>
+          {filtered.map((c) => <button key={c.id} data-id={c.id} onClick={() => openAndShow(c.id)} className={active === c.id ? "active" : ""}>{tr(c, lang).name}</button>)}
+        </nav>
+      </div>
+
+      {filtered.length === 0 && <p className="empty">{t("noResults")}</p>}
+
+      {filtered.map((c) => { const ct = tr(c, lang), img = c.img ?? c.items.find((i) => i.img)?.img; return (
+        <section key={c.id} id={`cat-${c.id}`} className="cat">
+          <Reveal kind="photo" className={`cat-banner ${img ? "" : "flat"}`}>
+            <div className="cat-banner-hit" role="button" tabIndex={0} aria-label={c.name} onClick={() => toggle(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(c.id); } }} />
+            {img && <img src={img} alt="" loading="lazy" />}
+            <div className="cat-banner-txt">
+              <h3>{ct.name}</h3>
+              {ct.desc && <p>{ct.desc}</p>}
+            </div>
+            <div className="cat-pills">
+              <span className="pill">{c.items.length === 1 ? t("dish") : t("dishes", { n: c.items.length })}</span>
+              <button type="button" className="pill pill-btn" aria-expanded={isOpen(c.id)} aria-controls={`items-${c.id}`} onClick={() => toggle(c.id)}>{isOpen(c.id) ? `${t("close")} ↑` : t("open")}</button>
+            </div>
+          </Reveal>
+          <div className={`items-wrap ${isOpen(c.id) ? "open" : ""}`} id={`items-${c.id}`}>
+            <div className="items-inner">
+              <div className={`items items-${layout}`}>
+                {c.items.map((it) => <ItemRow key={it.id} item={it} onClick={() => onOpen(c, it)} />)}
+              </div>
+            </div>
+          </div>
+        </section>
+      ); })}
+    </section>
+  );
+}
+

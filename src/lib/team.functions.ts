@@ -1,0 +1,15 @@
+import { createServerFn } from '@tanstack/react-start';
+import { access } from './access.functions';
+import type { RoleLimits, TeamRole } from './team-rules';
+type LimitsInfo={limits:RoleLimits;counts:RoleLimits};
+export const getMyRole=createServerFn({method:'POST'}).handler(async()=>{const r=await access({data:{action:'me'}});return {role:'role' in r?r.role:null,name:'user' in r?r.user?.name??'':''};});
+export const listTeam=createServerFn({method:'POST'}).handler(async()=>{const r=await access({data:{action:'team'}});if(!('members' in r))throw new Error('Sin permiso');return r;});
+type NewMember={name:string;email:string;password:string;role:Exclude<TeamRole,'superadmin'>};
+export const createMember=createServerFn({method:'POST'}).inputValidator((data:NewMember)=>data).handler(({data})=>access({data:{action:'createMember',payload:data}}));
+export const setMemberPassword=createServerFn({method:'POST'}).inputValidator((data:{id:string;password:string})=>data).handler(({data})=>access({data:{action:'setMemberPassword',payload:data}}));
+export const setMemberRole=createServerFn({method:'POST'}).inputValidator((data:{id:string;role:Exclude<TeamRole,'superadmin'>})=>data).handler(({data})=>access({data:{action:'setMemberRole',payload:data}}));
+export const setMemberName=createServerFn({method:'POST'}).inputValidator((data:{id:string;name:string})=>data).handler(({data})=>access({data:{action:'setMemberName',payload:data}}));
+export const setMyName=createServerFn({method:'POST'}).inputValidator((data:{name:string})=>data).handler(({data})=>access({data:{action:'setMyName',payload:data}}));
+export const getRoleLimits=createServerFn({method:'POST'}).handler(async()=>{const r=await access({data:{action:'getRoleLimits'}});if(!('limits' in r)||!r.limits)throw new Error('Sin permiso');return r as LimitsInfo;});
+export const setRoleLimits=createServerFn({method:'POST'}).inputValidator((data:Record<string,number>)=>data).handler(async({data})=>{const r=await access({data:{action:'setRoleLimits',payload:data}});if(!('limits' in r)||!r.limits)throw new Error('Sin permiso');return r as LimitsInfo;});
+export const deleteMember=createServerFn({method:'POST'}).inputValidator((data:{id:string})=>data).handler(({data})=>access({data:{action:'deleteMember',payload:data}}));
