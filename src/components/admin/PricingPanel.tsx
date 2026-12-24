@@ -145,8 +145,6 @@ export function PricingPanel() {
           <Money label="Sede adicional · anual" value={p.extraBranch.setup} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, setup: n } }))} />
           <Money label="Sede adicional · mensual" value={p.extraBranch.monthly} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, monthly: n } }))} />
           <Money label="3D y realidad aumentada · preparación inicial" value={p.arSetup} onChange={(n) => setP((x) => ({ ...x, arSetup: n }))} />
-          <Money label="Plan mensual «solo menú» · precio" value={p.diy.price} onChange={(n) => setP((x) => ({ ...x, diy: { ...x.diy, price: n } }))} />
-          <Check label="Mostrar el plan mensual «solo menú»" checked={p.diy.on} onChange={(v) => setP((x) => ({ ...x, diy: { ...x.diy, on: v } }))} />
         </div>
       </fieldset>
 

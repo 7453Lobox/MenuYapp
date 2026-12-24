@@ -27,7 +27,7 @@ Comandos: `npm install --legacy-peer-deps`, `npm run dev`, `npm run test`, `npm 
 La calculadora es una estimación. No inventar testimonios ni cifras. No decir que tiene inventario o recetas, ni que funciona sin internet. Facturación DIAN: «próximamente». Precios extranjeros solo con tasa del día; si no hay, en pesos.
 
 ## Precios de fábrica (`src/lib/billing.ts`; se editan en Súper Admin)
-Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo menú $1.500.000) · Multi-Sedes $2.650.000/año + $90.000/mes (solo menú $2.150.000; sede adicional $650.000 + $90.000/mes) · Caja $43.300, Cocina $36.700, Mesero $32.900, Domicilios $27.100, los cuatro $89.900 · 3D/AR $350.000 + $40.000/mes · DIAN $35.000 · 10 % pagando 6 meses, 15 % pagando 12. Plan mensual «solo menú» $129.000: oculto hasta que el dueño confirme la cifra.
+Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo menú $1.500.000) · Multi-Sedes $2.650.000/año + $90.000/mes (solo menú $2.150.000; sede adicional $650.000 + $90.000/mes) · Caja $43.300, Cocina $36.700, Mesero $32.900, Domicilios $27.100, los cuatro $89.900 · 3D/AR $350.000 + $40.000/mes · DIAN $35.000 · 10 % pagando 6 meses, 15 % pagando 12. Fuente: la propuesta comercial del dueño (24/12/2026); no hay plan mensual sin pago anual.
 
 ## Inteligencia artificial
 `ai.server.ts` y `ai.ts`: leer la carta de una foto o PDF, traducir, describir y recomendar platos. Apagada sin `ANTHROPIC_API_KEY`. Tope mensual `AI_MONTHLY_LIMIT` y 15 % por restaurante.

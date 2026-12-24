@@ -14,7 +14,7 @@ const pricingSchema = z.object({
   pack: z.object({ name: z.string().trim().min(2).max(60), price: money, modules: moduleKeys }),
   discounts: z.object({ semester: z.number().int().min(0).max(90), year: z.number().int().min(0).max(90) }),
   extraBranch: z.object({ setup: money, monthly: money }),
-  arSetup: money, diy: z.object({ price: money, on: z.boolean() }),
+  arSetup: money,
   reminderDays: z.number().int().min(0).max(60),
 });
 const pricingInput = z.discriminatedUnion('action', [
