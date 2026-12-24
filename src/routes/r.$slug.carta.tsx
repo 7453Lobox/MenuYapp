@@ -74,7 +74,7 @@ function MenuPage() {
             </ul>
           </div>
         </header>
-        <Carta menu={MENU} onOpen={(cat, item) => { if (!item.soldOut) { playClickSound(); setSel({ item, cat }); } }} />
+        <Carta menu={MENU} ai={menuData.ai} onOpen={(cat, item) => { if (!item.soldOut) { playClickSound(); setSel({ item, cat }); } }} />
       </main>
       <SiteFooter />
       <FloatCart />

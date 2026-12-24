@@ -105,7 +105,8 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       await audit('restaurant.create', created, actor.id);
     }
     type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode'> & { demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
-    const [list, leads, pending, log, pricing] = await Promise.all([
+    const { aiUsage } = await import('./ai.server');
+    const [list, leads, pending, log, pricing, ai] = await Promise.all([
       rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
         (SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='service') AS service,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS modules,
         COALESCE(a.email,'') AS owner,COALESCE(a.display_name,'') AS ownerName,(SELECT COUNT(*) FROM menu_items m WHERE m.tenant_id=t.id) AS items,
@@ -114,7 +115,7 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       rows<Omit<LeadRow, 'createdAt'> & { createdAt: Date }>(db, 'SELECT id,kind,name,contact,restaurant,country,message,status,created_at AS createdAt FROM leads ORDER BY created_at DESC LIMIT 200'),
       rows<Omit<PendingRow, 'createdAt'> & { createdAt: Date }>(db, "/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200"),
       rows<Omit<LogRow, 'at'> & { at: Date }>(db, "/*all-tenants*/ SELECT l.at,COALESCE(NULLIF(a.display_name,''),a.email,'') AS who,COALESCE(t.name,'') AS restaurant,l.action,l.detail FROM audit_log l LEFT JOIN accounts a ON a.id=l.user_id LEFT JOIN tenants t ON t.id=l.tenant_ref ORDER BY l.id DESC LIMIT 150"),
-      readPricing(db),
+      readPricing(db), aiUsage(),
     ]);
     const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
     const restaurants: RestaurantRow[] = list.map(({ service, modules, extra, ...r }) => {
@@ -123,5 +124,5 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30),
         state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
     });
-    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })), log: log.map((l) => ({ ...l, at: iso(l.at) })) };
+    return { created, ai, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })), log: log.map((l) => ({ ...l, at: iso(l.at) })) };
   });

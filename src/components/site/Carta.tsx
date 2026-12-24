@@ -5,6 +5,7 @@ import { fromPrice, sizeGroup, tr, variablePrice, type Category, type MenuItem }
 import { useLang } from "@/i18n/site";
 import { useTenant } from "@/lib/site-context";
 import { template } from "@/templates/registry";
+import { PickHelp } from "@/components/site/PickHelp";
 import { Reveal } from "@/components/site/Reveal";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -32,7 +33,7 @@ export function ItemRow({ item, onClick }: { item: MenuItem; onClick: () => void
   );
 }
 
-export function Carta({ menu, onOpen }: { menu: Category[]; onOpen: (c: Category, i: MenuItem) => void }) {
+export function Carta({ menu, ai = false, onOpen }: { menu: Category[]; ai?: boolean; onOpen: (c: Category, i: MenuItem) => void }) {
   const { lang, t } = useLang(), layout = template(useTenant().template).list;
   const [q, setQ] = useState("");
   // The first category is already open, so the visitor sees dishes at once.
@@ -101,6 +102,7 @@ export function Carta({ menu, onOpen }: { menu: Category[]; onOpen: (c: Category
         </nav>
       </div>
 
+      {ai && <PickHelp menu={menu} onOpen={onOpen} />}
       {filtered.length === 0 && <p className="empty">{t("noResults")}</p>}
 
       {filtered.map((c) => { const ct = tr(c, lang), img = c.img ?? c.items.find((i) => i.img)?.img; return (

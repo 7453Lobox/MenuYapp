@@ -34,5 +34,6 @@ export const legalAdmin = createServerFn({ method: 'POST' })
       const l = await readLegal(db);
       await db.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'legal',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify({ ...l, texts: {} })]);
     } else await db.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'legal',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(normalizeLegal(data.legal))]);
+    const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
     return readLegal(db);
   });

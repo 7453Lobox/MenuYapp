@@ -11,6 +11,14 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+// Restart or shutdown: new visits stop at once, what is in progress has 3 seconds to finish and then the process
+// ends. Without this, live connections and the database pool would keep the old process alive.
+const stopping = globalThis as { __myStop?: boolean };
+if (process.env["NODE_ENV"] === "production" && !stopping.__myStop) {
+  stopping.__myStop = true;
+  for (const sig of ["SIGTERM", "SIGINT"] as const) process.once(sig, () => { setTimeout(() => process.exit(0), 3000); });
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {

@@ -77,6 +77,11 @@ export function CartDrawer() {
       if (fromQr) sessionStorage.setItem(lsKey("mesa"), fromQr);
       const mesa = tableFromParam(sessionStorage.getItem(lsKey("mesa")));
       if (mesa) setF((p) => ({ ...p, delivery: "mesa", table: mesa }));
+      // QR of a branch (/carta?sede=…): the order goes to that branch, unless the customer changes it.
+      const asked = new URLSearchParams(window.location.search).get("sede") ?? "";
+      if (branches.some((b) => b.id === asked)) sessionStorage.setItem(lsKey("sede"), asked);
+      const sede = sessionStorage.getItem(lsKey("sede"));
+      if (sede && branches.some((b) => b.id === sede)) setF((p) => ({ ...p, branch: sede }));
     } catch { /* ignore */ }
   }, []);
   useEffect(() => {
@@ -193,7 +198,7 @@ export function CartDrawer() {
                   {choiceLines(l.options, fmt).map((x) => <div className="cline-sub" key={x}>{x}</div>)}
                   {l.note && <div className="cline-sub">“{l.note}”</div>}
                   <div className="cline-row">
-                    {th ? <img className="cline-thumb" src={th} alt="" loading="lazy" /> : <span className="cline-thumb" />}
+                    {th ? <img className="cline-thumb" src={th} alt="" loading="lazy" /> : null}
                     <div className="qty sm">
                       <button onClick={() => { playClickSound(); setQty(l.key, l.qty - 1); }} aria-label={t("less")}><Minus size={14} /></button>
                       <span>{l.qty}</span>

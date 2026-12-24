@@ -19,6 +19,7 @@ export const CONSENT_CATS: { id: ConsentCat | "need"; name: string; help: string
   { id: "need", name: "Necesarias", help: "Hacen funcionar el carrito, el pedido y el ingreso del equipo. No se pueden apagar.", items: [
     { key: "cart", use: "Guarda los platos de tu pedido.", time: "Hasta que lo envíes o lo vacíes" },
     { key: "mesa", use: "Recuerda la mesa cuando entras con el QR.", time: "Hasta cerrar la pestaña" },
+    { key: "sede", use: "Recuerda la sede cuando entras con su enlace o QR.", time: "Hasta cerrar la pestaña" },
     { key: "sent", use: "Muestra el número del pedido que acabas de registrar.", time: "Hasta cerrar la pestaña" },
     { key: CONSENT_KEY, use: "Recuerda tu decisión sobre las cookies.", time: "12 meses" },
     { key: "my_sede", use: "Recuerda la sede que el equipo eligió en el panel. No se usa con los clientes.", time: "12 meses" },

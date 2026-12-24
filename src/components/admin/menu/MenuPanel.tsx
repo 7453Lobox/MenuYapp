@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Box, CheckCircle2, ImageOff, Pencil, Plus, Search, Tags, Trash2 } from "lucide-react";
+import { AlertTriangle, Box, CheckCircle2, ImageOff, Pencil, Plus, Search, Sparkles, Tags, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { useStaffLive } from "@/components/admin/pos/shared";
 import { adminMenu, deleteMenu, saveMenu, setStock } from "@/lib/app-client";
 import { fmt } from "@/lib/money";
 import { fromPrice, sizeGroup, variablePrice, type AdminItem } from "@/lib/menu";
 import { uid } from "@/lib/uid";
+import { useSignInOptions } from "@/components/admin/LoginForm";
+import { AiDialog } from "./AiDialog";
 import { CategoriesDialog } from "./CategoriesDialog";
 import { ItemEditor } from "./ItemEditor";
 
@@ -28,7 +30,7 @@ function VisibleToggle({ i, onChange, label }: { i: AdminItem; onChange: (v: boo
 export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: boolean; ar: boolean; view: "tarjetas" | "clasico"; editId: string | null; onEdited: () => void }) {
   const qc = useQueryClient(), menuQ = useAdminMenu(), menu = menuQ.data ?? EMPTY;
   const [q, setQ] = useState(""), [cat, setCat] = useState("all"), [seen, setSeen] = useState<string | null>(null);
-  const [editing, setEditing] = useState<AdminItem | null>(null), [toRemove, setToRemove] = useState<AdminItem | null>(null), [cats, setCats] = useState(false);
+  const [editing, setEditing] = useState<AdminItem | null>(null), [toRemove, setToRemove] = useState<AdminItem | null>(null), [cats, setCats] = useState(false), [ai, setAi] = useState(false), hasAi = !!useSignInOptions().data?.ai;
   const bar = useRef<HTMLDivElement>(null);
   useStaffLive({ menu: [MENU_KEY] });
   const refresh = () => { void qc.invalidateQueries({ queryKey: MENU_KEY }); void qc.invalidateQueries({ queryKey: ["menu"] }); };
@@ -78,7 +80,7 @@ export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: bool
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input className="adm-field !pl-9" placeholder="Buscar plato…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar plato" />
           </label>
-          {editor && <><button type="button" className="btn-ghost" onClick={() => setCats(true)}><Tags size={17} /> Categorías</button><button type="button" className="btn-fire" onClick={add}><Plus size={17} /> Agregar plato</button></>}
+          {editor && <>{hasAi && <button type="button" className="btn-ghost" onClick={() => setAi(true)}><Sparkles size={17} /> Asistente</button>}<button type="button" className="btn-ghost" onClick={() => setCats(true)}><Tags size={17} /> Categorías</button><button type="button" className="btn-fire" onClick={add}><Plus size={17} /> Agregar plato</button></>}
         </div>
         <div className="catnav adm-cats mt-3">
           {[{ id: "all", name: "Todas" }, ...menu.categories].map((c) => (
@@ -88,7 +90,7 @@ export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: bool
       </div>
       {menuQ.isLoading ? <p className="py-10 text-center text-muted-foreground">Cargando la carta…</p>
         : menuQ.isError ? <p className="py-10 text-center text-destructive">No se pudo cargar la carta. <button type="button" className="underline" onClick={() => void menuQ.refetch()}>Reintentar</button></p>
-        : !items.length ? <div className="ed-empty"><b>Tu carta está vacía</b><p>Crea una categoría y agrega tu primer plato. Aparece en tu página al instante.</p>{editor && <button type="button" className="btn-fire" onClick={add}><Plus size={17} /> Empezar</button>}</div>
+        : !items.length ? <div className="ed-empty"><b>Tu carta está vacía</b><p>Crea una categoría y agrega tu primer plato. Aparece en tu página al instante.</p>{editor && <button type="button" className="btn-fire" onClick={add}><Plus size={17} /> Empezar</button>}{editor && hasAi && <button type="button" className="btn-ghost" onClick={() => setAi(true)}><Sparkles size={17} /> Leer mi carta desde una foto</button>}</div>
         : !shownItems.length ? <p className="py-10 text-center text-muted-foreground">No hay platos con ese filtro.</p>
         : view === "tarjetas" ? (
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -126,6 +128,7 @@ export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: bool
         )}
       {editing && editor && <ItemEditor key={editing.id} item={editing} isNew={!items.some((x) => x.id === editing.id)} menu={menu} ar={ar} busy={save.isPending} onClose={() => setEditing(null)}
         onSave={(i) => save.mutate(i, { onSuccess: () => { toast.success("Plato guardado"); setEditing(null); } })} />}
+      {ai && <AiDialog onClose={() => setAi(false)} onChanged={refresh} />}
       {cats && <CategoriesDialog menu={menu} onClose={() => setCats(false)} onChanged={refresh} />}
       <ConfirmDialog open={!!toRemove} title="¿Eliminar este plato?" text={toRemove ? `"${toRemove.name}" dejará de aparecer en la carta. Las ventas ya hechas se conservan.` : ""} onCancel={() => setToRemove(null)} onConfirm={() => { if (toRemove) del.mutate(toRemove); setToRemove(null); }} />
     </section>

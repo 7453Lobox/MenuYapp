@@ -46,6 +46,7 @@ export const pricingAdmin = createServerFn({ method: 'POST' })
           // Keep the last 50 changes.
           await conn.execute('DELETE FROM pricing_log WHERE id NOT IN (SELECT id FROM (SELECT id FROM pricing_log ORDER BY changed_at DESC LIMIT 50) AS keep)');
           await conn.commit();
+          (await import('./memo.server')).forgetMemo('sales:pricing');
         } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
       }
     }
@@ -102,6 +103,7 @@ export const planAdmin = createServerFn({ method: 'POST' })
       const bonus = data.plan !== 'esencial' && mode === 'full' && data.bonus;
       const [r] = await db.execute('UPDATE subscriptions SET plan=?, site_mode=?, landing_bonus=?, extra_branches=? WHERE tenant_id={T}', [data.plan, mode, bonus ? 1 : 0, data.plan === 'multi' ? data.extraBranches : 0]) as unknown as [{ affectedRows: number }];
       if (!r.affectedRows) throw new Error('No hay una suscripción registrada');
+      const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
     }
     const [s] = await rows<{ plan: string; site_mode: string | null; landing_bonus: number | null; extra_branches: number }>(db, 'SELECT plan,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}');
     if (!s) throw new Error('No hay una suscripción registrada');

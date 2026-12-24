@@ -126,5 +126,6 @@ export async function manage(actor: { id: string; password_hash: string | null }
     }
     if (next !== s) await conn.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'service',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(next)]);
     await conn.commit();
+    const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }

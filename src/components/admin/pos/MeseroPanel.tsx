@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRightLeft, BellRing, ChefHat, Info, Link2, Minus, Plus, Receipt, Search, Send, Trash2, Users, X } from "lucide-react";
+import { UtensilsCrossed, ArrowLeft, ArrowRightLeft, BellRing, ChefHat, Info, Link2, Minus, Plus, Receipt, Search, Send, Trash2, Users, X } from "lucide-react";
 import { playAddToCartSound } from "@/lib/sfx";
 import { KitchenAlerts } from "./CajaExtras";
 import { uid } from "@/lib/uid";
@@ -326,8 +326,8 @@ function Picker({ onClose, onAdd, count, total, view }: { onClose: () => void; o
         <ul className="mesa-cards">
           {list.map((i) => (
             <li key={i.id} className={i.soldOut ? "out" : ""}>
-              <button type="button" className="mesa-card-img" onClick={() => setDetails(i)} aria-label={`Ver detalles de ${i.name}`}>
-                {i.photo && <img src={i.photo} alt="" loading="lazy" />}
+              <button type="button" className={`mesa-card-img ${i.photo ? "" : "none"}`} onClick={() => setDetails(i)} aria-label={`Ver detalles de ${i.name}`}>
+                {i.photo ? <img src={i.photo} alt="" loading="lazy" /> : <UtensilsCrossed size={26} strokeWidth={1.5} aria-hidden />}
                 {i.soldOut && <span className="mesa-card-out">Agotado</span>}
               </button>
               <div className="mesa-card-body">

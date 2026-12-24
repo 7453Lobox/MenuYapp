@@ -102,8 +102,9 @@ export async function setModules(m: Modules) {
   }
   // Mesero and electronic invoicing need Caja (both are charged at the till).
   await writeJson(db, 'modules', { ...m, mesero: m.mesero && m.caja, facturacion: m.facturacion && m.caja, cocina: m.cocina && m.caja, domicilios: m.domicilios && m.caja });
+  const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
 }
-export async function setPos(p: PosSettings) { await writeJson(database(), 'pos', p); }
+export async function setPos(p: PosSettings) { await writeJson(database(), 'pos', p); const { publish } = await import('./realtime.server'); publish({ type: 'menu' }); }
 /** What the public cart needs: whether to offer the voluntary tip and with which choices. */
 export async function publicPos() {
   try {

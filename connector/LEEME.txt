@@ -1,7 +1,7 @@
-CONECTOR DE IMPRESORAS HAPPY WOK
+CONECTOR DE IMPRESORAS MENUYAPP
 ================================
 
-Permite que el panel de Happy Wok imprima comprobantes de caja y comandas
+Permite que el panel de MenuyApp imprima comprobantes de caja y comandas
 directamente en tus impresoras térmicas, sin ventanas de impresión.
 
 INSTALAR (una sola vez, en el computador de caja con Windows)

@@ -25,6 +25,7 @@ export const providerAdmin = createServerFn({ method: 'POST' })
     const db = database();
     if (data.action === 'reset') await db.execute("DELETE FROM platform_settings WHERE `key`='provider'");
     if (data.action === 'save') await db.execute("INSERT INTO platform_settings(`key`,value) VALUES ('provider',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(normalizeProvider(data.provider))]);
+    if (data.action !== 'get') (await import('./memo.server')).forgetMemo('sales:provider');
     const [saved] = await rows<{ n: number }>(db, "SELECT COUNT(*) AS n FROM platform_settings WHERE `key`='provider'");
     return { provider: await readProvider(db), custom: Number(saved?.n ?? 0) > 0 };
   });

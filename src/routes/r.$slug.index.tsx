@@ -119,8 +119,8 @@ function Hero({ ordering }: { ordering: boolean }) {
             {layout === "plate" ? (
               <div className="hw-plate">
                 <svg className="hw-plate-text" viewBox="0 0 652 652" aria-hidden>
-                  <defs><path id="hw-circle" d="M326,326 m-300,0 a300,300 0 1,1 600,0 a300,300 0 1,1 -600,0" /></defs>
-                  <text><textPath href="#hw-circle">{listText(text("marquee")).map((w) => `${w} ✦ `).join("")}</textPath></text>
+                  <defs><path id="my-circle" d="M326,326 m-300,0 a300,300 0 1,1 600,0 a300,300 0 1,1 -600,0" /></defs>
+                  <text><textPath href="#my-circle">{listText(text("marquee")).map((w) => `${w} ✦ `).join("")}</textPath></text>
                 </svg>
                 <div className="ring r1" /><div className="ring r2" />
                 <div className="hw-plate-photo"><img src={hero} alt={`${name}: ${slogan}`} fetchPriority="high" /></div>

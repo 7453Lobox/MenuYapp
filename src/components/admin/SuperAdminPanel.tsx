@@ -22,7 +22,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { id: "factura", label: "Facturación electrónica", icon: ReceiptText, help: "Proveedor, resolución e impuestos." },
   ] },
   { title: "Sistema", items: [
-    { id: "datos", label: "Datos de prueba", icon: FlaskConical, help: "Pedidos de ejemplo para mostrar el Dashboard." },
+    { id: "datos", label: "Datos de prueba", icon: FlaskConical, help: "Pedidos de ejemplo para mostrar el Resumen." },
     { id: "peligro", label: "Borrar pedidos", icon: ShieldAlert, help: "Acciones que no se pueden deshacer." },
   ] },
 ];
@@ -84,7 +84,7 @@ export function SuperAdminPanel({ at }: { at: SectionId }) {
     toast.success(msg);
   };
   const fail = (e: Error) => toast.error(e.message || "No se pudo completar");
-  const seed = useMutation({ mutationFn: () => call({ data: { action: "seed", days: 60 } }), onSuccess: done("Datos de prueba cargados en el Dashboard"), onError: fail });
+  const seed = useMutation({ mutationFn: () => call({ data: { action: "seed", days: 60 } }), onSuccess: done("Datos de prueba cargados en el Resumen"), onError: fail });
   const clearDemo = useMutation({ mutationFn: () => call({ data: { action: "clearDemo" } }), onSuccess: done("Datos de prueba borrados"), onError: fail });
   const clearAll = useMutation({
     mutationFn: () => call({ data: { action: "clearAll", password, phrase: CLEAR_ALL_PHRASE } }),
@@ -105,7 +105,7 @@ export function SuperAdminPanel({ at }: { at: SectionId }) {
     datos: <>
       {stats}
       <article className="sa-card">
-        <h3><FlaskConical size={19} /> Datos de prueba del Dashboard</h3>
+        <h3><FlaskConical size={19} /> Datos de prueba del Resumen</h3>
         <p>Crea pedidos de ejemplo de los últimos 60 días para mostrar cómo se ven las estadísticas: ventas por día, horas pico, más vendidos y la matriz de ingeniería de menú. Usan la carta actual, quedan marcados como prueba y no modifican la carta, los precios ni los costos.</p>
         <p className="text-sm text-muted-foreground">Si ya hay datos de prueba, se reemplazan por un set nuevo. Los pedidos reales nunca se tocan.</p>
         <div className="flex flex-wrap gap-2 pt-1">
@@ -118,7 +118,7 @@ export function SuperAdminPanel({ at }: { at: SectionId }) {
       {stats}
       <article className="sa-card danger">
         <h3><ShieldAlert size={19} /> Borrar todos los pedidos (reales y de prueba)</h3>
-        <div className="sa-warn"><AlertTriangle size={20} className="shrink-0" /><p><b>Esta acción no se puede deshacer.</b> Borra de forma permanente todas las ventas registradas del restaurante, incluidas las reales, y el Dashboard queda en cero. Úsala solo antes de entregar el sistema o si el cliente lo pide por escrito. Haz antes una copia de seguridad de la base de datos.</p></div>
+        <div className="sa-warn"><AlertTriangle size={20} className="shrink-0" /><p><b>Esta acción no se puede deshacer.</b> Borra de forma permanente todas las ventas registradas del restaurante, incluidas las reales, y el Resumen queda en cero. Úsala solo antes de entregar el sistema o si el cliente lo pide por escrito. Haz antes una copia de seguridad de la base de datos.</p></div>
         <label className="block text-sm">Tu contraseña de SuperAdmin
           <input className="adm-field mt-1" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>

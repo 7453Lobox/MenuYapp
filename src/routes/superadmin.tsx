@@ -53,7 +53,7 @@ function Panel({ onOut }: { onOut: () => void }) {
         <button type="button" className="mt-auto" onClick={onOut}><LogOut size={18} />Cerrar sesión</button></nav>
       <main className="pf-main adm"><h1>{INFO[at][0]}</h1>
         {["restaurantes", "interesados", "pagos", "registro"].includes(at) && !q.data ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p>
-          : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "interesados" ? <Leads list={q.data!.leads} /> : at === "pagos" ? <Pending highlight={ref} /> : at === "registro" ? <Log />
+          : at === "restaurantes" ? <><Restaurants list={q.data!.restaurants} /><p className="text-sm text-muted-foreground">{q.data!.ai.on ? `Inteligencia artificial este mes: ${q.data!.ai.uses} de ${q.data!.ai.limit} usos, cerca de US$${q.data!.ai.usd.toFixed(2)}.` : "Inteligencia artificial: apagada. Se activa al poner la clave en el servidor."}</p></> : at === "interesados" ? <Leads list={q.data!.leads} /> : at === "pagos" ? <Pending highlight={ref} /> : at === "registro" ? <Log />
           : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : <ProviderPanel />}
       </main>
     </div>

@@ -7,9 +7,9 @@ import {
   CookingPot, Crown, PackageCheck, ReceiptText, RefreshCw, ShoppingBag, Sparkles,
   TrendingUp, UtensilsCrossed, XCircle,
 } from "lucide-react";
-import { fmt } from "@/lib/money";
+import { fmt, local } from "@/lib/money";
 import { choiceLines, type AdminItem, type AdminMenu } from "@/lib/menu";
-import { country } from "@/lib/country";
+import { country, CURRENCIES } from "@/lib/country";
 import { useTenant } from "@/lib/site-context";
 import { dayIn } from "@/lib/zone";
 import { timeZone } from "@/lib/money";
@@ -57,6 +57,7 @@ function Kpi({ label, value, note, icon, featured = false }: { label: string; va
   );
 }
 
+const short = (n: number) => { const d = CURRENCIES[local().currency].decimals; return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(n / 10 ** d); };
 function DailyBars({ data }: { data: { day: string; amount: number; count: number }[] }) {
   if (!data.length) return <Empty>Las ventas por día aparecerán con el primer pedido.</Empty>;
   const max = Math.max(...data.map((d) => d.amount), 1);
@@ -65,7 +66,7 @@ function DailyBars({ data }: { data: { day: string; amount: number; count: numbe
       <div className="dash-bars" style={{ minWidth: `${Math.max(280, data.length * 48)}px` }}>
         {data.map((d) => (
           <div className="dash-bar-col" key={d.day} title={`${shortDay(d.day)}: ${money(d.amount)} · ${d.count} pedidos`}>
-            <span className="dash-bar-value">{d.amount ? money(d.amount) : ""}</span>
+            <span className="dash-bar-value">{d.amount ? (data.length > 7 ? short(d.amount) : money(d.amount)) : ""}</span>
             <div className="dash-bar-track"><div className="dash-bar" style={{ height: `${Math.max(4, (d.amount / max) * 100)}%` }} /></div>
             <small>{shortDay(d.day)}</small>
           </div>
@@ -271,7 +272,7 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
   return (
     <section className="dashboard">
       <div className="dash-hero">
-        <div><p>Centro de control</p><h2>Dashboard</h2><span>Las cifras se alimentan automáticamente con cada pedido enviado a WhatsApp.</span></div>
+        <div><p>Centro de control</p><h2>Resumen</h2><span>Las cifras se alimentan automáticamente con cada pedido enviado a WhatsApp.</span></div>
         <button className="icon-btn ghost" onClick={() => query.refetch()} aria-label="Actualizar estadísticas" title="Actualizar"><RefreshCw size={17} className={query.isFetching ? "animate-spin" : ""} /></button>
       </div>
 

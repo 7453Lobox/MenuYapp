@@ -1,5 +1,5 @@
 /**
- * Conector de impresoras Happy Wok.
+ * Conector de impresoras MenuyApp.
  * Runs on the till PC and lets the web panel print tickets (ESC/POS) on local printers:
  *  - printers installed in Windows (USB, shared), sent in RAW mode through the print spooler;
  *  - network printers (Ethernet / Wi-Fi) on IP:9100.
@@ -14,9 +14,9 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 
 const VERSION = '1.0.0';
-const PORT = Number(process.env.HW_PRINT_PORT || 17777);
+const PORT = Number(process.env.MENUYAPP_PRINT_PORT || 17777);
 const MAX_BODY = 2 * 1024 * 1024;
-const DEFAULT_ORIGINS = ['https://happywok.xatrix.co', 'http://localhost:3000', 'http://127.0.0.1:3000'];
+const DEFAULT_ORIGINS = ['https://menuyapp.com', 'https://menuyapp.xatrix.co', 'http://localhost:3000', 'http://127.0.0.1:3000'];
 
 const baseDir = process.pkg ? path.dirname(process.execPath) : __dirname;
 function loadOrigins() {
@@ -28,13 +28,13 @@ function loadOrigins() {
 }
 const ORIGINS = loadOrigins();
 const isWindows = process.platform === 'win32';
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'hwprint-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'menuyapp-'));
 
 const RAW_PS1 = `
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices;
-public class HwRawPrint {
+public class MyRawPrint {
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public class DOCINFO {
     [MarshalAs(UnmanagedType.LPWStr)] public string pDocName; [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPWStr)] public string pDataType; }
   [DllImport("winspool.Drv", EntryPoint="OpenPrinterW", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool OpenPrinter(string src, out IntPtr h, IntPtr pd);
@@ -47,7 +47,7 @@ public class HwRawPrint {
   public static string Send(string printer, byte[] bytes) {
     IntPtr h;
     if (!OpenPrinter(printer, out h, IntPtr.Zero)) return "No se pudo abrir la impresora " + printer;
-    var di = new DOCINFO(); di.pDocName = "Happy Wok"; di.pDataType = "RAW";
+    var di = new DOCINFO(); di.pDocName = "MenuyApp"; di.pDataType = "RAW";
     try {
       if (StartDocPrinter(h, 1, di) == 0) return "No se pudo iniciar la impresion";
       StartPagePrinter(h); int w; bool ok = WritePrinter(h, bytes, bytes.Length, out w); EndPagePrinter(h); EndDocPrinter(h);
@@ -56,7 +56,7 @@ public class HwRawPrint {
   }
 }
 "@
-$r = [HwRawPrint]::Send($env:HW_PRINTER, [IO.File]::ReadAllBytes($env:HW_FILE))
+$r = [MyRawPrint]::Send($env:MENUYAPP_PRINTER, [IO.File]::ReadAllBytes($env:MENUYAPP_FILE))
 if ($r) { [Console]::Error.WriteLine($r); exit 1 }
 `;
 const rawScript = path.join(work, 'raw.ps1');
@@ -97,7 +97,7 @@ async function printSystem(name, bytes) {
   const file = path.join(work, `job-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
   fs.writeFileSync(file, bytes);
   try {
-    if (isWindows) await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', rawScript], { HW_PRINTER: name, HW_FILE: file });
+    if (isWindows) await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', rawScript], { MENUYAPP_PRINTER: name, MENUYAPP_FILE: file });
     else await run('lp', ['-d', name, '-o', 'raw', file]);
   } finally { fs.rm(file, { force: true }, () => {}); }
 }
@@ -155,7 +155,7 @@ server.on('error', (e) => {
   console.error(e); process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Conector de impresoras Happy Wok ${VERSION} listo en http://127.0.0.1:${PORT}`);
+  console.log(`Conector de impresoras MenuyApp ${VERSION} listo en http://127.0.0.1:${PORT}`);
   console.log(`Sitios autorizados: ${ORIGINS.join(', ')}`);
 });
 process.on('exit', () => { try { fs.rmSync(work, { recursive: true, force: true }); } catch { /* ignore */ } });

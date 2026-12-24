@@ -144,7 +144,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
       ) : (
         <div className="pos-card pos-session">
           <div className="pos-stat"><small>Caja abierta</small><b>{clock(data.session.openedAt)}</b><span>{data.session.openedBy} · base {fmt(data.session.openingCash)}</span></div>
-          <div className="pos-stat"><small>Ventas</small><b>{fmt(s?.sales ?? 0)}</b><span>{s?.receipts ?? 0} comprobantes</span></div>
+          <div className="pos-stat"><small>Ventas</small><b>{fmt(s?.sales ?? 0)}</b><span>{s?.receipts ?? 0} {s?.receipts === 1 ? "comprobante" : "comprobantes"}</span></div>
           <div className="pos-stat"><small>Propinas</small><b>{fmt(s?.tips ?? 0)}</b><span>aparte de las ventas</span></div>
           <div className="pos-stat"><small>Efectivo esperado</small><b>{fmt(s?.expectedCash ?? 0)}</b><span>{s?.courierCashPending ? `${fmt(s.courierCashPending)} en domiciliarios` : "en el cajón"}</span></div>
           <button className="btn-ghost !px-4 !py-2.5" onClick={() => { setCounted(null); setCloseNotes(""); setClosing(true); }}><Lock size={16} /> Cierre de caja</button>

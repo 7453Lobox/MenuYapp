@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Box, ChevronDown, ImageUp, Languages, ListChecks, X } from "lucide-react";
+import { Box, ChevronDown, ImageUp, Languages, ListChecks, X, Sparkles } from "lucide-react";
 import { MoneyInput } from "@/components/admin/MoneyInput";
 import { readPhoto } from "@/components/admin/readImage";
 import { ModelStage } from "@/components/site/ArViewer";
 import { itemSchema, sizeGroup, type AdminCategory, type AdminItem, type AdminMenu, type Model3d } from "@/lib/menu";
 import { LANGS, LANG_NAME } from "@/i18n/langs";
+import { useServerFn } from "@tanstack/react-start";
+import { useSignInOptions } from "@/components/admin/LoginForm";
+import { aiMenu } from "@/lib/ai";
 import { useTenant } from "@/lib/site-context";
 import { currentSlug, TENANT_HEADER } from "@/lib/tenant";
 import { OptionsEditor } from "./OptionsEditor";
@@ -49,6 +52,8 @@ function ModelField({ value, name, onChange }: { value: Model3d | undefined; nam
 export function ItemEditor({ item, isNew, menu, ar, busy, onClose, onSave }: { item: AdminItem; isNew: boolean; menu: AdminMenu; ar: boolean; busy: boolean; onClose: () => void; onSave: (i: AdminItem) => void }) {
   const [f, setF] = useState(item);
   const [reading, setReading] = useState(false);
+  const hasAi = !!useSignInOptions().data?.ai, writeAi = useServerFn(aiMenu), [writing, setWriting] = useState(false);
+  const describe = async () => { setWriting(true); try { const r = await writeAi({ data: { action: "describe", name: f.name, notes: f.desc ?? "" } }); if ("desc" in r && r.desc) set("desc", r.desc); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo escribir"); } finally { setWriting(false); } };
   const base = useTenant().lang, size = sizeGroup(f);
   const set = <K extends keyof AdminItem>(k: K, v: AdminItem[K]) => setF((p) => ({ ...p, [k]: v }));
   useEffect(() => {
@@ -94,6 +99,7 @@ export function ItemEditor({ item, isNew, menu, ar, busy, onClose, onSave }: { i
             {size && <p className="ed-help sm:col-span-2 self-end">El precio y el costo van en cada tamaño.</p>}
           </div>
           <label className="block text-sm">Descripción<textarea className="adm-field mt-1" rows={2} value={f.desc ?? ""} onChange={(e) => set("desc", e.target.value)} maxLength={400} placeholder="Ingredientes y cómo se prepara" /></label>
+          {hasAi && <button type="button" className="ed-add justify-self-start" disabled={writing} onClick={() => void describe()}><Sparkles size={16} /> {writing ? "Escribiendo…" : "Mejorar la descripción"}</button>}
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm">Etiqueta<input className="adm-field mt-1" placeholder="Nuevo, Picante…" maxLength={30} value={f.tag ?? ""} onChange={(e) => set("tag", e.target.value)} /></label>
             <label className="block text-sm">Porción<input className="adm-field mt-1" placeholder="2 personas" maxLength={30} value={f.serves ?? ""} onChange={(e) => set("serves", e.target.value)} /></label>

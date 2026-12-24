@@ -4,7 +4,7 @@ import { publicMenu, type Category } from './menu';
 
 export type PublicPos = { tips: boolean; tipOptions: number[] };
 export type PublicBranch = { id: string; name: string; address: string; whatsapp: string };
-export type PublicMenu = { menu: Category[]; siteMode: SiteMode; pos: PublicPos; branches: PublicBranch[] };
+export type PublicMenu = { menu: Category[]; siteMode: SiteMode; pos: PublicPos; branches: PublicBranch[]; ai: boolean };
 
 /** Public: the menu on sale, the site mode, tip options and branches. */
 export const getMenuRows = createServerFn({ method: 'GET' }).handler(async (): Promise<PublicMenu> => {
@@ -25,9 +25,11 @@ async function readPublic(): Promise<PublicMenu> {
     getModules(db),
   ]);
   const list = publicMenu(menu);
+  const { tenant } = await import('./tenant.server');
   return {
     // 3D models belong to the 3D/AR add-on: without it they are kept, but not served.
     menu: modules.ar ? list : list.map((c) => ({ ...c, items: c.items.map(({ model: _m, ...i }) => i) })),
     siteMode: s ? effectiveMode(service, s.plan, s.site_mode) : 'full', pos, branches: s?.plan === 'multi' ? branches : [],
+    ai: !!process.env['ANTHROPIC_API_KEY'] && !tenant().demo,
   };
 }

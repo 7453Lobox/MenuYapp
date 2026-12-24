@@ -40,7 +40,7 @@ export function ModelStage({ model, name, texts, auto = true, className = "" }: 
       {state === "loading" && <div className="ar-msg">{model.poster && !engine && <img src={model.poster} alt="" />}<span><Box size={18} className="animate-pulse" /> {texts.loading}</span></div>}
       {state === "failed" && <div className="ar-msg" role="alert">{model.poster && <img src={model.poster} alt={name} />}<span>{texts.failed}</span></div>}
       {state === "ready" && <div className="ar-bar">
-        {canAr ? <button type="button" className="btn-fire" onClick={() => void ref.current?.activateAR?.()}><Smartphone size={17} /> {texts.ar}</button> : <small>{texts.phone}</small>}
+        {canAr ? <button type="button" className="btn-fire" onClick={() => void ref.current?.activateAR?.()}><Smartphone size={17} /> {texts.ar}</button> : <small>{matchMedia("(pointer: coarse)").matches ? texts.hint : texts.phone}</small>}
       </div>}
     </div>
   );
