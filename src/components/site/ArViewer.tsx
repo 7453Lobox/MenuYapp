@@ -17,7 +17,7 @@ export const loadViewer = () => (loading ??= (async () => {
 
 export type ArTexts = { loading: string; failed: string; ar: string; hint: string; phone: string };
 /** 3D dish that turns with the finger, and the button that places it on the table (Android and iPhone, no app). */
-export function ModelStage({ model, name, texts, auto = true, className = "" }: { model: Model3d; name: string; texts: ArTexts; auto?: boolean; className?: string }) {
+export function ModelStage({ model, name, texts, auto = true, className = "", orbit }: { model: Model3d; name: string; texts: ArTexts; auto?: boolean; className?: string; orbit?: string }) {
   const ref = useRef<Viewer | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [engine, setEngine] = useState(false);
@@ -34,7 +34,7 @@ export function ModelStage({ model, name, texts, auto = true, className = "" }: 
     <div className={`ar-stage ${className}`}>
       {engine && createElement("model-viewer", {
         ref, src: model.glb, ...(model.usdz ? { "ios-src": model.usdz } : {}), ...(model.poster ? { poster: model.poster } : {}), alt: name,
-        ar: true, "ar-modes": "webxr scene-viewer quick-look", "ar-scale": "fixed", "camera-controls": true, "touch-action": "pan-y", ...(auto ? { "auto-rotate": true } : {}),
+        ar: true, "ar-modes": "webxr scene-viewer quick-look", "ar-scale": "fixed", "camera-controls": true, "touch-action": "pan-y", ...(auto ? { "auto-rotate": true } : {}), ...(orbit ? { "camera-orbit": orbit } : {}),
         "shadow-intensity": "1", exposure: "1.05", "interaction-prompt": "none", loading: "eager",
       }, <span slot="ar-button" key="b" />)}
       {state === "loading" && <div className="ar-msg">{model.poster && !engine && <img src={model.poster} alt="" />}<span><Box size={18} className="animate-pulse" /> {texts.loading}</span></div>}

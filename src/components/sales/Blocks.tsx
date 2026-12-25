@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Box, Check, ChevronDown, Clock3 } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ArrowRight, Check, ChevronDown, Clock3 } from "lucide-react";
 import { Reveal } from "@/components/site/Reveal";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { fill } from "@/i18n/sales";
@@ -8,11 +8,11 @@ import { CURRENCIES, type Currency } from "@/lib/country";
 import { money } from "@/lib/money";
 import { TEMPLATES } from "@/templates/registry";
 import { useSales } from "./context";
+import { ArPhone } from "./ArPhone";
 import { HeroOrder } from "./HeroOrder";
 import { MiniMenu } from "./MiniMenu";
 import { MODULE_SLUGS, NICHE_SLUGS } from "./Shell";
 
-const Stage = lazy(() => import("@/components/site/ArViewer").then((m) => ({ default: m.ModelStage })));
 export const Head = ({ title, lead, id }: { title: string; lead?: string; id?: string }) => <div className="sl-head"><Reveal><h2 id={id}>{title}</h2></Reveal>{lead && <Reveal delay={90}><p>{lead}</p></Reveal>}</div>;
 export const Points = ({ list }: { list: string[] }) => <ul className="sl-points">{list.map((p) => <li key={p}><Check size={17} strokeWidth={3} aria-hidden />{p}</li>)}</ul>;
 
@@ -55,23 +55,14 @@ export function How() {
     </div></section></div>
   );
 }
-/** The model is downloaded when the section is close, or on tap when the visitor saves data. */
 export function Ar({ full = false }: { full?: boolean }) {
-  const { t, to } = useSales(), a = t.ar, box = useRef<HTMLDivElement>(null), [on, setOn] = useState(false);
-  useEffect(() => {
-    const c = (navigator as { connection?: { saveData?: boolean } }).connection;
-    if (c?.saveData || !box.current) return;
-    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setOn(true); io.disconnect(); } }, { rootMargin: "200px" });
-    io.observe(box.current); return () => io.disconnect();
-  }, []);
-  const model = { glb: "/t/3d/hamburguesa.glb", usdz: "/t/3d/hamburguesa.usdz", poster: "/t/3d/hamburguesa.webp" };
+  const { t, to } = useSales(), a = t.ar;
   return (
     <section className="sl-ar" id="menu-3d"><div className="sl-ar-frame" data-expand><div className="sl-wrap sl-ar-in">
       <div>{full ? <h1>{a.title}</h1> : <h2>{a.title}</h2>}<p>{a.lead}</p>
         <ul>{a.points.map(([b, c]) => <li key={b}><b>{b}</b><span>{c}</span></li>)}</ul>
         <a className="btn-fire" href={full ? `${to("/llave-en-mano")}?tema=ar` : to("/menu-3d")}>{full ? t.price.talk : a.cta} <ArrowRight size={18} /></a></div>
-      <div className="sl-ar-stage" ref={box}>{on ? <Suspense fallback={null}><Stage model={model} name={a.title} texts={{ loading: a.loading, failed: a.failed, ar: a.view, hint: a.hint, phone: a.phone }} /></Suspense>
-        : <button type="button" onClick={() => setOn(true)}><img src={model.poster} alt="" loading="lazy" /><span className="btn-fire"><Box size={18} /> {a.start}</span></button>}</div>
+      <ArPhone />
     </div></div></section>
   );
 }
@@ -99,16 +90,17 @@ export function Roi() {
       </div></div></div></section>
   );
 }
-export function TemplateCard({ x }: { x: (typeof TEMPLATES)[number] }) {
-  const { t, to, currency } = useSales();
-  return <article className="sl-tpl"><MiniMenu t={x} currency={currency} /><h3>{x.name}</h3><p>{t.tpl.items[x.id]}</p><div><a className="btn-fire sm" href={`${to("/crear")}?plantilla=${x.id}`}>{t.tpl.use}</a><a className="sl-link" href={`/demo/${x.id}`} target="_blank" rel="noopener">{t.tpl.demo}</a></div></article>;
+/** Poster of the template in its full height, with its two actions. */
+export function TemplateCard({ x, eager = false }: { x: (typeof TEMPLATES)[number]; eager?: boolean }) {
+  const { t, to } = useSales();
+  return <article className="sl-tpl" id={x.id}><a className="sl-poster" href={`/demo/${x.id}`} target="_blank" rel="noopener" tabIndex={-1} aria-hidden><img src={`/t/portada-${x.id}-960.webp`} srcSet={`/t/portada-${x.id}-560.webp 560w, /t/portada-${x.id}-960.webp 960w`} sizes="(max-width: 639px) 92vw, (max-width: 999px) 46vw, 390px" width={960} height={1431} alt="" loading={eager ? "eager" : "lazy"} /></a><h3>{x.name}</h3><p>{t.tpl.items[x.id]}</p><div><a className="btn-fire sm" href={`${to("/crear")}?plantilla=${x.id}`}>{t.tpl.use}</a><a className="sl-link" href={`/demo/${x.id}`} target="_blank" rel="noopener">{t.tpl.demo}</a></div></article>;
 }
 export function TemplateRail() {
-  const { t, to } = useSales();
+  const { t, to, currency } = useSales();
   return (
     <div className="pin-host"><section className="sl-rail" data-rail id="plantillas">
       <div className="sl-wrap sl-rail-head"><div><h2>{t.tpl.title}</h2><p>{t.tpl.lead}</p></div><a className="btn-ghost" href={to("/plantillas")}>{t.tpl.all}</a><i className="sl-bar" aria-hidden><b data-rail-bar /></i></div>
-      <div className="hw-track" data-track>{TEMPLATES.map((x) => <TemplateCard key={x.id} x={x} />)}</div>
+      <div className="hw-track" data-track>{TEMPLATES.map((x) => <a key={x.id} className="sl-tpl sl-tpl-link" href={`${to("/plantillas")}#${x.id}`}><MiniMenu t={x} currency={currency} /><b>{x.name}</b><span>{t.tpl.items[x.id]}</span></a>)}</div>
     </section></div>
   );
 }
