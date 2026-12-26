@@ -1,4 +1,4 @@
--- MenuyApp: una sola base de datos para todos los restaurantes. Se puede ejecutar varias veces sin perder datos.
+-- MenuYApp: una sola base de datos para todos los restaurantes. Se puede ejecutar varias veces sin perder datos.
 CREATE TABLE IF NOT EXISTS schema_version (version INT PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS tenants (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -314,3 +314,7 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS phone VARCHAR(24) NOT NULL DEFAULT
 ALTER TABLE payments MODIFY method ENUM('wompi','nequi','bancolombia','daviplata','efectivo','transferencia','promocion','breb') NOT NULL;
 -- Orders the diner paid in the restaurant's own Wompi.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_paid_at DATETIME(3) NULL, ADD COLUMN IF NOT EXISTS online_ref VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+-- Captura del comprobante de cada pago por transferencia y su revisión. La captura se borra sola a los 12 meses.
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS review VARCHAR(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS review_note VARCHAR(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS proof_via VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS proof_at DATETIME(3) NULL;
+CREATE TABLE IF NOT EXISTS payment_proofs (tenant_id INT UNSIGNED NOT NULL, payment_id CHAR(36) NOT NULL PRIMARY KEY, type VARCHAR(20) NOT NULL, bytes MEDIUMBLOB NOT NULL, created_at DATETIME NOT NULL, INDEX idx_proof_at (created_at), INDEX (tenant_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

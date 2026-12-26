@@ -40,7 +40,7 @@ function Nav() {
     <header className={`sl-nav ${solid || open ? "solid" : ""}`}>
       <a className="sl-skip" href="#contenido">{t.nav.skip}</a>
       <div className="sl-wrap sl-nav-in">
-        <a href={to("/")} aria-label="MenuyApp"><Logo /></a>
+        <a href={to("/")} aria-label="MenuYApp"><Logo /></a>
         <nav className="sl-links" aria-label={t.nav.menu}>{links.map(([n, p]) => <a key={p} href={href(p)}>{n}</a>)}</nav>
         <div className="sl-nav-end"><LangPicker id="lang-top" /><a className="sl-in" href="/ingresar">{t.nav.signIn}</a><a className="btn-fire sm" href={to("/crear")}>{t.nav.create}</a>
           <button ref={btn} type="button" className="sl-burger" aria-expanded={open} aria-controls="menu-movil" aria-label={open ? t.nav.close : t.nav.menu} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button></div>
@@ -62,7 +62,7 @@ function Footer() {
         <nav aria-label={t.foot.business}><b>{t.foot.business}</b>{NICHE_SLUGS.map((k) => <a key={k} href={to(`/para/${k}`)}>{t.niche.items[k]!.name}</a>)}</nav>
         <nav aria-label={t.foot.company}><b>{t.foot.company}</b><a href={to("/plantillas")}>{t.nav.templates}</a><a href={to("/llave-en-mano")}>{t.ways.done.name}</a><a href={to("/precios")}>{t.nav.prices}</a><a href={to("/preguntas")}>{t.nav.faq}</a><a href="/ingresar">{t.nav.signIn}</a><a href={wa()} target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:hola@menuyapp.com">hola@menuyapp.com</a></nav>
       </div>
-      <div className="sl-wrap sl-foot-end"><span>© {new Date().getFullYear()} MenuyApp. {t.foot.rights}</span><span><a href={to("/terminos")}>{t.foot.terms}</a><a href={to("/privacidad")}>{t.foot.privacy}</a></span></div>
+      <div className="sl-wrap sl-foot-end"><span>© {new Date().getFullYear()} MenuYApp. {t.foot.rights}</span><span><a href={to("/terminos")}>{t.foot.terms}</a><a href={to("/privacidad")}>{t.foot.privacy}</a></span></div>
     </footer>
   );
 }

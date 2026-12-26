@@ -8,7 +8,7 @@ import { salesHead } from "@/lib/sales-seo";
 
 export const Route = createFileRoute("/{-$lang}/caracteristicas/$modulo")({
   loader: async ({ params, parentMatchPromise }) => { if (!(MODULE_SLUGS as readonly string[]).includes(params.modulo)) throw notFound(); return { ...(await parentMatchPromise).loaderData!, k: params.modulo }; },
-  head: ({ loaderData: d }) => { if (!d) return {}; const f = d.t.features[d.k]!; return salesHead({ lang: d.lang, path: `/caracteristicas/${d.k}`, title: `${f.name}: ${f.title} · MenuyApp`, text: f.lead, image: `/s/${d.k}.webp`, crumb: f.name }); },
+  head: ({ loaderData: d }) => { if (!d) return {}; const f = d.t.features[d.k]!; return salesHead({ lang: d.lang, path: `/caracteristicas/${d.k}`, title: `${f.name}: ${f.title} · MenuYApp`, text: f.lead, image: `/s/${d.k}.webp`, crumb: f.name }); },
   component: Page,
 });
 const KEY: Record<string, ModuleKey> = { caja: "caja", cocina: "cocina", mesero: "mesero", domicilios: "domicilios", factura: "facturacion" };

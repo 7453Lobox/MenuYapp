@@ -1,4 +1,4 @@
-/* The only panel of MenuyApp: menu at the top, sections with sub-sections. */
+/* The only panel of MenuYApp: menu at the top, sections with sub-sections. */
 .pn-top { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
 .pn-bar { display: flex; align-items: center; gap: 10px; max-width: 1320px; margin-inline: auto; padding: 10px clamp(12px, 2.4vw, 28px); min-height: 66px; }
 .pn-logo { flex: none; } .pn-burger { display: none !important; }

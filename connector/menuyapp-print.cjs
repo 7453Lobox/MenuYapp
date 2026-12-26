@@ -1,5 +1,5 @@
 /**
- * Conector de impresoras MenuyApp.
+ * Conector de impresoras MenuYApp.
  * Runs on the till PC and lets the web panel print tickets (ESC/POS) on local printers:
  *  - printers installed in Windows (USB, shared), sent in RAW mode through the print spooler;
  *  - network printers (Ethernet / Wi-Fi) on IP:9100.
@@ -47,7 +47,7 @@ public class MyRawPrint {
   public static string Send(string printer, byte[] bytes) {
     IntPtr h;
     if (!OpenPrinter(printer, out h, IntPtr.Zero)) return "No se pudo abrir la impresora " + printer;
-    var di = new DOCINFO(); di.pDocName = "MenuyApp"; di.pDataType = "RAW";
+    var di = new DOCINFO(); di.pDocName = "MenuYApp"; di.pDataType = "RAW";
     try {
       if (StartDocPrinter(h, 1, di) == 0) return "No se pudo iniciar la impresion";
       StartPagePrinter(h); int w; bool ok = WritePrinter(h, bytes, bytes.Length, out w); EndPagePrinter(h); EndDocPrinter(h);
@@ -155,7 +155,7 @@ server.on('error', (e) => {
   console.error(e); process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Conector de impresoras MenuyApp ${VERSION} listo en http://127.0.0.1:${PORT}`);
+  console.log(`Conector de impresoras MenuYApp ${VERSION} listo en http://127.0.0.1:${PORT}`);
   console.log(`Sitios autorizados: ${ORIGINS.join(', ')}`);
 });
 process.on('exit', () => { try { fs.rmSync(work, { recursive: true, force: true }); } catch { /* ignore */ } });

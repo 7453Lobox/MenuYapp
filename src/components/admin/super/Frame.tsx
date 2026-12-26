@@ -14,12 +14,12 @@ const INFO: Record<SuperTab, [string, LucideIcon]> = {
 };
 const GROUPS: [string, SuperTab[]][] = [["", ["dashboard", "reportes"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Plataforma", ["modulos", "seguridad", "contacto", "sistema"]]];
 
-/** The only Super Admin of MenuyApp: the whole platform, and inside «Restaurantes» everything of each company. */
+/** The only Super Admin of MenuYApp: the whole platform, and inside «Restaurantes» everything of each company. */
 export function SuperFrame({ at, title, children }: { at: SuperTab; title?: string; children: ReactNode }) {
   const [s, setS] = useState<"loading" | "in" | "out" | "no">("loading");
   useEffect(() => { appClient.auth.getUser().then(({ data }) => setS(!data.user ? "out" : data.superadmin ? "in" : "no")).catch(() => setS("out")); }, []);
   if (s === "loading") return <CenterPage><p>Cargando…</p></CenterPage>;
-  if (s === "no") return <CenterPage><h1>Esta zona es del equipo de MenuyApp</h1><a className="btn-fire" href="/ingresar">Ir a mis restaurantes</a></CenterPage>;
+  if (s === "no") return <CenterPage><h1>Esta zona es del equipo de MenuYApp</h1><a className="btn-fire" href="/ingresar">Ir a mis restaurantes</a></CenterPage>;
   return s === "in" ? <Frame at={at} title={title} onOut={(idle) => { void appClient.auth.signOut(idle).then(() => setS("out")); }}>{children}</Frame> : <LoginForm next="/ingresar" onIn={(r) => setS(r.superadmin ? "in" : "no")} />;
 }
 

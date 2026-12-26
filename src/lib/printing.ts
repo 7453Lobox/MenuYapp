@@ -1,6 +1,6 @@
 /**
  * Printing from the till PC. Printer choices live on each computer (they are local devices).
- * With the "Conector de impresoras MenuyApp" running, tickets go straight to each printer in ESC/POS;
+ * With the "Conector de impresoras MenuYApp" running, tickets go straight to each printer in ESC/POS;
  * without it, the browser's print window opens as a fallback.
  */
 import { toEscPos, toHtml, type CodePage, type Raster, type Ticket } from "./tickets";

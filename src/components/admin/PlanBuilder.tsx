@@ -1,4 +1,4 @@
-import { BrebPay } from "@/components/admin/BrebPay";
+import { PaymentRejected, PaymentReview, PayTransfer, usePaidNews, waitingOf } from "@/components/admin/PayTransfer";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,7 +10,8 @@ import { buy, dropModule, type BuyInput, type getBilling, type PayWith } from "@
 import { cop } from "@/lib/money";
 import { MODULE_INFO } from "@/lib/pos";
 import { promoBenefit } from "@/lib/promos";
-import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, providerWa } from "@/lib/provider";
+import type { Proof } from "@/lib/payment-notice";
+import { ACCOUNT_KEYS, providerWa } from "@/lib/provider";
 import { useBrand } from "@/lib/brand-context";
 import { useTenant } from "@/lib/site-context";
 import { today } from "@/lib/service";
@@ -27,16 +28,17 @@ export function PlanBuilder({ data, onRenew }: { data: Data; onRenew: () => void
   const [changing, setChanging] = useState(false);
   const now = data.modules ?? NO_MODULES;
   const free = data.payments.find((p) => p.method === "promocion" && p.status === "paid" && (p.period_end ?? "") >= today());
-  const waiting = data.payments.filter((p) => p.status === "pending" && p.method !== "wompi").slice(0, 2);
+  const waiting = waitingOf(data.payments);
+  usePaidNews(data.payments);
   const trialLeft = data.service.trialEnds ? daysLeft(data.service.trialEnds) : 0;
   return (
     <section className="plan-box">
       {!active && <div className="plan-trial"><Sparkles size={22} /><div><b>{data.service.state === "trial" ? (trialLeft > 0 ? `Te quedan ${trialLeft} ${trialLeft === 1 ? "día" : "días"} de prueba con todo encendido` : "Hoy termina tu prueba") : "Elige tu plan para volver a usar el panel"}</b><p>Paga solo lo que vas a usar. Tu carta, tus pedidos y tus ventas se conservan.</p></div></div>}
       {free && <p className="plan-note"><Gift size={18} /> <span><b>{free.concept}</b>: vas gratis hasta el {dateEs(free.period_end!)}.</span></p>}
       {data.promos.map((p) => <p key={p.id} className="plan-note"><Gift size={18} /> <span><b>{p.name}</b>: {promoBenefit(p)}. Hasta el {dateEs(p.to)}.</span></p>)}
-      {waiting.map((p) => <p key={p.id} className="plan-note wait">Pago en revisión: {p.concept} por <b>{cop(p.amount)}</b>. Se activa apenas confirmemos la transferencia.</p>)}
-      {active && !changing ? <Current data={data} now={now} onRenew={onRenew} onChange={() => setChanging(true)} />
-        : <Choose data={data} now={active ? now : NO_MODULES} back={active ? () => setChanging(false) : undefined} />}
+      {waiting ? <PaymentReview key={waiting.id} p={waiting} provider={data.provider} /> : <PaymentRejected list={data.payments} provider={data.provider} />}
+      {active && (waiting || !changing) ? <Current data={data} now={now} waiting={!!waiting} onRenew={onRenew} onChange={() => setChanging(true)} />
+        : !waiting && <Choose data={data} now={active ? now : NO_MODULES} back={active ? () => setChanging(false) : undefined} />}
       {t.currency !== "COP" && <p className="ed-help">Precios en pesos colombianos. Desde tu país te ayudamos a pagar por <a className="underline" target="_blank" rel="noopener noreferrer" href={providerWa(data.provider, `Hola, quiero activar el plan de ${name}.`)}>WhatsApp</a>.</p>}
     </section>
   );
@@ -51,16 +53,15 @@ function ModuleCard({ k, on, locked, data, onToggle, tag }: { k: ModuleKey; on: 
   );
 }
 
-function Pay({ data, amount, onPay, busy, label }: { data: Data; amount: number; onPay: (m: Method) => void; busy: boolean; label: string }) {
-  const [m, setM] = useState<Method | null>(null), { name } = useBrand();
-  const accounts = ACCOUNT_KEYS.filter((k) => data.provider.accounts[k].on);
+function Pay({ data, amount, onPay, busy, label }: { data: Data; amount: number; onPay: (m: Method, proof?: Proof) => void; busy: boolean; label: string }) {
+  const { name } = useBrand(), accounts = ACCOUNT_KEYS.some((k) => data.provider.accounts[k].on);
   return (
     <div className="plan-pay">
       {data.wompiReady && <button type="button" className="btn-fire justify-center" disabled={busy} onClick={() => onPay("wompi")}>{busy ? "Un momento…" : `${label} · ${cop(amount)}`}</button>}
       {data.wompiReady && <small>PSE, Nequi, Bancolombia o tarjeta, con Wompi.</small>}
-      {accounts.length > 0 && <div className="plan-acc"><span>{data.wompiReady ? "O paga por transferencia:" : "Paga por transferencia:"}</span>{accounts.map((k) => <button key={k} type="button" className={m === k ? "on" : ""} aria-pressed={m === k} onClick={() => setM(k)}>{ACCOUNT_LABEL[k]}</button>)}</div>}
-      {m && m !== "wompi" && <div className="plan-acc-info">{m === "breb" && <BrebPay a={data.provider.accounts.breb} />}{!(m === "breb" && data.provider.accounts.breb.number) && <p>{accountText(data.provider.accounts[m]) || "Pídenos los datos por WhatsApp."}</p>}<p>Valor: <b>{cop(amount)}</b></p><button type="button" className="btn-fire sm" disabled={busy} onClick={() => onPay(m)}>Ya pagué</button></div>}
-      {!data.wompiReady && !accounts.length && <a className="btn-wa justify-center" target="_blank" rel="noopener noreferrer" href={providerWa(data.provider, `Hola, quiero activar el plan de ${name} por ${cop(amount)}.`)}>Activar por WhatsApp</a>}
+      {accounts && <b>{data.wompiReady ? "O paga por transferencia" : "¿Cómo quieres pagar?"}</b>}
+      <PayTransfer provider={data.provider} amount={amount} busy={busy} onSend={onPay} />
+      {!data.wompiReady && !accounts && <a className="btn-wa justify-center" target="_blank" rel="noopener noreferrer" href={providerWa(data.provider, `Hola, quiero activar el plan de ${name} por ${cop(amount)}.`)}>Activar por WhatsApp</a>}
     </div>
   );
 }
@@ -72,14 +73,13 @@ function useBuy() {
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["billing"] });
       if (!r.ok) { toast.error(r.error); return; }
-      if (r.url) { window.location.href = r.url; return; }
-      toast.success("Pago registrado. Avísanos por WhatsApp para activarlo más rápido.", { duration: 15_000, action: { label: "Avisar", onClick: () => window.open(r.noticeUrl, "_blank", "noopener") } });
+      if (r.url) window.location.href = r.url;
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo iniciar el pago"),
   });
 }
 
-function Current({ data, now, onRenew, onChange }: { data: Data; now: Modules; onRenew: () => void; onChange: () => void }) {
+function Current({ data, now, waiting, onRenew, onChange }: { data: Data; now: Modules; waiting: boolean; onRenew: () => void; onChange: () => void }) {
   const { sub, pricing: pr } = data, plan = planById(sub.plan, pr), mode = normalizeMode(sub.plan, sub.site_mode), left = daysLeft(sub.paid_until);
   const extra = Number(sub.extra_branches ?? 0), bonus = !!sub.landing_bonus && mode === "full";
   const [want, setWant] = useState<Modules>(now), [drop, setDrop] = useState<ModuleKey | null>(null);
@@ -98,10 +98,10 @@ function Current({ data, now, onRenew, onChange }: { data: Data; now: Modules; o
           {monthly(now) > 0 && <p><b>{cop(monthly(now))}</b> / mes{packApplies(now, pr) ? ` · ${pr.pack.name}` : ""}</p>}
           <p className={left < 0 ? "text-destructive" : ""}>{left >= 0 ? `Al día hasta el ${dateEs(sub.paid_until)}` : `Venció el ${dateEs(sub.paid_until)}`}</p>
           <p className="ed-help">Cuentas del equipo: {data.cuentas} de {data.maxAccounts}</p>
-          <button type="button" className="btn-fire sm" onClick={onRenew}>Renovar</button><button type="button" className="btn-ghost sm" onClick={onChange}>Cambiar de plan</button>
+          {!waiting && <><button type="button" className="btn-fire sm" onClick={onRenew}>Renovar</button><button type="button" className="btn-ghost sm" onClick={onChange}>Cambiar de plan</button></>}
         </aside>
       </div>
-      {sub.plan !== "esencial" && <>
+      {sub.plan !== "esencial" && !waiting && <>
         <div><h3>Enciende lo que necesites</h3><p className="ed-help">Agregas un módulo y pagas solo los días que quedan del mes. Lo quitas cuando quieras y sus datos se guardan.</p></div>
         <div className="plan-mods">
           {MODULE_KEYS.map((k) => {
@@ -111,7 +111,7 @@ function Current({ data, now, onRenew, onChange }: { data: Data; now: Modules; o
         </div>
         {added.length > 0 && <div className="plan-sum">
           <div><b>Agregar: {added.map((k) => MODULE_NAME[k]).join(", ")}</b><p>Hoy pagas {cop(amount)} por los {Math.max(left, 0)} días que quedan. Después, tu mensualidad pasa de {cop(monthly(now))} a {cop(monthly(next))}.</p></div>
-          {left < 1 ? <button type="button" className="btn-fire" onClick={onRenew}>Primero renueva tu mensualidad</button> : <Pay data={data} amount={amount} label="Agregar" busy={pay.isPending} onPay={(method) => pay.mutate({ kind: "modules", modules: next, method, amount })} />}
+          {left < 1 ? <button type="button" className="btn-fire" onClick={onRenew}>Primero renueva tu mensualidad</button> : <Pay data={data} amount={amount} label="Agregar" busy={pay.isPending} onPay={(method, proof) => pay.mutate({ kind: "modules", modules: next, method, amount, ...(proof ? { proof } : {}) })} />}
         </div>}
       </>}
       <ConfirmDialog open={!!drop} title={drop ? `¿Quitar ${MODULE_NAME[drop]}?` : ""} text={drop === "caja" ? "También se apagan cocina, mesero, domicilios y facturación, que dependen de la caja. Los datos se guardan y puedes volver a encenderlos." : "Se apaga ahora mismo y no se cobra en la próxima mensualidad. Los días ya pagados no se devuelven. Los datos se guardan."} confirmLabel="Quitar" onCancel={() => setDrop(null)} onConfirm={() => { if (drop) off.mutate(drop); setDrop(null); }} />
@@ -143,7 +143,7 @@ function Choose({ data, now, back }: { data: Data; now: Modules; back?: (() => v
       <div className="plan-sum">
         <div><dl>{q.lines.filter((l) => !(data.arPaid && l.per === "único")).map((l) => <div key={l.label}><dt>{l.label}</dt><dd>{cop(l.amount)}{l.per === "único" ? " una vez" : ` / ${l.per}`}</dd></div>)}</dl>
           <p className="plan-total">Hoy pagas <b>{cop(amount)}</b></p><p className="ed-help">Incluye el año del plan{q.monthly ? " y el primer mes" : ""}. {q.monthly ? `Después, ${cop(q.monthly)} al mes.` : "Sin mensualidad."}{q.saving ? ` Con el paquete ahorras ${cop(q.saving)} al mes.` : ""}</p></div>
-        <Pay data={data} amount={amount} label="Pagar" busy={pay.isPending} onPay={(method) => pay.mutate({ kind: "plan", plan, mode: choice.mode, extraBranches: extra, modules, method, amount })} />
+        <Pay data={data} amount={amount} label="Pagar" busy={pay.isPending} onPay={(method, proof) => pay.mutate({ kind: "plan", plan, mode: choice.mode, extraBranches: extra, modules, method, amount, ...(proof ? { proof } : {}) })} />
       </div>
     </>
   );

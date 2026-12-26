@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { currentSlug } from "./tenant";
 
-export type Live = { type: "menu" | "orders" | "tables" | "alerts" | "status"; order?: string } | { type: "sync" };
+export type Live = { type: "menu" | "orders" | "tables" | "alerts" | "status" | "billing"; order?: string } | { type: "sync" };
 type Conn = { es: EventSource; on: Set<(e: Live) => void>; state: Set<(ok: boolean) => void>; ok: boolean; lost: boolean };
 const conns = new Map<string, Conn>();
 

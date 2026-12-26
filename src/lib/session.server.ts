@@ -49,7 +49,7 @@ export async function requireSession(): Promise<Actor> {
   if (!a) throw new Error('Inicia sesión de nuevo');
   return a;
 }
-/** SuperAdmin of the platform (MenuyApp team). */
+/** SuperAdmin of the platform (MenuYApp team). */
 export async function requireSuperadmin(): Promise<Actor> {
   const a = await requireSession();
   if (!a.is_superadmin) throw new Error('Solo el SuperAdmin puede hacer esto');

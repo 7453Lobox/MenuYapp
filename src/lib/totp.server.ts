@@ -23,7 +23,7 @@ export function checkSecret(user: string, secret: string, code: string, now = Da
 }
 export const checkCode = (user: string, box: string, code: string) => { try { return checkSecret(user, decryptSecret(box), code); } catch { return false; } };
 export const hide = encryptSecret, reveal = decryptSecret;
-export const otpUrl = (secret: string, email: string) => `otpauth://totp/MenuyApp:${encodeURIComponent(email)}?secret=${secret}&issuer=MenuyApp`;
+export const otpUrl = (secret: string, email: string) => `otpauth://totp/MenuYApp:${encodeURIComponent(email)}?secret=${secret}&issuer=MenuYApp`;
 
 /** Backup codes for the day the phone is lost: each one works once and only its fingerprint is kept. */
 export const newCodes = () => Array.from({ length: 8 }, () => { const s = [...randomBytes(10)].map((b) => ABC[b % 32]).join(''); return `${s.slice(0, 5)}-${s.slice(5)}`; });

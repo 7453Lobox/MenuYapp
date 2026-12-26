@@ -1,5 +1,5 @@
 import { database, rows } from './db.server';
-import { addMonths, extendPaidUntil, normalizePricing, type Modules, type PlanId, type Pricing, type SiteMode } from './billing';
+import { addMonths, extendPaidUntil, MODULE_KEYS, MODULE_NAME, normalizePricing, planLabel, type Modules, type PlanId, type Pricing, type SiteMode } from './billing';
 import type { Payment, Subscription } from './billing.types';
 
 /** Prices in force: what the SuperAdmin saved in «Planes y precios», over the factory values. */
@@ -21,6 +21,14 @@ export const normalizePayment = (p: Payment): Payment => ({...p, amount:Number(p
 
 /** What a payment gives once it is confirmed, besides months: a plan and its modules, or modules added in the middle of a month. */
 export type Payload = { plan?: { plan: PlanId; mode: SiteMode; extraBranches: number }; modules?: Modules };
+/** What a payment waiting for confirmation will switch on, in words. A plan lists everything; modules only the new ones. */
+export function payItems(raw: unknown, owned: Partial<Modules> | null, pr: Pricing): string[] {
+  let p: Payload = {};
+  try { p = ((typeof raw === 'string' ? JSON.parse(raw) : raw) ?? {}) as Payload; } catch { /* unreadable: only the concept is shown */ }
+  const out = p.plan ? [`Plan ${planLabel(p.plan.plan, p.plan.mode, pr)}`] : [];
+  if (p.plan?.extraBranches) out.push(`${p.plan.extraBranches + 1} sedes`);
+  return [...out, ...MODULE_KEYS.filter((k) => p.modules?.[k] && (p.plan || !owned?.[k])).map((k) => MODULE_NAME[k])];
+}
 /** The payment provider and the SuperAdmin only know the reference: it says which restaurant paid. */
 export async function applyPayment(reference: string, automatic?: { amountInCents: number; currency: string }) {
   const { tenantById, withTenant } = await import('./tenant.server');
@@ -63,7 +71,7 @@ async function applyHere(reference: string, automatic?: { amountInCents: number;
     if (service.state !== 'closed' && service.state !== 'active' && (payload.plan || Number(p.months) > 0)) {
       await conn.execute(put, ['service', JSON.stringify({ ...service, state: 'active', since: now, trialEnds: '', reason: '', action: '', until: '' })]);
     }
-    await conn.execute("UPDATE payments SET status='paid',paid_at=UTC_TIMESTAMP(3),period_start=?,period_end=? WHERE tenant_id={T} AND id=?", [from, until, p.id]);
+    await conn.execute("UPDATE payments SET status='paid',review='',review_note='',paid_at=UTC_TIMESTAMP(3),period_start=?,period_end=? WHERE tenant_id={T} AND id=?", [from, until, p.id]);
     await conn.commit(); return true;
   } catch(e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }

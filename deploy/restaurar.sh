@@ -7,7 +7,7 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=deploy/comun.sh
 . "$AQUI/comun.sh"
-es_root; [ -f "$FICHA" ] || alto "MenuyApp aún no está instalado. En un servidor nuevo: primero instalar.sh, luego activar-copias.sh con tu clave de recuperación, y después este guion."
+es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado. En un servidor nuevo: primero instalar.sh, luego activar-copias.sh con tu clave de recuperación, y después este guion."
 # shellcheck source=/dev/null
 . "$FICHA"
 umask 077
@@ -34,7 +34,7 @@ if [ "$MODO" = --comprobar ]; then
 fi
 [[ "$MODO" =~ ^[0-9]{8}-[0-9]{6}$ ]] || alto "Escribe el nombre como sale en la lista, por ejemplo 20270115-041500."
 traer "$MODO" ""
-printf '\n⚠️  MenuyApp volverá a como estaba en la copia %s (hora UTC).\n   Los pedidos y cambios posteriores dejarán de verse. Antes guardo una copia de cómo está ahora.\n' "$MODO"
+printf '\n⚠️  MenuYApp volverá a como estaba en la copia %s (hora UTC).\n   Los pedidos y cambios posteriores dejarán de verse. Antes guardo una copia de cómo está ahora.\n' "$MODO"
 read -r -p "   Para seguir escribe RESTAURAR: " R; [ "$R" = RESTAURAR ] || { echo "No cambié nada."; exit 0; }
 paso "Copia de cómo está ahora"; bash "$AQUI/respaldo.sh"; cp "$CARPETA/.env" "$DIR/antes-de-restaurar.env"; chmod 600 "$DIR/antes-de-restaurar.env"
 # El estado de las copias es de este servidor, no de la copia que se recupera.
@@ -50,4 +50,4 @@ while IFS='=' read -r K V; do
 done < "$T/.env"
 systemctl start "$SERVICIO"
 responde "$PUERTO" || alto "Los datos quedaron, pero el sitio no responde. Envíame: journalctl -u $SERVICIO -n 40 --no-pager"
-bien "MenuyApp volvió a la copia $MODO"
+bien "MenuYApp volvió a la copia $MODO"

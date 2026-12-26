@@ -4,7 +4,7 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=deploy/comun.sh
 . "$AQUI/comun.sh"
-es_root; [ -f "$FICHA" ] || alto "MenuyApp aún no está instalado."
+es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado."
 # shellcheck source=/dev/null
 . "$FICHA"
 umask 077

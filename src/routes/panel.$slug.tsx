@@ -6,11 +6,11 @@ import { setLocal } from "@/lib/money";
 import { loadRestaurant } from "@/lib/restaurant-loader";
 import css from "@/panel.css?url";
 
-/** The only panel of MenuyApp. The address says which restaurant is open; the session says who may use it. */
+/** The only panel of MenuYApp. The address says which restaurant is open; the session says who may use it. */
 export const Route = createFileRoute("/panel/$slug")({
   ssr: false,
   loader: ({ context, params }) => loadRestaurant(context.queryClient, params.slug),
-  head: ({ loaderData: d }) => ({ meta: [{ title: `Panel${d ? ` · ${d.brand.name}` : ""} · MenuyApp` }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }, { rel: "icon", href: "/favicon.svg" }] }),
+  head: ({ loaderData: d }) => ({ meta: [{ title: `Panel${d ? ` · ${d.brand.name}` : ""} · MenuYApp` }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }, { rel: "icon", href: "/favicon.svg" }] }),
   component: Page,
   notFoundComponent: () => <NotFoundPage title="No encontramos ese restaurante" text="Revisa la dirección o entra desde «Ingresar» para ver los tuyos." />,
 });

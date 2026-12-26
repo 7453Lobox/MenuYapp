@@ -8,7 +8,7 @@ import { PASSWORD_HINT } from "@/lib/team-rules";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Nueva contraseña · MenuyApp" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }] }),
+  head: () => ({ meta: [{ title: "Nueva contraseña · MenuYApp" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }] }),
   component: Reset,
 });
 
@@ -26,7 +26,7 @@ function Reset() {
   };
   return (
     <main className="auth-page"><form onSubmit={submit} className="auth-card">
-      <a href="/" aria-label="MenuyApp, inicio"><Logo /></a><h1>Nueva contraseña</h1><p>{PASSWORD_HINT}</p>
+      <a href="/" aria-label="MenuYApp, inicio"><Logo /></a><h1>Nueva contraseña</h1><p>{PASSWORD_HINT}</p>
       <PasswordField value={pw} onChange={setPw} placeholder="Nueva contraseña" /><PasswordField value={again} onChange={setAgain} placeholder="Repite la contraseña" />
       <button className="btn-fire w-full justify-center" disabled={busy || !token}>{busy ? "Guardando…" : token ? "Guardar" : "El enlace no es válido"}</button>
     </form></main>

@@ -1,4 +1,4 @@
-# MenuyApp
+# MenuYApp
 
 Menús digitales interactivos para restaurantes: carta con pedidos por WhatsApp sin comisión, platos en 3D y realidad aumentada, caja, cocina, meseros, domicilios y varias sedes, todo en tiempo real. Un producto de Xatrix Design.
 

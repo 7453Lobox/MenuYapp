@@ -1,12 +1,12 @@
 #!/bin/bash
-# Pasa MenuyApp del dominio de prueba al definitivo, que ya debe existir en Hestia y tener candado.
+# Pasa MenuYApp del dominio de prueba al definitivo, que ya debe existir en Hestia y tener candado.
 # Uso:  bash dominio.sh menuyapp.midominio.com
 #       bash dominio.sh --volver
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=deploy/comun.sh
 . "$AQUI/comun.sh"
-es_root; [ -f "$FICHA" ] || alto "MenuyApp aún no está instalado. Usa instalar.sh"
+es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado. Usa instalar.sh"
 # shellcheck source=/dev/null
 . "$FICHA"
 ENV="$CARPETA/.env"; NOTA="$CARPETA/dominio-anterior"
@@ -32,5 +32,5 @@ if ! nginx -t >/dev/null 2>&1; then bash "$0" --volver; alto "El servidor web no
 poner "$ENV" APP_ORIGIN "https://$NUEVO"; poner "$ENV" NOINDEX ""
 systemctl restart "$SERVICIO"
 if ! responde "$PUERTO"; then bash "$0" --volver; alto "El programa no respondió y deshice el cambio."; fi
-bien "MenuyApp está en https://$NUEVO (antes mostraba la plantilla ${VIEJA:-default})"
+bien "MenuYApp está en https://$NUEVO (antes mostraba la plantilla ${VIEJA:-default})"
 echo "   Para deshacerlo: bash dominio.sh --volver"

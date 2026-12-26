@@ -4,20 +4,32 @@ import { modulesMonthly, monthlyAmount, normalizeMode, PERIODS, planLabel } from
 import { livePromos, paymentConcept, promoPrice } from './promos';
 import { today } from './service';
 import { cop } from './money';
+import { isPhone, proofError, type Proof } from './payment-notice';
+import { proofImage } from './payment-review.functions';
+const proofIn=z.object({image:proofImage.optional(),whatsapp:z.boolean().optional()}).optional();
+/** Transfers need the screenshot; Wompi confirms by itself. */
+async function checkProof(method:string,proof:Proof|undefined):Promise<string>{
+  if(method==='wompi')return '';
+  const {getRequestHeader}=await import('@tanstack/react-start/server');const {must}=await import('./rate.server');const {tenantId}=await import('./tenant.server');
+  must(`pay:${tenantId()}`,20,60*60_000);
+  if(proof?.image)(await import('./payment-review.server')).readProof(proof.image);
+  return proofError(proof,isPhone(getRequestHeader('user-agent')??''));
+}
 const referenceSchema = z.object({reference:z.string().min(3).max(80)});
 
 export const getBilling = createServerFn({method:'POST'}).handler(async () => {
   const {requireBillingActor} = await import('./billing-auth.server');
   const actor = await requireBillingActor();
   const {database,rows} = await import('./db.server');
-  const {normalizeSub,normalizePayment,readPricing} = await import('./billing.server');
+  const {normalizeSub,normalizePayment,payItems,readPricing} = await import('./billing.server');
   const db=database();
   const pricing=await readPricing(db);
   const {normalizeLimits}=await import('./team-rules');
   const [lim]=await rows<{value:string|null}>(db,"SELECT value FROM site_settings WHERE tenant_id={T} AND `key`='role_limits'");
   let roleLimits=normalizeLimits(null);try{roleLimits=normalizeLimits(lim?.value?JSON.parse(lim.value):null);}catch{/* factory limits */}
   const [sub] = await rows<import('./billing.types').Subscription>(db,'SELECT plan,started_at,paid_until,cycle_end,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}');
-  const payments = await rows<import('./billing.types').Payment>(db,'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 1000');
+  const payments = await rows<import('./billing.types').Payment>(db,'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end,review,review_note,proof_via,proof_at FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 1000');
+  const waiting=await rows<{id:string;payload:unknown}>(db,"SELECT id,payload FROM payments WHERE tenant_id={T} AND status='pending' AND method<>'wompi' ORDER BY created_at DESC LIMIT 5");
   const [usage] = await rows<{cuentas:number}>(db,"SELECT COUNT(*) AS cuentas FROM user_roles WHERE tenant_id={T} ");
   const {getModules}=await import('./pos.server');
   const modules=await getModules(db).catch(()=>null);
@@ -28,11 +40,11 @@ export const getBilling = createServerFn({method:'POST'}).handler(async () => {
   const {readService}=await import('./site.server');const service=await readService(db);
   const [arPaid]=await rows<{n:number}>(db,"SELECT COUNT(*) AS n FROM payments WHERE tenant_id={T} AND status='paid' AND JSON_EXTRACT(payload,'$.modules.ar')=true");
   const commission=await (await import('./commission.server')).mine().catch(()=>null);
-  return {commission,service:{state:service.state,trialEnds:service.trialEnds},arPaid:Number(arPaid?.n??0)>0,promos,pricing,maxAccounts:Object.values(roleLimits).reduce((s,n)=>s+n,0),modules,sub:sub ? normalizeSub(sub) : null,payments:payments.map(normalizePayment),cuentas:Number(usage?.cuentas ?? 0),developer:actor.role==='superadmin',wompiReady:wompiReady(),provider:await readProvider(db)};
+  return {commission,service:{state:service.state,trialEnds:service.trialEnds},arPaid:Number(arPaid?.n??0)>0,promos,pricing,maxAccounts:Object.values(roleLimits).reduce((s,n)=>s+n,0),modules,sub:sub ? normalizeSub(sub) : null,payments:payments.map(normalizePayment).map(p=>{const w=waiting.find(x=>x.id===p.id);return w?{...p,items:payItems(w.payload,modules,pricing)}:p;}),cuentas:Number(usage?.cuentas ?? 0),developer:actor.role==='superadmin',wompiReady:wompiReady(),provider:await readProvider(db)};
 });
 
 export const startPayment = createServerFn({method:'POST'})
-  .inputValidator((d:unknown)=>z.object({kind:z.enum(['month','semester','year']),method:z.enum(['wompi','breb','nequi','bancolombia','daviplata']),amount:z.number().int().positive()}).parse(d))
+  .inputValidator((d:unknown)=>z.object({kind:z.enum(['month','semester','year']),method:z.enum(['wompi','breb','nequi','bancolombia','daviplata']),amount:z.number().int().positive(),proof:proofIn}).parse(d))
   .handler(async ({data})=>{
     const {requireBillingActor} = await import('./billing-auth.server');
     const actor=await requireBillingActor();
@@ -53,28 +65,31 @@ export const startPayment = createServerFn({method:'POST'})
     const label=planLabel(s.plan,normalizeMode(s.plan,s.site_mode),pricing);
     const {readPromos,usedPromos}=await import('./promos.server');
     if(data.method==='wompi'&&!wompiReady())return {ok:false as const,error:'El pago con Wompi aún no está activado. Usa otro método o escríbenos.'};
-    let amount=0,concept='';
+    const missing=await checkProof(data.method,data.proof);if(missing)return {ok:false as const,error:missing};
+    const {saveProof,waitingPayment,WAITING}=await import('./payment-review.server');
+    const id=crypto.randomUUID();let amount=0,concept='';
     // The subscription row is the lock: two payments at once cannot take the same promotion.
     const conn=await db.getConnection();
     try{
       await conn.beginTransaction();
       await rows(conn,'SELECT plan FROM subscriptions WHERE tenant_id={T} FOR UPDATE');
+      if(data.method!=='wompi'&&await waitingPayment(conn)){await conn.rollback();return {ok:false as const,error:WAITING,changed:true};}
       const live=livePromos(await readPromos(conn),s.plan,today(),await usedPromos(conn,true)).filter(p=>p.visible);
       const q=promoPrice(data.kind,monthly,pricing,live);
       if(q.amount!==data.amount){await conn.rollback();return {ok:false as const,error:'El valor cambió. Revisa el nuevo valor antes de pagar.',changed:true};}
       amount=q.amount;concept=paymentConcept(data.kind,label,q.percent,q.promo);
-      await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,notify_status,promo_id) VALUES ({T},?,?,?,?,?,?,'pending',?,'manual',?)",[crypto.randomUUID(),reference,concept,months,amount,data.method,actor.id,q.promo?.id??null]);
+      await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,notify_status,promo_id,proof_via) VALUES ({T},?,?,?,?,?,?,'pending',?,'manual',?,?)",[id,reference,concept,months,amount,data.method,actor.id,q.promo?.id??null,data.method==='wompi'?'':'whatsapp']);
+      if(data.method!=='wompi'&&data.proof?.image)await saveProof(conn,id,data.proof.image);
       await conn.commit();
     }catch(e){await conn.rollback();throw e;}finally{conn.release();}
     return finishPayment({method:data.method,amount,reference,concept});
   });
 
 const wompiReady=()=>['WOMPI_PUBLIC_KEY','WOMPI_INTEGRITY_SECRET','WOMPI_EVENTS_SECRET','WOMPI_PRIVATE_KEY'].every(k=>!!process.env[k]);
-/** Link to Wompi (PSE, Nequi, Bancolombia, cards) or the notice for a transfer, once the payment is registered. */
+/** Link to Wompi (PSE, Nequi, Bancolombia, cards) or, for a transfer, the notice to whoever charges, once the payment is registered. */
 async function finishPayment(d:{method:string;amount:number;reference:string;concept:string}){
   await (await import('./session.server')).audit('payment.start',`${d.concept} · ${cop(d.amount)} · ${d.method==='breb'?'Bre-B':d.method}`,null,undefined,{ref:d.reference});
   const {tenant}=await import('./tenant.server');
-  const {database}=await import('./db.server');
   const {sha256Hex}=await import('./billing.server');
   const origin=process.env['APP_ORIGIN']!,t=tenant();
   let url:string|null=null;
@@ -82,10 +97,11 @@ async function finishPayment(d:{method:string;amount:number;reference:string;con
     const cents=d.amount*100,sig=await sha256Hex(`${d.reference}${cents}COP${process.env['WOMPI_INTEGRITY_SECRET']??''}`);
     url=`https://checkout.wompi.co/p/?${new URLSearchParams({'public-key':process.env['WOMPI_PUBLIC_KEY']??'',currency:'COP','amount-in-cents':String(cents),reference:d.reference,'signature:integrity':sig,'redirect-url':`${origin}/r/${t.slug}/admin?tab=suscripcion`})}`;
   }
-  const {providerWa}=await import('./provider');
-  const {readProvider}=await import('./provider.server');
-  const message=`Nuevo pago por confirmar · ${t.name}\nConcepto: ${d.concept}\nMonto: ${cop(d.amount)} COP\nMétodo: ${d.method==='breb'?'Bre-B':d.method}\nReferencia: ${d.reference}\nConfirmar: ${origin}/superadmin?ref=${encodeURIComponent(d.reference)}`;
-  return {ok:true as const,url,reference:d.reference,amount:d.amount,noticeUrl:providerWa(await readProvider(database()),message)};
+  else{
+    (await import('./realtime.server')).publish({type:'billing'});
+    void (await import('./payment-review.server')).tellOwner(d.reference);
+  }
+  return {ok:true as const,url,reference:d.reference,amount:d.amount};
 }
 const modulesIn=z.object({caja:z.boolean(),cocina:z.boolean(),mesero:z.boolean(),domicilios:z.boolean(),facturacion:z.boolean(),ar:z.boolean(),pagos:z.boolean().default(false)});
 export type PayWith='wompi'|'breb'|'nequi'|'bancolombia'|'daviplata';
@@ -95,8 +111,8 @@ const payMethod=z.enum(['wompi','breb','nequi','bancolombia','daviplata']);
  * and nothing is activated until the payment is confirmed.
  */
 const buyInput=z.discriminatedUnion('kind',[
-    z.object({kind:z.literal('plan'),plan:z.enum(['esencial','pro','multi']),mode:z.enum(['full','menu','landing']),extraBranches:z.number().int().min(0).max(200),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative()}),
-    z.object({kind:z.literal('modules'),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative()}),
+    z.object({kind:z.literal('plan'),plan:z.enum(['esencial','pro','multi']),mode:z.enum(['full','menu','landing']),extraBranches:z.number().int().min(0).max(200),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative(),proof:proofIn}),
+    z.object({kind:z.literal('modules'),modules:modulesIn,method:payMethod,amount:z.number().int().nonnegative(),proof:proofIn}),
   ]);
 export type BuyInput=z.infer<typeof buyInput>;
 export const buy=createServerFn({method:'POST'})
@@ -108,13 +124,16 @@ export const buy=createServerFn({method:'POST'})
     const b=await import('./billing');
     const db=database(),pricing=await readPricing(db),provider=await readProvider(db);
     if(data.method==='wompi'?!wompiReady():!provider.accounts[data.method].on)return {ok:false as const,error:'Ese método de pago aún no está activo. Usa otro o escríbenos.'};
-    const conn=await db.getConnection();
+    const missing=await checkProof(data.method,data.proof);if(missing)return {ok:false as const,error:missing};
+    const {saveProof,waitingPayment,WAITING}=await import('./payment-review.server');
+    const conn=await db.getConnection(),id=crypto.randomUUID();
     const reference=`MY-${Date.now()}-${crypto.randomUUID().slice(0,8)}`;
     let amount=0,concept='';
     try{
       await conn.beginTransaction();
       const [raw]=await rows<import('./billing.types').Subscription>(conn,'SELECT plan,started_at,paid_until,cycle_end,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T} FOR UPDATE');
       if(!raw)throw new Error('No se encontró la suscripción');
+      if(data.method!=='wompi'&&await waitingPayment(conn)){await conn.rollback();return {ok:false as const,error:WAITING,changed:true};}
       const sub=normalizeSub(raw),now=await getModules(conn);
       const [ar]=await rows<{n:number}>(conn,"SELECT COUNT(*) AS n FROM payments WHERE tenant_id={T} AND status='paid' AND JSON_EXTRACT(payload,'$.modules.ar')=true");
       let payload:import('./billing.server').Payload;
@@ -137,7 +156,8 @@ export const buy=createServerFn({method:'POST'})
         payload={modules:wanted};
       }
       if(amount!==data.amount){await conn.rollback();return {ok:false as const,error:'El valor cambió. Revisa el nuevo valor antes de pagar.',changed:true};}
-      await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,notify_status,payload) VALUES ({T},?,?,?,0,?,?,'pending',?,'manual',?)",[crypto.randomUUID(),reference,concept,amount,data.method,actor.id,JSON.stringify(payload)]);
+      await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,notify_status,payload,proof_via) VALUES ({T},?,?,?,0,?,?,'pending',?,'manual',?,?)",[id,reference,concept,amount,data.method,actor.id,JSON.stringify(payload),data.method==='wompi'?'':'whatsapp']);
+      if(data.method!=='wompi'&&data.proof?.image)await saveProof(conn,id,data.proof.image);
       await conn.commit();
     }catch(e){await conn.rollback();throw e;}finally{conn.release();}
     return finishPayment({method:data.method,amount,reference,concept});
@@ -148,13 +168,6 @@ export const dropModule=createServerFn({method:'POST'}).inputValidator((d:unknow
   const {getModules,setModules}=await import('./pos.server');const {toggleModule}=await import('./billing');const {audit}=await import('./session.server');
   await setModules(toggleModule(await getModules(),data.module,false));await audit('modulo.retirar',data.module,actor.id);
   return {ok:true};
-});
-export const confirmPayment=createServerFn({method:'POST'}).inputValidator((d:unknown)=>referenceSchema.parse(d)).handler(async({data})=>{
-  const {requireBillingActor}=await import('./billing-auth.server');await requireBillingActor(true);
-  const {applyPayment}=await import('./billing.server');await applyPayment(data.reference);
-  const {audit}=await import('./session.server');const {rows,database}=await import('./db.server');
-  const [p]=await rows<{t:number;amount:number;concept:string}>(database(),'/*all-tenants*/ SELECT tenant_id AS t,amount,concept FROM payments WHERE reference=?',[data.reference]);
-  await audit('payment.confirm',p?`${p.concept} · ${cop(Number(p.amount))}`:'',null,undefined,{ref:data.reference,...(p?{tenant:p.t}:{})});return {ok:true};
 });
 export const getPaymentForReview=createServerFn({method:'POST'}).inputValidator((d:unknown)=>referenceSchema.parse(d)).handler(async({data})=>{
   const {requireBillingActor}=await import('./billing-auth.server');await requireBillingActor(true);

@@ -108,7 +108,7 @@ export const access = createServerFn({ method: 'POST' })
         await db.execute('INSERT INTO password_resets VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE))', [s.sha(token), u.id]);
         await s.audit('password.forgot', '', u.id);
         // Not awaited: the answer takes the same time whether or not the account exists.
-        void sendMail(email, 'Recupera tu acceso · MenuyApp', `Crea tu nueva contraseña: ${s.appOrigin()}/reset-password#${token}\nEl enlace sirve una sola vez y vence en 30 minutos. Si no lo pediste, ignora este correo.`)
+        void sendMail(email, 'Recupera tu acceso · MenuYApp', `Crea tu nueva contraseña: ${s.appOrigin()}/reset-password#${token}\nEl enlace sirve una sola vez y vence en 30 minutos. Si no lo pediste, ignora este correo.`)
           .then((ok) => { if (!ok) void db.execute('DELETE FROM password_resets WHERE token_hash=?', [s.sha(token)]); });
       }
       return { ok: true as const };

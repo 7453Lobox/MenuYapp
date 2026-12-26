@@ -103,6 +103,7 @@ function finish(request: Request, response: Response, nonce: string): Response {
 }
 
 void import("./lib/commission.server").then((m) => m.startCommissions());
+void import("./lib/payment-review.server").then((m) => m.startProofCleaning());
 const slow = () => new Response("Demasiadas solicitudes. Espera un momento.", { status: 429, headers: { "retry-after": "20", "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 
 export default {

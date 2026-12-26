@@ -12,7 +12,7 @@ import css from "@/super.css?url";
 export const Route = createFileRoute("/superadmin_/$slug")({
   ssr: false, validateSearch: z.object({ parte: z.enum(SECTION_IDS).optional().catch(undefined) }),
   loader: ({ context, params }) => loadRestaurant(context.queryClient, params.slug),
-  head: ({ loaderData: d }) => ({ meta: [{ title: `${d ? `${d.brand.name} · ` : ""}Super Admin · MenuyApp` }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }] }),
+  head: ({ loaderData: d }) => ({ meta: [{ title: `${d ? `${d.brand.name} · ` : ""}Super Admin · MenuYApp` }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }] }),
   component: Page, notFoundComponent: () => <NotFoundPage title="No encontramos ese restaurante" text="Búscalo en Super Admin → Restaurantes." />,
 });
 function Page() {

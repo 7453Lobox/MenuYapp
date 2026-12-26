@@ -1,6 +1,6 @@
 /**
  * Facturación electrónica (Fase 3): pure rules shared by the server, the panel and tests.
- * MenuyApp never talks to the DIAN: an authorized provider (Factus) numbers, signs and sends each invoice
+ * MenuYApp never talks to the DIAN: an authorized provider (Factus) numbers, signs and sends each invoice
  * and returns its number, CUFE and the DIAN QR link.
  */
 import type { PayMethod } from "./pos";

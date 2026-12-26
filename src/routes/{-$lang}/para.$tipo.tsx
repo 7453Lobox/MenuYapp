@@ -10,7 +10,7 @@ import { template, type TemplateId } from "@/templates/registry";
 const TPL: Record<string, TemplateId[]> = { hamburgueserias: ["brasa", "street", "mercado"], pizzerias: ["pizzeria", "bistro", "street"], sushi: ["minimal", "gourmet", "nocturno"], cafeterias: ["cafe", "mercado", "saludable"], bares: ["nocturno", "brasa", "minimal"], "comida-rapida": ["street", "brasa", "pizzeria"], saludable: ["saludable", "mercado", "cafe"], "alta-cocina": ["gourmet", "bistro", "minimal"] };
 export const Route = createFileRoute("/{-$lang}/para/$tipo")({
   loader: async ({ params, parentMatchPromise }) => { if (!(NICHE_SLUGS as readonly string[]).includes(params.tipo)) throw notFound(); return { ...(await parentMatchPromise).loaderData!, k: params.tipo }; },
-  head: ({ loaderData: d }) => { if (!d) return {}; const n = d.t.niche.items[d.k]!; return salesHead({ lang: d.lang, path: `/para/${d.k}`, title: `${n.name}: ${n.title} · MenuyApp`, text: n.lead, crumb: n.name }); },
+  head: ({ loaderData: d }) => { if (!d) return {}; const n = d.t.niche.items[d.k]!; return salesHead({ lang: d.lang, path: `/para/${d.k}`, title: `${n.name}: ${n.title} · MenuYApp`, text: n.lead, crumb: n.name }); },
   component: Page,
 });
 function Page() {

@@ -110,7 +110,7 @@ export function SiteFooter() {
       <div className="hw-wrap hw-foot-legal">
         {legal.on && legal.alcohol && country === "CO" && <p>Prohíbese el expendio de bebidas embriagantes a menores de edad (Ley 124 de 1994).</p>}
         <p>{t("footNote")}</p>
-        <p>© {new Date().getFullYear()} {name} · {t("rights")} · {t("madeWith")} <a className="foot-link" href="/">MenuyApp</a></p>
+        <p>© {new Date().getFullYear()} {name} · {t("rights")} · {t("madeWith")} <a className="foot-link" href="/">MenuYApp</a></p>
       </div>
       <div className="hw-foot-big" aria-hidden>{name} · {name}</div>
     </footer>

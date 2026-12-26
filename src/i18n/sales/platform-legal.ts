@@ -1,9 +1,9 @@
 /** Terms and privacy of the platform itself (not of each restaurant). Spanish is the version that applies. */
 export const PLATFORM_LEGAL = {
-  terminos: { title: "Términos del servicio", text: `Estas condiciones aplican a los negocios que usan MenuyApp, un servicio de Xatrix Design. Al crear tu menú declaras que las leíste y las aceptas.
+  terminos: { title: "Términos del servicio", text: `Estas condiciones aplican a los negocios que usan MenuYApp, un servicio de Xatrix Design. Al crear tu menú declaras que las leíste y las aceptas.
 
 ## Qué incluye
-MenuyApp te da una carta digital, la recepción de pedidos y los módulos que contrates. Lo que incluye cada plan está en [Precios](/precios).
+MenuYApp te da una carta digital, la recepción de pedidos y los módulos que contrates. Lo que incluye cada plan está en [Precios](/precios).
 
 ## Tu cuenta
 - Los datos que registras deben ser reales y tuyos o de tu negocio.
@@ -20,10 +20,10 @@ MenuyApp te da una carta digital, la recepción de pedidos y los módulos que co
 Si eres consumidor en Colombia, puedes retractarte dentro de los 5 días hábiles siguientes a la compra, con las excepciones de la Ley 1480 de 2011, entre ellas los servicios que ya empezaron con tu acuerdo y los hechos a tu medida. Puedes cancelar la renovación cuando quieras.
 
 ## Pedidos de tus clientes
-La venta es entre tu restaurante y tu cliente. MenuyApp transmite el pedido, pero no prepara, entrega ni cobra la comida.
+La venta es entre tu restaurante y tu cliente. MenuYApp transmite el pedido, pero no prepara, entrega ni cobra la comida.
 
 ## Contenido
-Tu marca, tus fotos y tu carta son tuyas. Nos autorizas a guardarlas y mostrarlas para prestarte el servicio. El programa, las plantillas y la marca MenuyApp son de Xatrix Design.
+Tu marca, tus fotos y tu carta son tuyas. Nos autorizas a guardarlas y mostrarlas para prestarte el servicio. El programa, las plantillas y la marca MenuYApp son de Xatrix Design.
 
 ## Uso indebido
 No se permite publicar contenido ilegal, suplantar a otro negocio, atacar el servicio ni copiar datos de otros restaurantes con herramientas automáticas. Podemos suspender una cuenta que lo haga.
@@ -36,7 +36,7 @@ Si cambiamos algo importante, te avisamos por correo antes de que empiece a regi
 
 ## Contacto
 Escríbenos a [hola@menuyapp.com](mailto:hola@menuyapp.com).` },
-  privacidad: { title: "Política de privacidad", text: `Xatrix Design, responsable de MenuyApp, trata tus datos según la Ley 1581 de 2012 de Colombia y, para personas en la Unión Europea, el Reglamento General de Protección de Datos.
+  privacidad: { title: "Política de privacidad", text: `Xatrix Design, responsable de MenuYApp, trata tus datos según la Ley 1581 de 2012 de Colombia y, para personas en la Unión Europea, el Reglamento General de Protección de Datos.
 
 ## Qué datos usamos
 - **De quien crea una cuenta:** nombre, correo, contraseña cifrada, país, WhatsApp y datos del restaurante.
@@ -44,6 +44,7 @@ Escríbenos a [hola@menuyapp.com](mailto:hola@menuyapp.com).` },
 - **De quien pide en un restaurante:** nombre, teléfono, dirección y pedido. En ese caso el responsable es el restaurante y nosotros los tratamos por encargo suyo.
 - **De seguridad:** cuando entras a un panel o cambias algo, guardamos la fecha, la dirección de internet, el país y el tipo de equipo, para proteger las cuentas y saber quién hizo cada cambio.
 - **De visitas:** contamos las visitas sin cookies. Anotamos la página, la dirección de internet, el país, la ciudad aproximada, el tipo de equipo y el sitio desde el que llegaste. El código que evita contar dos veces a la misma persona cambia cada día. La dirección de internet se borra a los 30 días. Si tu navegador pide no ser rastreado, no contamos tu visita.
+- **De pagos por transferencia:** la captura del comprobante que nos envías. Solo la ven tu restaurante y nuestro equipo de pagos, y se borra a los 12 meses.
 - **Cartas que subes:** si usas la lectura de cartas, la foto o el PDF se envía a un proveedor de inteligencia artificial solo para extraer los platos. No guardamos el archivo.
 
 ## Para qué
@@ -61,7 +62,7 @@ Mientras tengas tu cuenta y después el tiempo que exijan las normas contables. 
 Puedes conocer, corregir, actualizar, descargar o pedir que eliminemos tus datos, y retirar tu autorización, escribiendo a [hola@menuyapp.com](mailto:hola@menuyapp.com). Respondemos en los plazos de ley. Si no quedas conforme, puedes acudir a la [Superintendencia de Industria y Comercio](https://www.sic.gov.co).
 
 ## Lo que guarda tu navegador
-La web de MenuyApp guarda una galleta de sesión cuando entras y tu moneda preferida. No usa rastreadores de publicidad.
+La web de MenuYApp guarda una galleta de sesión cuando entras y tu moneda preferida. No usa rastreadores de publicidad.
 
 ## Seguridad
 Las contraseñas se guardan cifradas, la conexión va protegida y cada restaurante accede solo a sus datos.` },

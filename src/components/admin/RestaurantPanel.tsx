@@ -103,7 +103,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
   }, [role.data]);
   const r = role.data?.role, editor = canEditMenu(r), isSa = r === "superadmin";
   // Brand, texts and prices edited from another device.
-  useLive((e) => { if (e.type === "menu") { void qc.invalidateQueries({ queryKey: siteQuery.queryKey }); void qc.invalidateQueries({ queryKey: MENU_KEY }); void qc.invalidateQueries({ queryKey: POS_SETTINGS_KEY }); } }, { staff: true, on: !!r });
+  useLive((e) => { if (e.type === "billing" || e.type === "sync") void qc.invalidateQueries({ queryKey: ["billing"] }); if (e.type === "menu") { void qc.invalidateQueries({ queryKey: siteQuery.queryKey }); void qc.invalidateQueries({ queryKey: MENU_KEY }); void qc.invalidateQueries({ queryKey: POS_SETTINGS_KEY }); } }, { staff: true, on: !!r });
   const posQ = usePosSettings(!!r), mods = posQ.data?.modules, billing = useBilling(editor).data ?? null;
   const screenOn = !!mods?.cocina && !!posQ.data?.pos.kitchenScreen, multi = billing?.sub?.plan === "multi";
   const menuQ = useAdminMenu(canSeeDashboard(r));
@@ -138,7 +138,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
   const item = (k: Tab, close?: () => void) => { const I = TAB_INFO[k].icon; return <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => { close?.(); setTab(k); }}><I size={19} /><span><b>{label(k)}</b><small>{TAB_INFO[k].help}</small></span></button>; };
   const places = <>{others.map((p) => <a key={p.slug} href={`/panel/${p.slug}`}>{p.logo ? <img src={p.logo} alt="" /> : <Avatar name={p.name} size={30} />}<span><b>{p.name}</b><small>{ROLE_LABEL[p.role]}</small></span></a>)}<a href="/crear"><Plus size={19} /><span><b>Crear otro restaurante</b></span></a></>;
   const looks = <div className="pn-looks">
-    <div><span>Tema</span><div className="theme-seg" role="group" aria-label="Tema">{([["panel", CookingPot, "Tema MenuyApp"], ["dark", Moon, "Tema oscuro"], ["light", Sun, "Tema claro"]] as const).map(([k, I, l]) => <button key={k} type="button" className={theme === k ? "on" : ""} aria-pressed={theme === k} onClick={() => setTheme(k)} title={l} aria-label={l}><I size={15} /></button>)}</div></div>
+    <div><span>Tema</span><div className="theme-seg" role="group" aria-label="Tema">{([["panel", CookingPot, "Tema MenuYApp"], ["dark", Moon, "Tema oscuro"], ["light", Sun, "Tema claro"]] as const).map(([k, I, l]) => <button key={k} type="button" className={theme === k ? "on" : ""} aria-pressed={theme === k} onClick={() => setTheme(k)} title={l} aria-label={l}><I size={15} /></button>)}</div></div>
     <div><span>Listas</span><div className="theme-seg" role="group" aria-label="Listas"><button type="button" className={mode === "tarjetas" ? "on" : ""} aria-pressed={mode === "tarjetas"} onClick={() => setMode("tarjetas")} title="En tarjetas" aria-label="En tarjetas"><LayoutGrid size={15} /></button><button type="button" className={mode === "clasico" ? "on" : ""} aria-pressed={mode === "clasico"} onClick={() => setMode("clasico")} title="En lista" aria-label="En lista"><List size={15} /></button></div></div>
   </div>;
   const swap = <button type="button" onClick={() => { const v = old ? "clasica" : "pestanas"; setLook(v); keep("my:nav", v); }}><PanelsTopLeft size={19} /><span><b>{old ? "Usar el menú de arriba" : "Volver a la vista de pestañas"}</b><small>Es el mismo panel, ordenado de otra forma.</small></span></button>;
@@ -149,7 +149,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
       <header ref={headRef} className="pn-top">
         <div className="pn-bar">
           <button type="button" className="icon-btn ghost pn-burger" onClick={() => setNavOpen(true)} aria-label="Menú del panel" aria-expanded={navOpen}><MenuIcon size={21} /></button>
-          <button type="button" className="pn-logo" onClick={() => setTab(tabs[0]!)} aria-label="MenuyApp, inicio del panel"><Logo size={32} /></button>
+          <button type="button" className="pn-logo" onClick={() => setTab(tabs[0]!)} aria-label="MenuYApp, inicio del panel"><Logo size={32} /></button>
           <Drop className="pn-place" label={<>{logoSrc ? <img src={logoSrc} alt="" /> : <Avatar name={name} size={30} />}<b>{name}</b><ChevronDown size={16} /></>}>{() => <><p>Mis restaurantes</p>{places}</>}</Drop>
           {!old && <nav className="pn-nav" aria-label="Panel">{groups.map((g) => g.tabs.length === 1 ? <button key={g.id} type="button" className={tab === g.tabs[0] ? "on" : ""} aria-current={tab === g.tabs[0] ? "page" : undefined} onClick={() => setTab(g.tabs[0]!)}>{g.tabs[0] === "menu" ? label("menu") : g.name}</button> : <Drop key={g.id} on={g.tabs.includes(tab)} label={<>{g.name}<ChevronDown size={15} /></>}>{(close) => g.tabs.map((k) => item(k, close))}</Drop>)}</nav>}
           <div className="pn-end">

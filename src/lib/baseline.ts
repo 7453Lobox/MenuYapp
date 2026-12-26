@@ -1,4 +1,4 @@
-/** Before and after MenuyApp, with real orders and what the restaurant told us about its previous month. Pure. */
+/** Before and after MenuYApp, with real orders and what the restaurant told us about its previous month. Pure. */
 export type Baseline = { orders: number; ticket: number; commission: number; how: string; at: string };
 export type Usage = { days: number; orders30: number; sales30: number; first: number; firstSales: number; firstDays: number };
 export type Compare = { source: 'dato' | 'inicio' | 'falta' | 'pronto'; before: { orders: number; sales: number; ticket: number } | null; after: { orders: number; sales: number; ticket: number }; orders: number | null; sales: number | null; ticket: number | null; saved: number | null };

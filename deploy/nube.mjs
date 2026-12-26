@@ -49,7 +49,7 @@ async function close(from, to) {
 async function unlock(from, to) {
   const { size } = await stat(from), f = await open(from), head = Buffer.alloc(36), tag = Buffer.alloc(16);
   try { await f.read(head, 0, 36, 0); await f.read(tag, 0, 16, size - 16); } finally { await f.close(); }
-  if (size < 53 || !head.subarray(0, 8).equals(MAGIC)) throw new Error('Ese archivo no es una copia de MenuyApp');
+  if (size < 53 || !head.subarray(0, 8).equals(MAGIC)) throw new Error('Ese archivo no es una copia de MenuYApp');
   const d = createDecipheriv('aes-256-gcm', keyOf(head.subarray(8, 24)), head.subarray(24, 36)); d.setAuthTag(tag);
   try { await pipeline(createReadStream(from, { start: 36, end: size - 17 }), d, createWriteStream(`${to}.parcial`, { mode: 0o600 })); }
   catch (e) { await rm(`${to}.parcial`, { force: true }); throw e.code?.startsWith?.('E') ? e : new Error('No se pudo abrir: la clave de recuperación no es la de esta copia, o el archivo está dañado'); }

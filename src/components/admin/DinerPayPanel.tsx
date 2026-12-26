@@ -31,7 +31,7 @@ export function DinerPayPanel() {
   const changed = DINER_PAY_IDS.filter((k) => JSON.stringify(cfg[k]) !== JSON.stringify(q.data.config[k])).map((k) => payDef(k).name);
   return (
     <section className="dpay">
-      <p className="ed-help">Enciende lo que recibes y escribe tus datos. El dinero llega directo a tus cuentas: MenuyApp no lo toca.</p>
+      <p className="ed-help">Enciende lo que recibes y escribe tus datos. El dinero llega directo a tus cuentas: MenuYApp no lo toca.</p>
       {GROUPS.map((g) => { const list = ids.filter((k) => g.kinds.includes(payDef(k).kind)); return list.length > 0 && (
         <div key={g.title} className="pos-card"><h2>{g.title}</h2><p className="ed-help">{g.text}</p>
           {list.map((k) => <Method key={k} k={k} x={cfg[k]} wait={missing(k, cfg[k], keys)} set={(x) => set(k, x)}>{payDef(k).kind === "wompi" && <Wompi data={q.data} />}</Method>)}</div>); })}

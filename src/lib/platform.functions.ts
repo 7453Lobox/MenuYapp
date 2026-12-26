@@ -66,7 +66,7 @@ export const sendLead = createServerFn({ method: 'POST' }).middleware([safeError
   await database().execute('INSERT INTO leads(id,kind,name,contact,restaurant,country,lang,message) VALUES (UUID(),?,?,?,?,?,?,?)', [data.kind, data.name, data.contact, data.restaurant, data.country, data.lang, data.message]);
   const { sendMail } = await import('./mail.server');
   const to = process.env['PAYMENT_NOTIFY_EMAIL'];
-  if (to) void sendMail(to, 'Nuevo interesado en MenuyApp', `${data.name} · ${data.contact}\n${data.restaurant}\n\n${data.message}`);
+  if (to) void sendMail(to, 'Nuevo interesado en MenuYApp', `${data.name} · ${data.contact}\n${data.restaurant}\n\n${data.message}`);
   return { ok: true as const };
 });
 
@@ -75,7 +75,7 @@ export type RestaurantRow = {
   owner: string; ownerName: string; items: number; orders30: number; ordersMonth: number; users: number; usersMax: number; lastOrder: string | null; monthly: number;
 };
 export type LeadRow = { id: string; kind: string; name: string; contact: string; restaurant: string; country: string; message: string; status: 'new' | 'contacted' | 'won' | 'lost'; createdAt: string };
-export type PendingRow = { reference: string; concept: string; amount: number; method: string; createdAt: string; restaurant: string; slug: string };
+export type PendingRow = { reference: string; concept: string; amount: number; method: string; createdAt: string; restaurant: string; slug: string; items: string[]; name: string; email: string; phone: string; review: string; note: string; via: string; proofAt: string | null };
 const iso = (d: Date | string) => (d instanceof Date ? d : new Date(`${String(d).replace(' ', 'T')}Z`)).toISOString();
 const day = (d: Date | string | null) => (d instanceof Date ? d.toISOString() : String(d ?? '')).slice(0, 10);
 
@@ -113,6 +113,7 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       await audit('restaurant.create', created, actor.id);
     }
     type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode' | 'usersMax'> & { limits: string | null; demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
+    const { CONTACT, OWNER, phoneOf } = await import('./payment-review.server'), { payItems } = await import('./billing.server');
     const { LIMITED_ROLES, normalizeLimits } = await import('./team-rules');
     const [list, leads, pending, pricing] = await Promise.all([
       rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
@@ -121,7 +122,7 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
         (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.status<>'cancelled' AND o.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')) AS ordersMonth,(SELECT COUNT(*) FROM user_roles r WHERE r.tenant_id=t.id) AS users,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='role_limits') AS limits,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
         FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id=t.id LEFT JOIN accounts a ON a.id=(SELECT r.user_id FROM user_roles r WHERE r.tenant_id=t.id AND r.role='owner' LIMIT 1) ORDER BY t.created_at DESC LIMIT 2000`),
       rows<Omit<LeadRow, 'createdAt'> & { createdAt: Date }>(db, 'SELECT id,kind,name,contact,restaurant,country,message,status,created_at AS createdAt FROM leads ORDER BY created_at DESC LIMIT 200'),
-      rows<Omit<PendingRow, 'createdAt'> & { createdAt: Date }>(db, "/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200"),
+      rows<Omit<PendingRow, 'createdAt' | 'proofAt' | 'items'> & { createdAt: Date; proofAt: Date | null; payload: unknown; brand: string | null; country: string; owned: string | null }>(db, `/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,p.payload,p.review,p.review_note AS note,p.proof_via AS via,p.proof_at AS proofAt,t.name AS restaurant,t.slug,t.country,${CONTACT},(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS owned FROM payments p JOIN tenants t ON t.id=p.tenant_id ${OWNER} WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200`),
       readPricing(db),
     ]);
     const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
@@ -131,5 +132,5 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30), ordersMonth: Number(r.ordersMonth), users: Number(r.users), usersMax: (() => { const l = normalizeLimits(parse(limits)); return LIMITED_ROLES.reduce((s, k) => s + l[k], 0); })(),
         state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
     });
-    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })) };
+    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map(({ payload, brand, country: c, owned, ...p }): PendingRow => ({ ...p, items: payItems(payload, parse(owned) as Parameters<typeof payItems>[1], pricing), phone: phoneOf({ phone: p.phone, brand, country: c }), amount: Number(p.amount), createdAt: iso(p.createdAt), proofAt: p.proofAt ? iso(p.proofAt) : null })) };
   });

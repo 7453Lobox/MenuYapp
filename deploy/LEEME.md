@@ -1,6 +1,6 @@
-# MenuyApp en tu VPS con Hestia
+# MenuYApp en tu VPS con Hestia
 
-MenuyApp va en su propia carpeta, base de datos y puerto. Tus otros sitios no se tocan.
+MenuYApp va en su propia carpeta, base de datos y puerto. Tus otros sitios no se tocan.
 
 ## Antes de empezar
 1. En Cloudflare crea un subdominio de prueba, por ejemplo `prueba`, tipo **A**, con la IP de tu VPS y la **nube gris** (solo DNS).

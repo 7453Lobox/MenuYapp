@@ -5,8 +5,8 @@
 import { forgetMemo } from './memo.server';
 import { tenantId } from './tenant.server';
 
-/** public: the menu changed. order: one customer's order moved. staff: orders, tables, stock or till changed. */
-export type LiveEvent = { type: 'menu' | 'orders' | 'tables' | 'alerts' | 'status'; order?: string };
+/** billing: a payment of the subscription moved. public: the menu changed. order: one customer's order moved. staff: orders, tables, stock or till changed. */
+export type LiveEvent = { type: 'menu' | 'orders' | 'tables' | 'alerts' | 'status' | 'billing'; order?: string };
 type Client = { staff: boolean; order: string | null; send: (text: string) => void };
 const g = globalThis as { __myRooms?: Map<number, Set<Client>> };
 const rooms = (g.__myRooms ??= new Map());

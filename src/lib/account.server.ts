@@ -57,7 +57,7 @@ export async function dropSession(a: Actor, key: string | null) {
   else await db.execute('DELETE FROM sessions WHERE user_id=? AND token_hash<>?', [a.id, mine()]);
   await audit('session.close', '', a.id, db, { ref: key ? 'Una sesión propia' : 'Las demás sesiones propias' });
 }
-/** The person loses access and their data is erased. A restaurant left without an owner is closed, not deleted: MenuyApp can restore it. */
+/** The person loses access and their data is erased. A restaurant left without an owner is closed, not deleted: MenuYApp can restore it. */
 export async function closeAccount(a: Actor, password: string) {
   if (a.is_superadmin) throw new Error('La cuenta de Súper Admin no se puede cerrar desde aquí');
   await check(a, password);

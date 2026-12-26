@@ -1,5 +1,5 @@
 [Unit]
-Description=MenuyApp (@DOMINIO@)
+Description=MenuYApp (@DOMINIO@)
 After=network.target mariadb.service
 
 [Service]

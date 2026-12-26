@@ -45,7 +45,7 @@ export const ROLE_LABEL: Record<TeamRole, string> = {
 const OPERATORS: TeamRole[] = ["staff", "caja", "cocina", "domiciliario", "mesero"];
 
 export const canEditMenu = (r: TeamRole | null | undefined) => r === "superadmin" || r === "owner" || r === "admin";
-/** Brand, texts, legal pages and electronic invoicing of a restaurant: only the MenuyApp team, from Super Admin. */
+/** Brand, texts, legal pages and electronic invoicing of a restaurant: only the MenuYApp team, from Super Admin. */
 export const canEditSite = (r: TeamRole | null | undefined) => r === "superadmin";
 export const canSetStock = (r: TeamRole | null | undefined) => !!r && (canEditMenu(r) || r === "staff" || r === "caja" || r === "cocina");
 /** Dashboard and menu availability: everyone but the delivery role. */

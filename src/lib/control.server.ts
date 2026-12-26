@@ -264,7 +264,7 @@ export async function totpOff(a: Actor, password: string, code: string) {
 
 /* ---------------- money, modules and system ---------------- */
 export async function payments() {
-  const list = await rows<{ reference: string; no: number; concept: string; amount: number; method: string; status: string; created: Date; paid: Date | null; restaurant: string; slug: string }>(database(), "/*all-tenants*/ SELECT p.reference,p.invoice_no AS no,p.concept,p.amount,p.method,p.status,p.created_at AS created,p.paid_at AS paid,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id ORDER BY p.created_at DESC LIMIT 1000");
+  const list = await rows<{ reference: string; no: number; concept: string; amount: number; method: string; status: string; created: Date; paid: Date | null; restaurant: string; slug: string; review: string; proof: string | null }>(database(), "/*all-tenants*/ SELECT p.reference,p.review,(SELECT DATE_FORMAT(x.created_at,'%Y%m%d%H%i%s') FROM payment_proofs x WHERE x.payment_id=p.id) AS proof,p.invoice_no AS no,p.concept,p.amount,p.method,p.status,p.created_at AS created,p.paid_at AS paid,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id ORDER BY p.created_at DESC LIMIT 1000");
   return list.map((p) => ({ ...p, no: Number(p.no), amount: Number(p.amount), created: iso(p.created), paid: isoOr(p.paid) }));
 }
 export async function modules() {

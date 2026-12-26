@@ -50,7 +50,7 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
   return (
     <main className="auth-page">
       <form onSubmit={submit} className="auth-card" noValidate>
-        {brand ? <div className="auth-brand">{brand.logoSrc && <img src={brand.logoSrc} alt="" />}<b>{brand.name}</b></div> : <a href="/" aria-label="MenuyApp, inicio"><Logo /></a>}
+        {brand ? <div className="auth-brand">{brand.logoSrc && <img src={brand.logoSrc} alt="" />}<b>{brand.name}</b></div> : <a href="/" aria-label="MenuYApp, inicio"><Logo /></a>}
         <h1>{mode === "in" ? (brand ? "Entra a tu panel" : "Bienvenido de nuevo") : "Recupera tu acceso"}</h1>
         <p>{mode === "in" ? "Pedidos, carta y caja en un solo lugar." : "Escribe tu correo y te enviamos un enlace para crear una contraseña nueva."}</p>
         {mode === "in" && <SocialButtons next={next} />}

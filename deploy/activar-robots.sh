@@ -1,12 +1,12 @@
 #!/bin/bash
-# Pone las claves de Cloudflare Turnstile (protección contra robots), revisa que sean las correctas y reinicia MenuyApp.
+# Pone las claves de Cloudflare Turnstile (protección contra robots), revisa que sean las correctas y reinicia MenuYApp.
 # Uso:  bash activar-robots.sh            (poner las claves)
 #       bash activar-robots.sh --apagar   (quitarlas)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=deploy/comun.sh
 . "$AQUI/comun.sh"
-es_root; [ -f "$FICHA" ] || alto "MenuyApp aún no está instalado."
+es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado."
 # shellcheck source=/dev/null
 . "$FICHA"
 SITIO=""; SECRETA=""

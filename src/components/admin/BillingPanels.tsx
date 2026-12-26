@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronRight, QrCode, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import { monthName } from "@/lib/commission";
@@ -10,11 +10,13 @@ import { cop as fmt, money } from "@/lib/money";
 import { daysLeft, DEFAULT_PRICING, modulesMonthly, monthlyAmount, needsReminder, normalizeMode, planById, planLabel, type PeriodKind } from "@/lib/billing";
 import { MODULE_INFO } from "@/lib/pos";
 import { promoPrice } from "@/lib/promos";
-import { getBilling, startPayment, confirmPayment } from "@/lib/billing.functions";
+import { getBilling, startPayment } from "@/lib/billing.functions";
 import { useBrand } from "@/lib/brand-context";
-import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, providerWa, type AccountKey } from "@/lib/provider";
+import { DEFAULT_PROVIDER, type AccountKey } from "@/lib/provider";
 import { PlanBuilder } from "@/components/admin/PlanBuilder";
-import { BrebPay } from "@/components/admin/BrebPay";
+import { PaymentRejected, PaymentReview, PayTransfer, usePaidNews, waitingOf } from "@/components/admin/PayTransfer";
+import { paymentDesk } from "@/lib/payment-review.functions";
+import type { Proof } from "@/lib/payment-notice";
 import nequiLogo from "@/assets/pay-nequi.png";
 import bancoLogo from "@/assets/pay-bancolombia.png";
 import daviLogo from "@/assets/pay-daviplata.png";
@@ -84,23 +86,21 @@ export function PaymentsPanel() {
   const q = useBilling();
   const qc = useQueryClient();
   const start = useServerFn(startPayment);
-  const confirm = useServerFn(confirmPayment);
-  const [notice, setNotice] = useState<string | null>(null);
-  const confirmation = useMutation({mutationFn:(reference:string)=>confirm({data:{reference}}),onSuccess:()=>{qc.invalidateQueries({queryKey:["billing"]});toast.success("Pago confirmado");},onError:(e)=>toast.error(e.message)});
+  const confirm = useServerFn(paymentDesk);
+  const confirmation = useMutation({mutationFn:(reference:string)=>confirm({data:{action:"confirm",reference}}),onSuccess:()=>{qc.invalidateQueries({queryKey:["billing"]});toast.success("Pago confirmado");},onError:(e)=>toast.error(e.message)});
   const [kind, setKind] = useState<PeriodKind>("month");
-  const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<{ k: SortKey; asc: boolean }>({ k: "date", asc: false });
   const pay = useMutation({
-    mutationFn: (method: "wompi" | AccountKey) => start({ data: { kind, method, amount: amountFor(kind) } }),
+    mutationFn: ({ method, proof }: { method: "wompi" | AccountKey; proof?: Proof }) => start({ data: { kind, method, amount: amountFor(kind), ...(proof ? { proof } : {}) } }),
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.error); if ("changed" in r) void qc.invalidateQueries({ queryKey: ["billing"] }); return; }
       qc.invalidateQueries({ queryKey: ["billing"] });
       if (r.url) window.location.href = r.url;
-      else { setOpen(null); setNotice(r.noticeUrl); toast.success("Pago registrado. Se activará apenas confirmemos la transferencia."); }
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo iniciar el pago"),
   });
-  const sub = q.data?.sub;
+  usePaidNews(q.data?.payments);
+  const sub = q.data?.sub, waiting = waitingOf(q.data?.payments ?? []);
   if (q.isLoading) return <section className={box}>Cargando…</section>;
   if (q.isError) return <section className={box}>No se pudieron cargar los pagos. <button onClick={() => q.refetch()}>Reintentar</button></section>;
   if (!sub) return <section className={box}>No hay una suscripción registrada.</section>;
@@ -114,12 +114,10 @@ export function PaymentsPanel() {
   const offer = (k: PeriodKind) => { const x = priceFor(k); return x.promo ? `${x.promo.name}: ${x.percent}% de descuento (antes ${fmt(x.base)})` : x.percent ? `${x.percent}% de descuento` : undefined; };
   const val = (p: any, k: SortKey) => k === "date" ? (p.paid_at ?? p.created_at) : k === "period" ? (p.period_start ?? "") : k === "amount" ? p.amount : String(p[k] ?? "");
   const list = [...(q.data?.payments ?? [])].sort((a: any, b: any) => { const x = val(a, sort.k), y = val(b, sort.k); return (x < y ? -1 : x > y ? 1 : 0) * (sort.asc ? 1 : -1); });
-  const methods: { id: string; label: string; desc: string; info?: string }[] = [
-    ...ACCOUNT_KEYS.filter((k) => provider.accounts[k].on).map((k) => ({ id: k, label: ACCOUNT_LABEL[k], desc: k === "breb" ? "Desde cualquier banco" : k === "bancolombia" ? "Transferencia o app" : `Desde la app de ${ACCOUNT_LABEL[k]}`, info: accountText(provider.accounts[k]) })),
+  const methods: { id: string; label: string; desc: string }[] = [
     { id: "pse", label: "PSE", desc: "Débito desde tu banco" },
     { id: "card", label: "Tarjeta", desc: "Crédito o débito" },
   ];
-  const chosen = methods.find((m) => m.id === open);
   const Option = ({ k, title, price, sub: s }: { k: PeriodKind; title: string; price: number; sub?: string | undefined }) => {
     const on = kind === k;
     return (
@@ -135,7 +133,8 @@ export function PaymentsPanel() {
   if (q.data?.service.state !== "active") return <section className={box}><h2 className="text-xl">Aún no tienes un plan activo</h2><p>Elige tu plan en «Suscripción». Las renovaciones y tus comprobantes aparecerán aquí.</p></section>;
   return (
     <section className="payx space-y-4 rounded-b-2xl rounded-tr-2xl border bg-card/40 p-3 sm:p-4">
-      {monthly === 0 ? <div className="pcard p-5">Tu plan {label} es de pago único anual; vence el {shortDate(sub.cycle_end)}.</div> : (
+      {!waiting && <PaymentRejected list={q.data?.payments ?? []} provider={provider} />}
+      {waiting ? <PaymentReview key={waiting.id} p={waiting} provider={provider} /> : monthly === 0 ? <div className="pcard p-5">Tu plan {label} es de pago único anual; vence el {shortDate(sub.cycle_end)}.</div> : (
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="pcard min-w-0 space-y-5 p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -163,7 +162,7 @@ export function PaymentsPanel() {
             <Option k="year" title="12 meses" price={amountFor("year")} sub={offer("year")} />
           </div>
           {modulesMonthly(q.data?.modules, pr) > 0 && <p className="text-sm text-muted-foreground">Incluye {fmt(plan.monthly)} del plan + {fmt(modulesMonthly(q.data?.modules, pr))} de módulos ({MODULE_INFO.filter((m) => q.data?.modules?.[m.key]).map((m) => m.name).join(", ")}).</p>}
-          <button className="flex w-full items-center justify-between rounded-xl bg-primary px-4 py-3.5 text-base font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60 sm:px-6 sm:text-lg" disabled={pay.isPending || !q.data?.wompiReady} onClick={() => pay.mutate("wompi")}>
+          <button className="flex w-full items-center justify-between rounded-xl bg-primary px-4 py-3.5 text-base font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60 sm:px-6 sm:text-lg" disabled={pay.isPending || !q.data?.wompiReady} onClick={() => pay.mutate({ method: "wompi" })}>
             <span className="mx-auto flex items-center gap-3"><CreditCard size={22} className="shrink-0" />{q.data?.wompiReady ? "Pagar con Wompi" : "Wompi pendiente de activación"}</span><ChevronRight size={22} />
           </button>
         </div>
@@ -173,24 +172,17 @@ export function PaymentsPanel() {
             <h2 className="text-xl">Otros métodos de pago</h2>
             <p className="text-base text-muted-foreground">También puedes pagar a través de:</p>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {q.data?.wompiReady && <div className="grid grid-cols-2 gap-3">
             {methods.map((m) => (
-              <button key={m.id} disabled={pay.isPending || ((m.id === "pse" || m.id === "card") && !q.data?.wompiReady)} onClick={() => (m.id === "pse" || m.id === "card") ? pay.mutate("wompi") : setOpen(open === m.id ? null : m.id)}
-                className={`tile flex flex-col items-center px-2 pb-4 pt-4 text-center transition hover:border-primary ${open === m.id ? "border-primary" : ""}`}>
-                {LOGO[m.id] ? <img src={LOGO[m.id]!.url} alt={m.label} className="h-12 w-auto rounded-lg object-contain" /> : <span className="breb-mark" aria-hidden><QrCode size={26} /></span>}
+              <button key={m.id} disabled={pay.isPending} onClick={() => pay.mutate({ method: "wompi" })} className="tile flex flex-col items-center px-2 pb-4 pt-4 text-center transition hover:border-primary">
+                {LOGO[m.id] && <img src={LOGO[m.id]!.url} alt={m.label} className="h-12 w-auto rounded-lg object-contain" />}
                 <span className="mt-2 text-base font-semibold">{m.label}</span>
                 <span className="text-xs leading-snug text-muted-foreground">{m.desc}</span>
                 {m.id === "card" && <img src={visaMc} alt="Visa y Mastercard" className="mt-1 h-5 w-auto" />}
               </button>
             ))}
-          </div>
-          {chosen?.id === "breb" && <BrebPay a={provider.accounts.breb} />}
-          {chosen && chosen.info !== undefined && (
-            <div className="tile flex flex-wrap items-center justify-between gap-3 p-3">
-              <a className="underline" href={providerWa(provider)} target="_blank" rel="noopener noreferrer">{chosen.info ? "Ayuda por WhatsApp" : "Solicitar datos de pago"}</a><span className="min-w-0 [overflow-wrap:anywhere]"><b>{chosen.label}</b> · {chosen.info || "Solicita los datos por WhatsApp"} · Valor: <b>{fmt(amountFor(kind))}</b></span>
-              <button className="rounded-md border px-3 py-1.5 font-semibold hover:border-primary" disabled={pay.isPending} onClick={() => pay.mutate(chosen.id as AccountKey)}>Ya pagué</button>
-            </div>
-          )}
+          </div>}
+          <PayTransfer provider={provider} amount={amountFor(kind)} busy={pay.isPending} onSend={(method, proof) => pay.mutate({ method, proof })} />
           <div className="flex items-start gap-3 rounded-lg border border-[color-mix(in_oklab,var(--wa)_45%,transparent)] bg-[color-mix(in_oklab,var(--wa)_10%,transparent)] p-4">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--wa)]"><Check size={18} strokeWidth={3} className="text-white" /></span>
             <div><p className="text-base font-semibold text-[color-mix(in_oklab,var(--wa)_65%,var(--foreground))]">La activación se realiza de inmediato una vez confirmado el pago.</p>
@@ -200,7 +192,6 @@ export function PaymentsPanel() {
       </div>
       )}
 
-      {notice && <div className="pcard p-4"><p>El pago quedó pendiente de revisión.</p><a className="btn-wa mt-3" href={notice} target="_blank" rel="noopener noreferrer">Avisar por WhatsApp</a></div>}
       <div className="pcard min-w-0 p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-3 text-xl"><FileText size={24} strokeWidth={1.5} className="shrink-0 text-[var(--amber)]" />Historial de pagos</h2>
@@ -226,7 +217,7 @@ export function PaymentsPanel() {
                   <td className="px-4 py-3">
                     {p.status === "paid"
                       ? <button className="inline-flex items-center gap-2 rounded-md border border-[color-mix(in_oklab,var(--foreground)_25%,transparent)] px-3 py-1.5 text-sm transition hover:border-primary" onClick={() => invoicePdf(p, label, brandName, provider.name)}><FileText size={16} strokeWidth={1.5} />Descargar PDF</button>
-                      : <span className="flex flex-col gap-2 text-muted-foreground">En revisión{q.data?.developer && p.method !== "wompi" && <button disabled={confirmation.isPending} className="btn-ghost text-sm" onClick={() => confirmation.mutate(p.reference)}>Confirmar transferencia</button>}</span>}
+                      : p.status === "failed" ? <span className="text-muted-foreground">{p.review === "cancelled" ? "Cancelado" : "No confirmado"}</span> : <span className="flex flex-col gap-2 text-muted-foreground">{p.method === "wompi" ? "Esperando a Wompi" : "En revisión"}{q.data?.developer && p.method !== "wompi" && <button disabled={confirmation.isPending} className="btn-ghost text-sm" onClick={() => confirmation.mutate(p.reference)}>Confirmar transferencia</button>}</span>}
                   </td>
                 </tr>
               ))}

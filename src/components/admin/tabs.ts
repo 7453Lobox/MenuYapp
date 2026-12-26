@@ -9,7 +9,7 @@ export const TAB_INFO: Record<Tab, { name: string; icon: LucideIcon; help: strin
   ajustes: { name: "Caja y entregas", icon: Settings2, help: "Impresora, pagos y domicilios." },
   cobros: { name: "Medios de pago", icon: HandCoins, help: "Dónde te pagan tus clientes." },
   equipo: { name: "Equipo", icon: Users, help: "Quién entra y qué puede hacer." }, sedes: { name: "Sedes", icon: Store, help: "Tus puntos de venta." },
-  cuenta: { name: "Mi cuenta", icon: CircleUserRound, help: "Tus datos, sesiones y contraseña." }, suscripcion: { name: "Suscripción", icon: CreditCard, help: "Tu plan con MenuyApp." }, pagos: { name: "Pagos", icon: Wallet, help: "Pagar y ver tus comprobantes." },
+  cuenta: { name: "Mi cuenta", icon: CircleUserRound, help: "Tus datos, sesiones y contraseña." }, suscripcion: { name: "Suscripción", icon: CreditCard, help: "Tu plan con MenuYApp." }, pagos: { name: "Pagos", icon: Wallet, help: "Pagar y ver tus comprobantes." },
 };
 /** Top menu. A group with one visible section is a plain link. */
 export const NAV: { id: string; name: string; tabs: Tab[] }[] = [

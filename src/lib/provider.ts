@@ -17,7 +17,7 @@ const empty = (): ProviderAccount => ({ on: true, number: "", holder: "" });
 const BREB: ProviderAccount = { on: true, number: "5425537", holder: "", qr: "/pay/breb-5425537.png" };
 /** An uploaded picture or one of the files of the site. */
 export const QR_OK = /^(\/pay\/[\w-]+\.png|data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+)$/, QR_MAX = 400_000;
-export const DEFAULT_PROVIDER: Provider = { name: "MenuyApp", whatsapp: "573022525442", accounts: { breb: { ...BREB }, nequi: empty(), bancolombia: empty(), daviplata: empty() } };
+export const DEFAULT_PROVIDER: Provider = { name: "MenuYApp", whatsapp: "573022525442", accounts: { breb: { ...BREB }, nequi: empty(), bancolombia: empty(), daviplata: empty() } };
 
 /** Saved data over the factory values. `env` (PAY_NEQUI…) only counts while nothing has been saved. */
 export function normalizeProvider(v: unknown, env: Partial<Record<AccountKey, string | undefined>> = {}): Provider {
@@ -28,7 +28,8 @@ export function normalizeProvider(v: unknown, env: Partial<Record<AccountKey, st
   const acc = (o.accounts && typeof o.accounts === "object" ? o.accounts : {}) as Partial<Record<AccountKey, Partial<ProviderAccount>>>;
   const qr = typeof acc.breb?.qr === "string" && acc.breb.qr.length <= QR_MAX && QR_OK.test(acc.breb.qr) ? acc.breb.qr : "";
   return {
-    name: text(o.name, 40) || DEFAULT_PROVIDER.name,
+    // The name was saved with a wrong capital letter before.
+    name: text(o.name, 40).replace(/^menuyapp$/i, DEFAULT_PROVIDER.name) || DEFAULT_PROVIDER.name,
     whatsapp: /^\d{10,15}$/.test(wa) ? wa : DEFAULT_PROVIDER.whatsapp,
     accounts: Object.fromEntries(ACCOUNT_KEYS.map((k) => [k, k === "breb" ? (acc.breb ? { on: acc.breb.on !== false, number: text(acc.breb.number, 80), holder: text(acc.breb.holder, 80), qr: qr === BREB.qr && text(acc.breb.number, 80) !== BREB.number ? "" : qr } : { ...BREB }) : saved
       ? { on: acc[k]?.on !== false, number: text(acc[k]?.number, 80), holder: text(acc[k]?.holder, 80) }

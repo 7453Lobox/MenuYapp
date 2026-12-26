@@ -1,8 +1,8 @@
 @echo off
 chcp 65001 >nul
-title Conector de impresoras MenuyApp - Instalar
+title Conector de impresoras MenuYApp - Instalar
 set "DEST=%LOCALAPPDATA%\MenuyAppPrint"
-echo Instalando el Conector de impresoras MenuyApp...
+echo Instalando el Conector de impresoras MenuYApp...
 taskkill /IM MenuyAppPrint.exe /F >nul 2>&1
 if not exist "%DEST%" mkdir "%DEST%"
 copy /Y "%~dp0MenuyAppPrint.exe" "%DEST%\MenuyAppPrint.exe" >nul || goto :error
@@ -12,7 +12,7 @@ set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 wscript "%STARTUP%\MenuyAppPrint.vbs"
 echo.
 echo Listo. El conector queda funcionando en segundo plano y arranca solo con Windows.
-echo Vuelve al panel de MenuyApp: Ajustes de caja ^> Impresoras ^> Buscar impresoras.
+echo Vuelve al panel de MenuYApp: Ajustes de caja ^> Impresoras ^> Buscar impresoras.
 echo.
 pause
 exit /b 0

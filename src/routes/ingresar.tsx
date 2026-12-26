@@ -16,7 +16,7 @@ const NOTE: Record<string, string> = {
 };
 export const Route = createFileRoute("/ingresar")({
   ssr: false, validateSearch: z.object({ aviso: z.string().optional() }),
-  head: () => ({ meta: [{ title: "Ingresar · MenuyApp" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Ingresar · MenuYApp" }, { name: "robots", content: "noindex" }] }),
   component: SignIn,
 });
 type Me = { name: string; superadmin: boolean; restaurants: MyRestaurant[] };

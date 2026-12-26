@@ -1,7 +1,7 @@
 /** What the browser tells about a visit, and how it is read. Pure. */
 import { z } from 'zod';
 export type VisitKind = 'web' | 'menu' | 'demo' | 'panel';
-export const KIND_NAME: Record<VisitKind, string> = { web: 'Web de MenuyApp', menu: 'Cartas de restaurantes', demo: 'Demos', panel: 'Paneles' };
+export const KIND_NAME: Record<VisitKind, string> = { web: 'Web de MenuYApp', menu: 'Cartas de restaurantes', demo: 'Demos', panel: 'Paneles' };
 export const pingSchema = z.object({
   id: z.string().regex(/^[a-z0-9]{16}$/), path: z.string().max(300).regex(/^\//), bye: z.boolean().optional(), model: z.string().max(40).optional(), screen: z.string().max(14).regex(/^\d{2,5}x\d{2,5}(@\d(\.\d+)?)?$/).optional(),
   touch: z.boolean().optional(), ref: z.string().max(300).optional(), tz: z.string().max(40).optional(), lang: z.string().max(10).optional(), utm: z.string().max(40).optional(),

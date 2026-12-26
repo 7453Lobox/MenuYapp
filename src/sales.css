@@ -1,4 +1,4 @@
-/* MenuyApp sales site. White page, black and orange blocks, green only for what is confirmed or paid.
+/* MenuYApp sales site. White page, black and orange blocks, green only for what is confirmed or paid.
    Its own object is the kitchen ticket: the order in the first screen and the plan total are printed on it. */
 .sl { font-size: 17px; line-height: 1.55; }
 .sl-wrap { width: min(1220px, 100% - 40px); margin-inline: auto; }

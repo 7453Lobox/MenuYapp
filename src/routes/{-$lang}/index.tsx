@@ -11,7 +11,7 @@ export const Route = createFileRoute("/{-$lang}/")({
     if (!d) return {};
     const [title, text] = d.t.seo["home"]!;
     return salesHead({ lang: d.lang, path: "/", title: title!, text: text!, graph: [
-      { "@type": "SoftwareApplication", name: "MenuyApp", applicationCategory: "BusinessApplication", operatingSystem: "Web, Android, iOS", description: text, featureList: Object.values(d.t.features).map((f) => f.name),
+      { "@type": "SoftwareApplication", name: "MenuYApp", applicationCategory: "BusinessApplication", operatingSystem: "Web, Android, iOS", description: text, featureList: Object.values(d.t.features).map((f) => f.name),
         offers: d.data.pricing.plans.map((p) => ({ "@type": "Offer", name: d.t.price.plans[p.id]!.name, price: annualPrice(p.id, normalizeMode(p.id, "full"), false, d.data.pricing), priceCurrency: "COP" })) },
       faqLd(d.t.faq.items.slice(0, 7)),
     ] });

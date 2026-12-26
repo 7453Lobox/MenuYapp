@@ -1,4 +1,4 @@
-# Piezas compartidas por los guiones de MenuyApp. No se ejecuta solo.
+# Piezas compartidas por los guiones de MenuYApp. No se ejecuta solo.
 # shellcheck shell=bash disable=SC2034
 HESTIA_BIN=/usr/local/hestia/bin
 HESTIA_TPL=/usr/local/hestia/data/templates/web/nginx
@@ -56,5 +56,5 @@ programar_copias() {
     install -m 644 -o root -g root "$AQUI/comun.sh" "$AQUI/nube.mjs" "$AQUI/database/schema.sql" "$GUIONES/"
   fi
   if [ -f "$TAREA" ] && grep -vE '^[[:space:]]*(#|$)' "$TAREA" | grep -qv 'respaldo\.sh'; then aviso "$TAREA tiene otras tareas y no lo cambié."; return 0; fi
-  printf '# Copia diaria de MenuyApp\n15 4 * * * root bash %s/respaldo.sh >/dev/null 2>&1\n' "$GUIONES" > "$TAREA"; chmod 644 "$TAREA"
+  printf '# Copia diaria de MenuYApp\n15 4 * * * root bash %s/respaldo.sh >/dev/null 2>&1\n' "$GUIONES" > "$TAREA"; chmod 644 "$TAREA"
 }

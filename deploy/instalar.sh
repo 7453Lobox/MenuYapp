@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala MenuyApp en un servidor con Hestia, en su propia carpeta, base de datos y puerto.
+# Instala MenuYApp en un servidor con Hestia, en su propia carpeta, base de datos y puerto.
 # Uso:  bash instalar.sh prueba.midominio.com [usuario-hestia] [puerto]
 # No modifica ningún otro sitio. Si algo no cuadra, se detiene ANTES de tocar nada.
 set -euo pipefail
@@ -15,7 +15,7 @@ dominio_valido "$DOMINIO" || alto "Escribe el dominio de prueba. Ejemplo: bash i
 paso "Reviso el servidor (todavía no cambio nada)"
 [ -x "$HESTIA_BIN/v-list-web-domain" ] || alto "No encuentro Hestia en este servidor."
 [ -f "$AQUI/app/server/index.mjs" ] || alto "Al paquete le falta el programa. Vuelve a subir el ZIP completo."
-[ ! -e "$FICHA" ] || alto "MenuyApp ya está instalado. Para poner una versión nueva usa: bash actualizar.sh"
+[ ! -e "$FICHA" ] || alto "MenuYApp ya está instalado. Para poner una versión nueva usa: bash actualizar.sh"
 [ ! -e "/etc/systemd/system/$SERVICIO" ] || alto "Ya existe un servicio llamado menuyapp en este servidor. Avísame y lo revisamos; no lo he tocado."
 NODE=$(readlink -f "$(command -v node || true)" || true)
 [ -n "$NODE" ] || alto "Falta Node en el servidor."
@@ -78,7 +78,7 @@ sed -e "s|@USUARIO@|$USUARIO|g; s|@CARPETA@|$CARPETA|g; s|@NODE@|$NODE|g; s|@DOM
 printf 'USUARIO=%s\nDOMINIO=%s\nCARPETA=%s\nBASE=%s\nPUERTO=%s\n' "$USUARIO" "$DOMINIO" "$CARPETA" "$BASE" "$PUERTO" > "$FICHA"
 systemctl daemon-reload; systemctl enable --now "$SERVICIO"
 responde "$PUERTO" || alto "El programa no arrancó. Envíame el archivo /root/menuyapp-fallo.log"
-bien "MenuyApp funciona dentro del servidor"
+bien "MenuYApp funciona dentro del servidor"
 
 paso "Conecto el dominio"
 for x in tpl stpl; do sed "s/@PUERTO@/$PUERTO/g" "$AQUI/plantillas/node.$x" > "$HESTIA_TPL/node-$PUERTO.$x"; chmod 644 "$HESTIA_TPL/node-$PUERTO.$x"; done
