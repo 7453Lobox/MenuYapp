@@ -66,8 +66,8 @@ export function ContentPanel() {
   return (
     <>
       <article className="sa-card">
-        <h3><LayoutTemplate size={19} /> Plantilla</h3>
-        <p className="text-sm text-muted-foreground">Cambia el estilo cuando quieras: tus platos, precios, textos y fotos se conservan.</p>
+        <h3><LayoutTemplate size={19} /> Tipo de negocio</h3>
+        <p className="text-sm text-muted-foreground">Define los textos y las fotos de ejemplo de su página, y la plantilla de partida. Los colores, las letras y la forma del menú se cambian en <a className="underline" href={`/panel/${tenant.slug}/editor`}>el editor de diseño</a>.</p>
         <div className="ct-tpls">
           {TEMPLATES.map((t) => (
             <button key={t.id} type="button" className={d.template === t.id ? "on" : ""} aria-pressed={d.template === t.id} onClick={() => pickTemplate(t.id)}>

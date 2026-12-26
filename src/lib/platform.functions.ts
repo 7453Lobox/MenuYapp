@@ -8,7 +8,7 @@ import type { ServiceState } from './service';
 
 const codes = COUNTRIES.map((c) => c.code) as [string, ...string[]];
 const restaurant = z.object({
-  name: z.string().trim().min(2, 'Escribe el nombre de tu restaurante').max(60), country: z.enum(codes), lang: z.enum(LANGS), template: z.string().max(20),
+  name: z.string().trim().min(2, 'Escribe el nombre de tu restaurante').max(60), country: z.enum(codes), lang: z.enum(LANGS), template: z.string().max(20), style: z.string().max(40).optional(),
   whatsapp: z.string().trim().max(24), city: z.string().trim().max(60).optional(), primary: z.string().regex(/^(#[0-9a-f]{6})?$/i).optional(),
   logo: z.string().max(3_000_000, 'El logo pesa demasiado').regex(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/, 'El logo no es válido').optional(), sample: z.boolean(),
 }).superRefine((d, c) => { const digits = d.whatsapp.replace(/\D/g, ''), k = country(d.country); if (!k.phone.test(digits) && !(digits.startsWith(k.dial) && k.phone.test(digits.slice(k.dial.length)))) c.addIssue({ code: 'custom', path: ['whatsapp'], message: `Revisa el WhatsApp. Ejemplo: ${k.phoneHint}` }); });

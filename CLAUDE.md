@@ -5,15 +5,16 @@ Contexto para futuras sesiones. Escribir siempre en **español** y en lenguaje s
 ## Qué es
 SaaS y servicio «Llave en Mano» de menús digitales interactivos para restaurantes (Colombia, Latinoamérica, México y España), de Xatrix Design. Tres partes en un solo programa:
 - **Web de ventas** en 6 idiomas (es, en, pt, fr, de, it): `src/routes/{-$lang}/`, `src/components/sales/`, `src/sales.css`.
-- **Carta pública y panel** de cada restaurante: `/r/<nombre>`, `/r/<nombre>/carta`, `/r/<nombre>/admin`.
-- **Súper Admin** de la plataforma: `/superadmin`.
+- **Carta pública y panel** de cada restaurante: `/r/<nombre>`, `/r/<nombre>/carta`. **El panel es uno solo para todos:** `/panel/<nombre>` (`/r/<nombre>/admin` redirige). Mi cuenta: `/mi-cuenta`.
+- **Diseño**: 10 categorías × 6 estilos (`src/templates/design.ts`), editor en `/panel/<nombre>/editor`, estilos en `src/look.css`. Sin diseño publicado, el menú se ve como la plantilla original. Las miniaturas viven en `public/t/v/`.
+- **Súper Admin** de la plataforma: `/superadmin`, y la ficha de cada empresa en `/superadmin/<nombre>` (Marca, Contenido, Legal, Plan y sitio, Módulos, Cuentas por rol, Facturación, Datos de prueba, Borrar pedidos). **Todo eso es solo del Súper Admin** (`canEditSite` en el servidor); el restaurante no lo ve en su panel.
 
 ## Stack
 TanStack Start + React 19 + Tailwind 4 + MySQL/MariaDB (mysql2, SQL directo). Salida `.output/server/index.mjs`. GSAP, zod, jspdf, qrcode, model-viewer.
 Comandos: `npm install --legacy-peer-deps`, `npm run dev`, `npm run test`, `npm run build`, `npm run account`. Las pruebas con base de datos necesitan `TEST_MYSQL_URL` (base vacía de pruebas, nunca la real); sin ella se omiten.
 
 ## Reglas del código
-- **Cada restaurante, aislado.** Toda consulta lleva `tenant_id={T}`; `db.server.ts` rechaza la que lo olvide. Las que miran todos los restaurantes empiezan con `/*all-tenants*/` y son solo del Súper Admin.
+- **Cada restaurante, aislado.** Toda consulta lleva `tenant_id={T}`; `db.server.ts` rechaza la que lo olvide. Las claves de react-query no llevan el restaurante: para pasar de uno a otro, enlace normal (`<a href>`), nunca navegación interna. Las consultas que miran todos los restaurantes empiezan con `/*all-tenants*/` y son solo del Súper Admin.
 - Toda función del servidor para el equipo pasa por `requireActor` o `lockFor` (rol y suspensión). La sede del empleado la decide el servidor (`scope.server.ts`).
 - **Todo en tiempo real.** Después de guardar algo que otros ven, llamar a `publish(...)` de `realtime.server.ts`. Vive en la memoria de UN proceso: no arrancar varios a la vez.
 - Dinero en unidades menores enteras; mostrar con `fmt`/`money`.

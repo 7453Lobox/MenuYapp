@@ -11,6 +11,7 @@ import { useSales } from "./context";
 import { ArPhone } from "./ArPhone";
 import { HeroOrder } from "./HeroOrder";
 import { MiniMenu } from "./MiniMenu";
+import { Styles } from "./Styles";
 import { MODULE_SLUGS, NICHE_SLUGS } from "./Shell";
 
 export const Head = ({ title, lead, id }: { title: string; lead?: string; id?: string }) => <div className="sl-head"><Reveal><h2 id={id}>{title}</h2></Reveal>{lead && <Reveal delay={90}><p>{lead}</p></Reveal>}</div>;
@@ -93,7 +94,7 @@ export function Roi() {
 /** Poster of the template in its full height, with its two actions. */
 export function TemplateCard({ x, eager = false }: { x: (typeof TEMPLATES)[number]; eager?: boolean }) {
   const { t, to } = useSales();
-  return <article className="sl-tpl" id={x.id}><a className="sl-poster" href={`/demo/${x.id}`} target="_blank" rel="noopener" tabIndex={-1} aria-hidden><img src={`/t/portada-${x.id}-960.webp`} srcSet={`/t/portada-${x.id}-560.webp 560w, /t/portada-${x.id}-960.webp 960w`} sizes="(max-width: 639px) 92vw, (max-width: 999px) 46vw, 390px" width={960} height={1431} alt="" loading={eager ? "eager" : "lazy"} /></a><h3>{x.name}</h3><p>{t.tpl.items[x.id]}</p><div><a className="btn-fire sm" href={`${to("/crear")}?plantilla=${x.id}`}>{t.tpl.use}</a><a className="sl-link" href={`/demo/${x.id}`} target="_blank" rel="noopener">{t.tpl.demo}</a></div></article>;
+  return <article className="sl-tpl" id={x.id}><a className="sl-poster" href={`/demo/${x.id}`} target="_blank" rel="noopener" tabIndex={-1} aria-hidden><img src={`/t/portada-${x.id}-960.webp`} srcSet={`/t/portada-${x.id}-560.webp 560w, /t/portada-${x.id}-960.webp 960w`} sizes="(max-width: 639px) 92vw, (max-width: 999px) 46vw, 390px" width={960} height={1431} alt="" loading={eager ? "eager" : "lazy"} /></a><h3>{x.name}</h3><p>{t.tpl.items[x.id]}</p><div><a className="btn-fire sm" href={`${to("/crear")}?plantilla=${x.id}`}>{t.tpl.use}</a><a className="sl-link" href={`/demo/${x.id}`} target="_blank" rel="noopener">{t.tpl.demo}</a></div><h4>{t.tpl.styles}</h4><Styles tpl={x.id} /></article>;
 }
 export function TemplateRail() {
   const { t, to, currency } = useSales();

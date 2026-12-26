@@ -9,10 +9,11 @@ export const pingSchema = z.object({
 export type Ping = z.infer<typeof pingSchema>;
 /** Which kind of page it is and of which restaurant; the platform's own Super Admin is never counted. */
 export function placeOf(path: string): { kind: VisitKind; slug: string | null; path: string } | null {
-  const clean = (path.split(/[?#]/)[0] ?? '/').slice(0, 120), m = /^\/r\/([a-z0-9-]{2,40})(\/admin)?(\/|$)/.exec(clean);
+  const clean = (path.split(/[?#]/)[0] ?? '/').slice(0, 120), m = /^\/r\/([a-z0-9-]{2,40})(?:\/|$)/.exec(clean), p = /^\/panel(?:\/([a-z0-9-]{2,40}))?(?:\/|$)/.exec(clean);
   if (/^\/(superadmin|reset-password|api|_)/.test(clean)) return null;
+  if (p || clean === '/mi-cuenta') return { kind: 'panel', slug: p?.[1] ?? null, path: clean };
   // The page of one order carries its private address: it is not kept.
-  return m ? { kind: m[2] ? 'panel' : 'menu', slug: m[1]!, path: clean.replace(/\/pedido\/.*$/, '/pedido').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '…') } : { kind: 'web', slug: null, path: clean };
+  return m ? { kind: 'menu', slug: m[1]!, path: clean.replace(/\/pedido\/.*$/, '/pedido').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '…') } : { kind: 'web', slug: null, path: clean };
 }
 const SRC: [RegExp, string][] = [[/(^|\.)google\./, 'Google'], [/instagram\./, 'Instagram'], [/(facebook|fb)\./, 'Facebook'], [/tiktok\./, 'TikTok'], [/(whatsapp|wa\.me)/, 'WhatsApp'], [/bing\./, 'Bing'], [/(youtube|youtu\.be)/, 'YouTube'], [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'X'], [/(chatgpt|openai)\./, 'ChatGPT'], [/claude\.ai/, 'Claude'], [/perplexity\./, 'Perplexity'], [/gemini\./, 'Gemini']];
 export function sourceOf(ref: string | undefined, own: string, browser: string, utm?: string): string {

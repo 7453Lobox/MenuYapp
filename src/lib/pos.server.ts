@@ -8,7 +8,7 @@ import { readBrand } from './brand.server';
 import { lockFor, readContentStrict, readService } from './site.server';
 import { LOCKED_MSG, panelLocked } from './service';
 import { phoneLabel } from './brand';
-import { canDeliver, canEditMenu, canUseCaja, canUseKitchen, canVoid, canWait, type TeamRole } from './team-rules';
+import { canDeliver, canEditMenu, canEditSite, canUseCaja, canUseKitchen, canVoid, canWait, type TeamRole } from './team-rules';
 import {
   DEFAULT_MODULES, DEFAULT_POS, MODULE_INFO, WAIT_MINUTES, orderCode, parseCode, paymentError, summarizeSession, validTip,
   type KitchenState, type Modules, type PaymentInput, type PayMethod, type PosSettings,
@@ -573,5 +573,5 @@ export async function seeAlert(actor: Actor, id: string, soldOut: boolean) {
   });
 }
 
-export const roles = { canUseCaja, canUseKitchen, canDeliver, canVoid, canEditMenu, canWait };
+export const roles = { canUseCaja, canUseKitchen, canDeliver, canVoid, canEditMenu, canEditSite, canWait };
 export const isPosError = (e: unknown): e is PosError => e instanceof PosError;

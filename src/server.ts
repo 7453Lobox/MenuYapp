@@ -98,7 +98,7 @@ function finish(request: Request, response: Response, nonce: string): Response {
     if (html) { headers.set("retry-after", "3600"); if (status === 200) status = 503; }
   }
   // Panels and the API never belong in a search engine or an AI index.
-  if (/^\/(r\/[^/]+\/admin|superadmin|ingresar|reset-password|api)(\/|$)/.test(path)) headers.set("x-robots-tag", "noindex, nofollow, noarchive, noai, noimageai");
+  if (/^\/(r\/[^/]+\/admin|panel|mi-cuenta|superadmin|ingresar|reset-password|api)(\/|$)/.test(path)) headers.set("x-robots-tag", "noindex, nofollow, noarchive, noai, noimageai");
   return new Response(response.body, { status, statusText: response.statusText, headers });
 }
 

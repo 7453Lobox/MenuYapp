@@ -8,7 +8,10 @@ import { useLang, hoursText } from "@/i18n/site";
 import { EMPTY_MENU, menuRowsQuery } from "@/lib/menu-query";
 import { brandFrom } from "@/lib/brand";
 import { fillText } from "@/lib/content";
-import { siteFrom } from "@/lib/site-context";
+import { minutesToClose } from "@/lib/zone";
+import { useLook } from "@/lib/look-context";
+import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
+import { siteFrom, useSiteContent } from "@/lib/site-context";
 import { useBrand } from "@/lib/brand-context";
 import { CartProvider } from "@/lib/cart";
 import { playClickSound } from "@/lib/sfx";
@@ -50,8 +53,15 @@ function Page() {
   );
 }
 
+/** Only in the last hour, with the restaurant's own clock. */
+function Closing() {
+  const { days, open, close } = useBrand(), { t } = useLang(), [left, setLeft] = useState<number | null>(null);
+  useEffect(() => { const f = () => setLeft(minutesToClose({ days, open, close })); f(); const i = setInterval(f, 20_000); return () => clearInterval(i); }, [days, open, close]);
+  return left != null && left > 0 && left <= 60 ? <p className="closing" role="status"><Clock3 size={15} /> {t("closingIn", { n: left })}</p> : null;
+}
+
 function MenuPage() {
-  const { name, address, city, info, days, open, close, whatsapp } = useBrand();
+  const { name, tagline, logoSrc, address, city, info, days, open, close, whatsapp } = useBrand(), look = useLook(), { content } = useSiteContent();
   const initialMenu = Route.useLoaderData();
   const { data: menuData } = useQuery({ ...menuRowsQuery, initialData: initialMenu });
   const MENU = menuData.menu;
@@ -64,22 +74,25 @@ function MenuPage() {
     <>
       <Topbar page="carta" menuOnly={menuData.siteMode === "menu"} />
       <main className="carta-page pattern">
-        <header className="carta-hero">
+        <header className={`carta-hero ${look.plain ? "" : `ch ch-${look.head}`}`}>
+          {look.head === "cover" && <img className="ch-bg" src={content.photos.hero} alt="" fetchPriority="high" />}
           <div className="hw-wrap">
-            <h1 className="hw-h2">{t("menu")} · {name}</h1>
-            <ul className="carta-facts">
+            {logoSrc && look.logo !== "none" && <img className={`ch-logo ch-logo-${look.logo}`} src={logoSrc} alt="" />}
+            <h1 className="hw-h2">{look.plain ? `${t("menu")} · ${name}` : name}</h1>
+            {!look.plain && tagline && <p className="ch-tag">{tagline}</p>}
+            {look.show.facts && <ul className="carta-facts">
               <li><Clock3 size={15} /> {hoursText({ days, open, close }, lang).all}</li>
               {address && <li><MapPin size={15} /> {[address, city].filter(Boolean).join(", ")}</li>}
               {whatsapp && <li><a href={info.wa()} target="_blank" rel="noopener noreferrer"><MessageCircle size={15} /> {info.phone}</a></li>}
-            </ul>
+            </ul>}
+            {look.show.closing && <Closing />}
           </div>
         </header>
         <Carta menu={MENU} ai={menuData.ai} onOpen={(cat, item) => { if (!item.soldOut) { playClickSound(); setSel({ item, cat }); } }} />
       </main>
       <SiteFooter />
-      <FloatCart />
-      <ItemSheet item={sel?.item ?? null} cat={sel?.cat ?? null} onClose={() => setSel(null)} />
-      <CartDrawer />
+      {look.show.wa && whatsapp && <a className="ask-wa" href={info.wa()} target="_blank" rel="noopener noreferrer" aria-label={t("askWa")}><WhatsAppIcon size={26} /></a>}
+      {!look.editing && <><FloatCart /><ItemSheet item={sel?.item ?? null} cat={sel?.cat ?? null} onClose={() => setSel(null)} /><CartDrawer /></>}
     </>
   );
 }

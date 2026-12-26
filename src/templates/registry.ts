@@ -6,9 +6,9 @@ import type { OptionGroup } from "@/lib/menu";
 import type { Currency } from "@/lib/country";
 
 export type HeroLayout = "plate" | "cover" | "split" | "type" | "stack";
-export type ListLayout = "rows" | "grid" | "columns" | "vitrine";
+export type ListLayout = "rows" | "grid" | "columns" | "vitrine" | "dots" | "medal" | "index" | "poster" | "reel" | "mosaic" | "bold" | "zigzag" | "duo";
 export type TemplateId = "brasa" | "minimal" | "bistro" | "street" | "cafe" | "nocturno" | "mercado" | "pizzeria" | "saludable" | "gourmet";
-type Vars = { bg: string; fg: string; card: string; card2: string; border: string; muted: string; primary: string; accent: string; ink: string; inkFg: string };
+export type Vars = { bg: string; fg: string; card: string; card2: string; border: string; muted: string; primary: string; accent: string; ink: string; inkFg: string };
 export type SampleDish = { id: string; name: string; price: number; desc?: string; tag?: string; img?: string; options?: OptionGroup[] };
 export type SampleCategory = { id: string; name: string; note?: string; img?: string; items: SampleDish[] };
 export type Template = {
@@ -199,8 +199,8 @@ export function samplePrice(cop: number, currency: Currency): number {
 }
 
 /* ---------- look ---------- */
-const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+export const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+export const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 export const onColor = (c: string) => (ratio(c, "#FFFFFF") >= 4 ? "#FFFFFF" : "#141110");
 /** Variables the stylesheet uses. `primary` and `accent` can be the restaurant's own. */
 export function templateCss(t: Template, own: { primary?: string; accent?: string } = {}, scope = '[data-theme="marca"]'): string {

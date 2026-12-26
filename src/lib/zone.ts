@@ -18,3 +18,15 @@ export function zoneTime(day: string, hour = 0, minute = 0, tz = timeZone()): Da
   for (let i = 0; i < 2; i++) at = wanted - (parts(at, tz).utc - Math.floor(at / 1000) * 1000);
   return new Date(at);
 }
+/** Minutes left until closing time, or null when it is closed. Hours may cross midnight (18:00 → 02:00). */
+export function minutesToClose(b: { days: number[]; open: string; close: string }, at: Date = new Date(), tz = timeZone()): number | null {
+  const num = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return h * 60 + m; }, now = wallClock(at, tz), t = num(now.time), open = num(b.open), close = num(b.close), before = (now.weekday + 6) % 7;
+  if (open < close) return b.days.includes(now.weekday) && t >= open && t < close ? close - t : null;
+  if (t >= open && b.days.includes(now.weekday)) return close + 1440 - t;
+  return t < close && b.days.includes(before) ? close - t : null;
+}
+/** Date, weekday (0 = Sunday) and time of the clock on the wall. */
+export function wallClock(at: Date = new Date(), tz = timeZone()): { day: string; weekday: number; time: string } {
+  const p = parts(at.getTime(), tz), d = new Date(p.utc);
+  return { day: p.day, weekday: d.getUTCDay(), time: d.toISOString().slice(11, 16) };
+}

@@ -10,7 +10,7 @@ export function usePing() {
   at.current = path;
   useEffect(() => {
     const n = navigator as Nav;
-    if (n.globalPrivacyControl || n.doNotTrack === "1" || n.webdriver) return;
+    if (window.parent !== window || n.globalPrivacyControl || n.doNotTrack === "1" || n.webdriver) return;
     let stop = false, timer: ReturnType<typeof setInterval> | undefined;
     const utm = new URLSearchParams(location.search).get("utm_source");
     send.current = (bye) => {

@@ -15,7 +15,7 @@ import { siteFrom, useSiteContent, useTenant } from "@/lib/site-context";
 import { useScrollFx } from "@/lib/scroll-fx";
 import { playAddToCartSound, playClickSound } from "@/lib/sfx";
 import { hoursText, useLang } from "@/i18n/site";
-import { template } from "@/templates/registry";
+import { useLook } from "@/lib/look-context";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { ItemRow } from "@/components/site/Carta";
 import { ItemSheet, priceNow } from "@/components/site/ItemSheet";
@@ -55,7 +55,7 @@ type Open = (c: Category, i: MenuItem, start?: Chosen) => void;
 function Site() {
   const initial = Route.useLoaderData();
   const { data } = useQuery({ ...menuRowsQuery, initialData: initial });
-  const { content } = useSiteContent();
+  const { content } = useSiteContent(), { editing } = useLook();
   const [sel, setSel] = useState<Sel>(null);
   useScrollFx();
   useEffect(() => {
@@ -88,7 +88,7 @@ function Site() {
       <Topbar page="home" ordering={ordering} />
       <main><Hero ordering={ordering} />{content.sections.map((s) => (s.on ? <Fragment key={s.id}>{blocks[s.id]}</Fragment> : null))}</main>
       <SiteFooter />
-      {ordering && <><FloatCart /><ItemSheet item={sel?.item ?? null} cat={sel?.cat ?? null} start={sel?.start} onClose={() => setSel(null)} /><CartDrawer /></>}
+      {ordering && !editing && <><FloatCart /><ItemSheet item={sel?.item ?? null} cat={sel?.cat ?? null} start={sel?.start} onClose={() => setSel(null)} /><CartDrawer /></>}
     </>
   );
 }
@@ -96,8 +96,8 @@ function Site() {
 /* ---------------- HERO · parallax, five layouts ---------------- */
 function Hero({ ordering }: { ordering: boolean }) {
   const { name, slogan, address, city, info, days, open, close, whatsapp } = useBrand();
-  const { slug, template: tpl } = useTenant(), { content, rich, t: text } = useSiteContent(), { lang, t } = useLang();
-  const layout = template(tpl).hero, lines = sloganLines(slogan), h = hoursText({ days, open, close }, lang), { hero, hero2 } = content.photos;
+  const { slug } = useTenant(), look = useLook(), { content, rich, t: text } = useSiteContent(), { lang, t } = useLang();
+  const layout = look.t.hero, lines = sloganLines(slogan), h = hoursText({ days, open, close }, lang), { hero, hero2 } = content.photos;
   return (
     <header className={`hw-hero hero-${layout}`} id="top" data-parallax>
       {layout === "cover" && <div className="hero-bg" data-speed="-0.12"><img src={hero} alt="" fetchPriority="high" /></div>}

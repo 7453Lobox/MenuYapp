@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as MiCuentaRouteImport } from './routes/mi-cuenta'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -20,7 +21,10 @@ import { Route as ApiLiveRouteImport } from './routes/api/live'
 import { Route as ApiModelRouteImport } from './routes/api/model'
 import { Route as ApiPingRouteImport } from './routes/api/ping'
 import { Route as DemoPlantillaRouteImport } from './routes/demo.$plantilla'
+import { Route as PanelIndexRouteImport } from './routes/panel.index'
+import { Route as PanelSlugRouteImport } from './routes/panel.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
+import { Route as SuperadminSlugRouteImport } from './routes/superadmin_.$slug'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
 import { Route as Char123LangChar125CrearRouteImport } from './routes/{-$lang}/crear'
 import { Route as Char123LangChar125LlaveEnManoRouteImport } from './routes/{-$lang}/llave-en-mano'
@@ -32,6 +36,8 @@ import { Route as Char123LangChar125PrivacidadRouteImport } from './routes/{-$la
 import { Route as Char123LangChar125TerminosRouteImport } from './routes/{-$lang}/terminos'
 import { Route as ApiAuthProviderRouteImport } from './routes/api/auth.$provider'
 import { Route as ApiPublicWompiWebhookRouteImport } from './routes/api/public/wompi-webhook'
+import { Route as PanelSlugIndexRouteImport } from './routes/panel.$slug.index'
+import { Route as PanelSlugEditorRouteImport } from './routes/panel.$slug.editor'
 import { Route as RSlugIndexRouteImport } from './routes/r.$slug.index'
 import { Route as RSlugAdminRouteImport } from './routes/r.$slug.admin'
 import { Route as RSlugCartaRouteImport } from './routes/r.$slug.carta'
@@ -49,6 +55,11 @@ const IngresarRoute = IngresarRouteImport.update({
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MiCuentaRoute = MiCuentaRouteImport.update({
+  id: '/mi-cuenta',
+  path: '/mi-cuenta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -96,9 +107,24 @@ const DemoPlantillaRoute = DemoPlantillaRouteImport.update({
   path: '/demo/$plantilla',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PanelIndexRoute = PanelIndexRouteImport.update({
+  id: '/panel/',
+  path: '/panel/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelSlugRoute = PanelSlugRouteImport.update({
+  id: '/panel/$slug',
+  path: '/panel/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RSlugRoute = RSlugRouteImport.update({
   id: '/r/$slug',
   path: '/r/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuperadminSlugRoute = SuperadminSlugRouteImport.update({
+  id: '/superadmin_/$slug',
+  path: '/superadmin/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
@@ -163,6 +189,16 @@ const ApiPublicWompiWebhookRoute = ApiPublicWompiWebhookRouteImport.update({
   path: '/api/public/wompi-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PanelSlugIndexRoute = PanelSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PanelSlugRoute,
+} as any)
+const PanelSlugEditorRoute = PanelSlugEditorRouteImport.update({
+  id: '/editor',
+  path: '/editor',
+  getParentRoute: () => PanelSlugRoute,
+} as any)
 const RSlugIndexRoute = RSlugIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -211,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/ingresar': typeof IngresarRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mi-cuenta': typeof MiCuentaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -219,7 +256,9 @@ export interface FileRoutesByFullPath {
   '/api/model': typeof ApiModelRoute
   '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/panel/$slug': typeof PanelSlugRouteWithChildren
   '/r/$slug': typeof RSlugRouteWithChildren
+  '/superadmin/$slug': typeof SuperadminSlugRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
@@ -228,13 +267,16 @@ export interface FileRoutesByFullPath {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
   '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
   '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
+  '/panel/$slug/': typeof PanelSlugIndexRoute
   '/r/$slug/': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
@@ -243,6 +285,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mi-cuenta': typeof MiCuentaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -251,6 +294,7 @@ export interface FileRoutesByTo {
   '/api/model': typeof ApiModelRoute
   '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/superadmin/$slug': typeof SuperadminSlugRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
@@ -259,13 +303,16 @@ export interface FileRoutesByTo {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/panel': typeof PanelIndexRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
   '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
   '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
+  '/panel/$slug': typeof PanelSlugIndexRoute
   '/r/$slug': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
@@ -276,6 +323,7 @@ export interface FileRoutesById {
   '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/ingresar': typeof IngresarRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mi-cuenta': typeof MiCuentaRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -284,7 +332,9 @@ export interface FileRoutesById {
   '/api/model': typeof ApiModelRoute
   '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
+  '/panel/$slug': typeof PanelSlugRouteWithChildren
   '/r/$slug': typeof RSlugRouteWithChildren
+  '/superadmin_/$slug': typeof SuperadminSlugRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
@@ -293,13 +343,16 @@ export interface FileRoutesById {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
+  '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
   '/r/$slug/carta': typeof RSlugCartaRoute
   '/{-$lang}/caracteristicas/$modulo': typeof Char123LangChar125CaracteristicasModuloRoute
   '/{-$lang}/para/$tipo': typeof Char123LangChar125ParaTipoRoute
+  '/panel/$slug/': typeof PanelSlugIndexRoute
   '/r/$slug/': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
@@ -311,6 +364,7 @@ export interface FileRouteTypes {
     | '/{-$lang}'
     | '/ingresar'
     | '/llms.txt'
+    | '/mi-cuenta'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -319,7 +373,9 @@ export interface FileRouteTypes {
     | '/api/model'
     | '/api/ping'
     | '/demo/$plantilla'
+    | '/panel/$slug'
     | '/r/$slug'
+    | '/superadmin/$slug'
     | '/{-$lang}/crear'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
@@ -328,13 +384,16 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/panel/$slug/editor'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
     | '/{-$lang}/caracteristicas/$modulo'
     | '/{-$lang}/para/$tipo'
+    | '/panel/$slug/'
     | '/r/$slug/'
     | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
@@ -343,6 +402,7 @@ export interface FileRouteTypes {
   to:
     | '/ingresar'
     | '/llms.txt'
+    | '/mi-cuenta'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -351,6 +411,7 @@ export interface FileRouteTypes {
     | '/api/model'
     | '/api/ping'
     | '/demo/$plantilla'
+    | '/superadmin/$slug'
     | '/{-$lang}/crear'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
@@ -359,13 +420,16 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/panel'
     | '/{-$lang}'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/panel/$slug/editor'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
     | '/{-$lang}/caracteristicas/$modulo'
     | '/{-$lang}/para/$tipo'
+    | '/panel/$slug'
     | '/r/$slug'
     | '/{-$lang}/caracteristicas'
     | '/api/media/$tid/$id'
@@ -375,6 +439,7 @@ export interface FileRouteTypes {
     | '/{-$lang}'
     | '/ingresar'
     | '/llms.txt'
+    | '/mi-cuenta'
     | '/reset-password'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -383,7 +448,9 @@ export interface FileRouteTypes {
     | '/api/model'
     | '/api/ping'
     | '/demo/$plantilla'
+    | '/panel/$slug'
     | '/r/$slug'
+    | '/superadmin_/$slug'
     | '/{-$lang}/crear'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
@@ -392,13 +459,16 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
     | '/api/public/wompi-webhook'
+    | '/panel/$slug/editor'
     | '/r/$slug/admin'
     | '/r/$slug/carta'
     | '/{-$lang}/caracteristicas/$modulo'
     | '/{-$lang}/para/$tipo'
+    | '/panel/$slug/'
     | '/r/$slug/'
     | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
@@ -409,6 +479,7 @@ export interface RootRouteChildren {
   Char123LangChar125RouteRoute: typeof Char123LangChar125RouteRouteWithChildren
   IngresarRoute: typeof IngresarRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  MiCuentaRoute: typeof MiCuentaRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -417,7 +488,10 @@ export interface RootRouteChildren {
   ApiModelRoute: typeof ApiModelRoute
   ApiPingRoute: typeof ApiPingRoute
   DemoPlantillaRoute: typeof DemoPlantillaRoute
+  PanelSlugRoute: typeof PanelSlugRouteWithChildren
   RSlugRoute: typeof RSlugRouteWithChildren
+  SuperadminSlugRoute: typeof SuperadminSlugRoute
+  PanelIndexRoute: typeof PanelIndexRoute
   ApiAuthProviderRoute: typeof ApiAuthProviderRoute
   ApiPublicWompiWebhookRoute: typeof ApiPublicWompiWebhookRoute
   ApiMediaTidIdRoute: typeof ApiMediaTidIdRoute
@@ -437,6 +511,13 @@ declare module '@tanstack/react-router' {
       path: '/llms.txt'
       fullPath: '/llms.txt'
       preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mi-cuenta': {
+      id: '/mi-cuenta'
+      path: '/mi-cuenta'
+      fullPath: '/mi-cuenta'
+      preLoaderRoute: typeof MiCuentaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -502,11 +583,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DemoPlantillaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/panel/': {
+      id: '/panel/'
+      path: '/panel'
+      fullPath: '/panel/'
+      preLoaderRoute: typeof PanelIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel/$slug': {
+      id: '/panel/$slug'
+      path: '/panel/$slug'
+      fullPath: '/panel/$slug'
+      preLoaderRoute: typeof PanelSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$slug': {
       id: '/r/$slug'
       path: '/r/$slug'
       fullPath: '/r/$slug'
       preLoaderRoute: typeof RSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/superadmin_/$slug': {
+      id: '/superadmin_/$slug'
+      path: '/superadmin/$slug'
+      fullPath: '/superadmin/$slug'
+      preLoaderRoute: typeof SuperadminSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$lang}/': {
@@ -585,6 +687,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/wompi-webhook'
       preLoaderRoute: typeof ApiPublicWompiWebhookRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/panel/$slug/': {
+      id: '/panel/$slug/'
+      path: '/'
+      fullPath: '/panel/$slug/'
+      preLoaderRoute: typeof PanelSlugIndexRouteImport
+      parentRoute: typeof PanelSlugRoute
+    }
+    '/panel/$slug/editor': {
+      id: '/panel/$slug/editor'
+      path: '/editor'
+      fullPath: '/panel/$slug/editor'
+      preLoaderRoute: typeof PanelSlugEditorRouteImport
+      parentRoute: typeof PanelSlugRoute
     }
     '/r/$slug/': {
       id: '/r/$slug/'
@@ -683,6 +799,20 @@ const Char123LangChar125RouteRouteWithChildren =
     Char123LangChar125RouteRouteChildren,
   )
 
+interface PanelSlugRouteChildren {
+  PanelSlugEditorRoute: typeof PanelSlugEditorRoute
+  PanelSlugIndexRoute: typeof PanelSlugIndexRoute
+}
+
+const PanelSlugRouteChildren: PanelSlugRouteChildren = {
+  PanelSlugEditorRoute: PanelSlugEditorRoute,
+  PanelSlugIndexRoute: PanelSlugIndexRoute,
+}
+
+const PanelSlugRouteWithChildren = PanelSlugRoute._addFileChildren(
+  PanelSlugRouteChildren,
+)
+
 interface RSlugRouteChildren {
   RSlugAdminRoute: typeof RSlugAdminRoute
   RSlugCartaRoute: typeof RSlugCartaRoute
@@ -703,6 +833,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char123LangChar125RouteRoute: Char123LangChar125RouteRouteWithChildren,
   IngresarRoute: IngresarRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  MiCuentaRoute: MiCuentaRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -711,7 +842,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiModelRoute: ApiModelRoute,
   ApiPingRoute: ApiPingRoute,
   DemoPlantillaRoute: DemoPlantillaRoute,
+  PanelSlugRoute: PanelSlugRouteWithChildren,
   RSlugRoute: RSlugRouteWithChildren,
+  SuperadminSlugRoute: SuperadminSlugRoute,
+  PanelIndexRoute: PanelIndexRoute,
   ApiAuthProviderRoute: ApiAuthProviderRoute,
   ApiPublicWompiWebhookRoute: ApiPublicWompiWebhookRoute,
   ApiMediaTidIdRoute: ApiMediaTidIdRoute,

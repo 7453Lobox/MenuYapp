@@ -2,8 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Blocks, Database, FlaskConical, LayoutTemplate, ReceiptText, ShieldAlert, ShieldCheck, Trash2, Users, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Blocks, Database, FileText, FlaskConical, LayoutTemplate, Paintbrush, ReceiptText, Scale, ShieldAlert, Store, Trash2, Users, type LucideIcon } from "lucide-react";
 import { CLEAR_ALL_PHRASE, demoAdmin } from "@/lib/demo.functions";
+import { BrandPanel } from "@/components/admin/BrandPanel";
+import { ContentPanel } from "@/components/admin/ContentPanel";
+import { LegalPanel } from "@/components/admin/LegalPanel";
+import { useTenant } from "@/lib/site-context";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { PlanModePanel } from "@/components/admin/PlanModePanel";
 import { ModulesPanel } from "@/components/admin/pos/ModulesPanel";
@@ -11,11 +15,15 @@ import { RoleLimitsPanel } from "@/components/admin/RoleLimitsPanel";
 import { EInvoiceSetup } from "@/components/admin/pos/EInvoiceSetup";
 import { useBrand } from "@/lib/brand-context";
 
-export type SectionId = "plan" | "modulos" | "factura" | "cuentas" | "datos" | "peligro";
+export const SECTION_IDS = ["marca", "contenido", "legal", "plan", "modulos", "cuentas", "factura", "datos", "peligro"] as const;
+export type SectionId = (typeof SECTION_IDS)[number];
 type Section = { id: SectionId; label: string; icon: LucideIcon; help: string };
-/** Side menu. New sections go here and in the `content` map below. */
+/** Everything of one company. New sections go here and in the `content` map below. */
 const GROUPS: { title: string; items: Section[] }[] = [
   { title: "Restaurante", items: [
+    { id: "marca", label: "Marca", icon: Store, help: "Nombre, logo, colores, contacto y horario." },
+    { id: "contenido", label: "Contenido", icon: FileText, help: "Textos, fotos y secciones de su página." },
+    { id: "legal", label: "Legal", icon: Scale, help: "Términos, tratamiento de datos y cookies." },
     { id: "plan", label: "Plan y sitio", icon: LayoutTemplate, help: "Plan contratado y qué muestra la web." },
     { id: "modulos", label: "Módulos", icon: Blocks, help: "Lo que este restaurante tiene contratado." },
     { id: "cuentas", label: "Cuentas por rol", icon: Users, help: "Cuántas personas pueden entrar al panel." },
@@ -27,50 +35,11 @@ const GROUPS: { title: string; items: Section[] }[] = [
   ] },
 ];
 const SECTIONS = GROUPS.flatMap((g) => g.items);
-const KEY = "my-sa-section";
 
-/** Section open in Super Admin, remembered in this browser tab. */
-export function useSaSection() {
-  const [at, setAt] = useState<SectionId>(() => { try { const v = sessionStorage.getItem(KEY); return SECTIONS.find((x) => x.id === v)?.id ?? "plan"; } catch { return "plan"; } });
-  return [at, (id: SectionId) => { setAt(id); try { sessionStorage.setItem(KEY, id); } catch { /* ignore */ } }] as const;
-}
-
-/** SuperAdmin only: side menu outside the panel window, available from every tab. It is a drawer on narrow screens. */
-export function SuperAdminMenu({ at, folded, onFold, onGo }: { at: SectionId | null; folded: boolean; onFold: (v: boolean) => void; onGo: (id: SectionId) => void }) {
-  const { name, logoSrc } = useBrand();
-  const [menu, setMenu] = useState(false);
-  useEffect(() => {
-    if (!menu) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
-    window.addEventListener("keydown", esc);
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = ""; };
-  }, [menu]);
-  return (
-    <>
-      <button type="button" className="sa-open" onClick={() => { onFold(false); setMenu(true); }} aria-label="Abrir el menú de Super Admin" aria-expanded={menu} aria-controls="sa-side"><ShieldCheck size={18} /><span>Super Admin</span></button>
-      {menu && <div className="sa-veil" onClick={() => setMenu(false)} aria-hidden />}
-      <nav id="sa-side" className={`sa-side ${menu ? "open" : ""} ${folded ? "folded" : ""}`} aria-label="Super Admin">
-        <div className="sa-side-head">
-          {logoSrc && <img src={logoSrc} alt="" />}<div><b>{name}</b><span>Super Admin</span></div>
-          <button type="button" className="sa-close" onClick={() => setMenu(false)} aria-label="Cerrar menú"><X size={18} /></button>
-        </div>
-        <div className="sa-side-list">
-          {GROUPS.map((g) => (
-            <div key={g.title} className="sa-group"><p>{g.title}</p>
-              {g.items.map((i) => <button key={i.id} type="button" className={`${at === i.id ? "on" : ""} ${i.id === "peligro" ? "risk" : ""}`} aria-current={at === i.id ? "page" : undefined} onClick={() => { setMenu(false); onGo(i.id); }}><i.icon size={17} />{i.label}</button>)}
-            </div>
-          ))}
-        </div>
-        <a className="sa-back" href="/superadmin">← Todos los restaurantes</a>
-        <button type="button" className="sa-fold" onClick={() => onFold(!folded)} aria-expanded={!folded} title={folded ? "Mostrar el menú de Super Admin" : "Ocultar el menú"} aria-label={folded ? "Mostrar el menú de Super Admin" : "Ocultar el menú de Super Admin"}><ShieldCheck size={18} /><span>Super Admin</span></button>
-      </nav>
-    </>
-  );
-}
-
-/** SuperAdmin only: the section chosen in the side menu. */
-export function SuperAdminPanel({ at }: { at: SectionId }) {
+/** File of one company inside Super Admin. */
+export function CompanyPanel({ at, onGo }: { at: SectionId; onGo: (id: SectionId) => void }) {
+  const { name, logoSrc } = useBrand(), { slug } = useTenant(), [seen, setSeen] = useState<SectionId[]>([at]);
+  useEffect(() => { setSeen((l) => (l.includes(at) ? l : [...l, at])); }, [at]);
   const section = SECTIONS.find((x) => x.id === at)!;
   const qc = useQueryClient();
   const call = useServerFn(demoAdmin);
@@ -101,6 +70,7 @@ export function SuperAdminPanel({ at }: { at: SectionId }) {
       </div>
   );
   const content: Record<SectionId, ReactNode> = {
+    marca: <BrandPanel />, contenido: <ContentPanel />, legal: <LegalPanel onBrand={() => onGo("marca")} />,
     plan: <PlanModePanel />, modulos: <ModulesPanel />, factura: <EInvoiceSetup />, cuentas: <RoleLimitsPanel />,
     datos: <>
       {stats}
@@ -132,18 +102,22 @@ export function SuperAdminPanel({ at }: { at: SectionId }) {
     </>,
   };
 
-  return (
+  return (<>
+    <a className="su-link w-fit" href="/superadmin?tab=restaurantes">← Restaurantes</a>
+    <div className="co-head">{logoSrc && <img src={logoSrc} alt="" />}<div><h1>{name}</h1><p>/r/{slug}</p></div><div className="co-acts"><a className="btn-fire sm" href={`/panel/${slug}`}>Entrar a su panel</a><a className="btn-ghost sm" href={`/panel/${slug}/editor`}><Paintbrush size={16} /> Diseño</a><a className="btn-ghost sm" href={`/r/${slug}`} target="_blank" rel="noopener noreferrer">Ver su página</a><a className="btn-ghost sm" href={`/superadmin?tab=bitacora&src=cambios&slug=${slug}&days=30`}>Bitácora</a></div></div>
+    <div className="co">
+    <nav className="co-nav" aria-label={`Secciones de ${name}`}>{GROUPS.map((g) => <div key={g.title}><small>{g.title}</small>{g.items.map((i) => <button key={i.id} type="button" className={`${at === i.id ? "on" : ""} ${i.id === "peligro" ? "risk" : ""}`} aria-current={at === i.id ? "page" : undefined} onClick={() => onGo(i.id)}><i.icon size={17} />{i.label}</button>)}</div>)}</nav>
     <section className="adm-sa rounded-2xl border bg-card">
       <div className="sa-main">
         <header><h2 className="text-2xl text-[var(--amber)]">{section.label}</h2><p className="text-sm text-muted-foreground">{section.help}</p></header>
-        {/* Every section stays mounted, so unsaved edits survive moving around the menu. */}
-        {SECTIONS.map((x) => <div key={x.id} className="grid min-w-0 gap-5" hidden={x.id !== at}>{content[x.id]}</div>)}
+        {/* Opened sections stay mounted, so unsaved edits survive moving around. */}
+        {SECTIONS.filter((x) => x.id === at || seen.includes(x.id)).map((x) => <div key={x.id} className="grid min-w-0 gap-5" hidden={x.id !== at}>{content[x.id]}</div>)}
       </div>
 
       <ConfirmDialog open={ask === "seed"} title="¿Cargar datos de prueba?" text="Se crearán pedidos de ejemplo de los últimos 60 días. Si ya existen datos de prueba, se reemplazan. Los pedidos reales no se tocan." confirmLabel="Cargar"
         onCancel={() => setAsk(null)} onConfirm={() => { setAsk(null); seed.mutate(); }} />
       <ConfirmDialog open={ask === "clearDemo"} title="¿Borrar los datos de prueba?" text="Se borran solo los pedidos de prueba. Los pedidos reales se conservan." confirmLabel="Borrar"
         onCancel={() => setAsk(null)} onConfirm={() => { setAsk(null); clearDemo.mutate(); }} />
-    </section>
+    </section></div></>
   );
 }

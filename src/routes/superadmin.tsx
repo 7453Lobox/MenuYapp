@@ -1,12 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
-import { Activity, BadgeDollarSign, Boxes, Building2, Globe2, History, Inbox, LayoutDashboard, FileSpreadsheet, Percent, LogOut, Megaphone, Menu as MenuIcon, ReceiptText, Settings2, ShieldCheck, Users as UsersIcon, Wallet, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Inbox, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CenterPage, Logo } from "@/components/app/Pages";
-import { LoginForm } from "@/components/admin/LoginForm";
 import { PricingPanel } from "@/components/admin/PricingPanel";
 import { PromosPanel } from "@/components/admin/PromosPanel";
 import { ProviderPanel } from "@/components/admin/ProviderPanel";
@@ -18,9 +16,9 @@ import { Reports } from "@/components/admin/super/Reports";
 import { REPORTS, type ReportId } from "@/lib/reports";
 import { Security, Users } from "@/components/admin/super/People";
 import { Modules, Payments, System } from "@/components/admin/super/Platform";
+import { SUPER_TABS, SuperFrame, type SuperTab } from "@/components/admin/super/Frame";
 import { Restaurants } from "@/components/admin/super/Restaurants";
 import { date, PLATFORM, usePlatform } from "@/components/admin/super/shared";
-import { appClient } from "@/lib/app-client";
 import { confirmPayment } from "@/lib/billing.functions";
 import { filterSchema } from "@/lib/control";
 import { country } from "@/lib/country";
@@ -28,63 +26,24 @@ import { fmt } from "@/lib/money";
 import { platformAdmin, type LeadRow } from "@/lib/platform.functions";
 import css from "@/super.css?url";
 
-const TABS = ["dashboard", "reportes", "mapa", "bitacora", "restaurantes", "usuarios", "interesados", "pagos", "historial", "precios", "promos", "comisiones", "modulos", "seguridad", "contacto", "sistema"] as const;
-type Tab = (typeof TABS)[number];
-const INFO: Record<Tab, [string, LucideIcon]> = {
-  dashboard: ["Dashboard", LayoutDashboard], reportes: ["Reportes", FileSpreadsheet], comisiones: ["Comisiones", Percent], mapa: ["Mapa en vivo", Globe2], bitacora: ["Bitácora", History], restaurantes: ["Restaurantes", Building2], usuarios: ["Usuarios", UsersIcon], interesados: ["Interesados", Inbox],
-  pagos: ["Pagos por confirmar", Wallet], historial: ["Historial de pagos", ReceiptText], precios: ["Planes y precios", BadgeDollarSign], promos: ["Promociones", Megaphone], modulos: ["Módulos", Boxes], seguridad: ["Seguridad", ShieldCheck], contacto: ["Cobros y contacto", Settings2], sistema: ["Sistema", Activity],
-};
-const GROUPS: [string, Tab[]][] = [["", ["dashboard", "reportes"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Plataforma", ["modulos", "seguridad", "contacto", "sistema"]]];
 const { tz: _tz, ...FILTER } = filterSchema.shape;
-const search = z.object({ tab: z.enum(TABS).optional().catch(undefined), ref: z.string().max(80).optional().catch(undefined), ver: z.enum(VIEWS).optional().catch(undefined), src: z.enum(["cambios", "visitas"]).optional().catch(undefined), rep: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]).optional().catch(undefined) })
+const search = z.object({ tab: z.enum(SUPER_TABS).optional().catch(undefined), ref: z.string().max(80).optional().catch(undefined), ver: z.enum(VIEWS).optional().catch(undefined), src: z.enum(["cambios", "visitas"]).optional().catch(undefined), rep: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]).optional().catch(undefined) })
   .and(z.object(Object.fromEntries(Object.entries(FILTER).map(([k, v]) => [k, (v as z.ZodTypeAny).optional().catch(undefined)])) as unknown as { [K in keyof typeof FILTER]: z.ZodOptional<(typeof FILTER)[K]> }));
 export const Route = createFileRoute("/superadmin")({
   ssr: false, validateSearch: search,
   head: () => ({ meta: [{ title: "Super Admin · MenuyApp" }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }] }),
-  component: Gate,
+  component: Page,
 });
 
-function Gate() {
-  const [s, setS] = useState<"loading" | "in" | "out" | "no">("loading");
-  const check = () => appClient.auth.getUser().then(({ data }) => setS(!data.user ? "out" : data.superadmin ? "in" : "no")).catch(() => setS("out"));
-  useEffect(() => { void check(); }, []);
-  if (s === "loading") return <CenterPage><p>Cargando…</p></CenterPage>;
-  if (s === "no") return <CenterPage><h1>Esta zona es del equipo de MenuyApp</h1><a className="btn-fire" href="/ingresar">Ir a mis restaurantes</a></CenterPage>;
-  return s === "in" ? <Panel onOut={(idle) => { void appClient.auth.signOut(idle).then(() => setS("out")); }} /> : <LoginForm next="/ingresar" onIn={(r) => setS(r.superadmin ? "in" : "no")} />;
+function Page() {
+  return <SuperFrame at={useAt()}><Body /></SuperFrame>;
 }
-
-const IDLE = 38 * 60_000, GRACE = 120;
-/** The page keeps asking for live data, so only the person's own movements count as use. */
-function useIdle(onOut: (idle: boolean) => void) {
-  const last = useRef(Date.now()), [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    const move = () => { if (Date.now() - last.current < IDLE) last.current = Date.now(); };
-    const names = ["pointerdown", "keydown", "wheel", "touchstart"] as const; names.forEach((n) => addEventListener(n, move, { passive: true }));
-    const t = setInterval(() => { const over = Date.now() - last.current - IDLE; if (over < 0) setLeft(null); else if (over > GRACE * 1000) { clearInterval(t); onOut(true); } else setLeft(Math.ceil(GRACE - over / 1000)); }, 1000);
-    return () => { clearInterval(t); names.forEach((n) => removeEventListener(n, move)); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return { left, stay: () => { last.current = Date.now(); setLeft(null); } };
-}
-function Panel({ onOut }: { onOut: (idle?: boolean) => void }) {
-  const { tab, ref } = Route.useSearch(), nav = Route.useNavigate(), at: Tab = tab ?? (ref ? "pagos" : "dashboard");
-  const q = usePlatform(), [open, setOpen] = useState(false), idle = useIdle(onOut);
-  useEffect(() => { document.documentElement.dataset["theme"] = "light"; return () => { delete document.documentElement.dataset["theme"]; }; }, []);
-  const badge: Partial<Record<Tab, number>> = { interesados: q.data?.leads.filter((l) => l.status === "new").length ?? 0, pagos: q.data?.pending.filter((p) => p.method !== "wompi").length ?? 0 };
-  const wait = !q.data && (["restaurantes", "interesados", "pagos"] as Tab[]).includes(at);
-  return (
-    <div className="pf">
-      <button type="button" className="pf-open icon-btn" onClick={() => setOpen(!open)} aria-label="Menú" aria-expanded={open}><MenuIcon size={20} /></button>
-      {open && <div className="pf-shade" onClick={() => setOpen(false)} />}
-      <nav className={`pf-side ${open ? "open" : ""}`} aria-label="Super Admin"><a href="/"><Logo dark /></a>
-        {GROUPS.map(([g, list]) => <div key={g} className="pf-group">{g && <small>{g}</small>}{list.map((k) => { const [label, I] = INFO[k]; return <button key={k} type="button" className={at === k ? "on" : ""} aria-current={at === k ? "page" : undefined} onClick={() => { setOpen(false); void nav({ search: { tab: k } }); scrollTo({ top: 0, behavior: "instant" }); }}><I size={18} />{label}{!!badge[k] && <i>{badge[k]}</i>}</button>; })}</div>)}
-        <button type="button" className="mt-auto" onClick={() => onOut()}><LogOut size={18} />Cerrar sesión</button></nav>
-      <main className="pf-main adm"><h1>{INFO[at][0]}</h1>
-        {wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "reportes" ? <Reports /> : at === "comisiones" ? <Commissions /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
-          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : <System />}
-      </main>
-      {idle.left != null && <div className="overlay" role="presentation"><section className="su-idle" role="alertdialog" aria-modal="true" aria-label="Sesión por cerrarse"><h2>¿Sigues ahí?</h2><p>Por seguridad cerramos tu sesión en {idle.left} segundos.</p><div className="su-end"><button type="button" className="btn-fire" autoFocus onClick={idle.stay}>Seguir conectado</button><button type="button" className="btn-ghost" onClick={() => onOut()}>Salir</button></div></section></div>}
-    </div>
-  );
+function useAt(): SuperTab { const { tab, ref } = Route.useSearch(); return tab ?? (ref ? "pagos" : "dashboard"); }
+function Body() {
+  const { ref } = Route.useSearch(), at = useAt(), q = usePlatform();
+  const wait = !q.data && (["restaurantes", "interesados", "pagos"] as SuperTab[]).includes(at);
+  return wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "reportes" ? <Reports /> : at === "comisiones" ? <Commissions /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
+          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : <System />;
 }
 
 const KIND: Record<string, string> = { llave: "Llave en Mano", multi: "Multi-Sedes", ar: "3D y Realidad Aumentada", carta: "Envió su carta", duda: "Pregunta" };

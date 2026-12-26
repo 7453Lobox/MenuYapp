@@ -10,6 +10,7 @@ import { useCart } from "@/lib/cart";
 import { allowed, CONSENT_EVENT, openConsent } from "@/lib/consent";
 import { LEGAL_DOCS, LEGAL_SLUGS } from "@/lib/legal";
 import { useLegalFlags, useSiteContent, useTenant } from "@/lib/site-context";
+import { useLook } from "@/lib/look-context";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { loadMuted, playCartToggleSound, setMuted } from "@/lib/sfx";
 
@@ -19,12 +20,14 @@ type Theme = "marca" | "dark" | "light";
 export function useSiteTheme() {
   const [theme, setTheme] = useState<Theme>("marca");
   useEffect(() => {
+    // In the design editor the menu always shows the restaurant's own colours.
+    if (window.parent !== window) return;
     try { const t = localStorage.getItem(lsKey("theme")); if (t === "marca" || t === "dark" || t === "light") setTheme(t); } catch { /* ignore */ }
   }, []);
   useEffect(() => {
     document.documentElement.dataset["theme"] = theme;
     // Remembered only with permission; also when the permission is given after choosing the theme.
-    const keep = () => { if (allowed("prefs")) try { localStorage.setItem(lsKey("theme"), theme); } catch { /* ignore */ } };
+    const keep = () => { if (window.parent === window && allowed("prefs")) try { localStorage.setItem(lsKey("theme"), theme); } catch { /* ignore */ } };
     keep();
     window.addEventListener(CONSENT_EVENT, keep);
     return () => window.removeEventListener(CONSENT_EVENT, keep);
@@ -39,14 +42,14 @@ export function Topbar({ page, ordering = true, menuOnly = false }: { page: "hom
   useEffect(() => { setMute(loadMuted()); }, []);
   const home = page === "home";
   const { name, logoSrc, info } = useBrand();
-  const { lang, setLang, t } = useLang();
+  const { lang, setLang, t } = useLang(), { editing, v } = useLook();
   const { slug, demo, template } = useTenant(), { content } = useSiteContent();
   const on = (id: string) => content.sections.some((s) => s.id === id && s.on);
   const at = (id: string) => (home ? `#${id}` : `/r/${slug}#${id}`);
   const mark = <>{logoSrc && <img src={logoSrc} alt="" width={44} height={44} />}<span>{name}</span></>;
   return (
     <>
-    <div className={`topbar ${demo ? "with-demo" : ""}`}>
+    <div className={`topbar ${demo && !editing ? "with-demo" : ""}`}>
       {home ? <a href="#top" className="top-logo" aria-label={name}>{mark}</a> : <Link to="/r/$slug" params={{ slug }} className="top-logo" aria-label={name}>{mark}</Link>}
       {!menuOnly && (
         <nav className="top-links" aria-label={t("menu")}>
@@ -77,7 +80,7 @@ export function Topbar({ page, ordering = true, menuOnly = false }: { page: "hom
             </a>}
       </div>
     </div>
-    {demo && <aside className="demo-bar"><span>{t("demoNote")}</span><a href={`/crear?plantilla=${template}`}>{t("demoCta")}</a></aside>}
+    {demo && !editing && <aside className="demo-bar"><span>{t("demoNote")}</span><a href={`/crear?plantilla=${template}${v.id !== template ? `&estilo=${v.id}` : ""}`}>{t("demoCta")}</a></aside>}
     </>
   );
 }

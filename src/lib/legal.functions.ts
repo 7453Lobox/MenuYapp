@@ -23,8 +23,8 @@ export const legalAdmin = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => { try { return input.parse(d); } catch (e) { throw new Error(e instanceof z.ZodError ? e.issues[0]?.message ?? 'Datos no válidos' : 'Datos no válidos'); } })
   .handler(async ({ data }): Promise<Legal> => {
     const { requireActor } = await import('./pos.server');
-    const { canEditMenu } = await import('./team-rules');
-    await requireActor(canEditMenu);
+    const { canEditSite } = await import('./team-rules');
+    await requireActor(canEditSite);
     const { database } = await import('./db.server');
     const { readLegal } = await import('./legal.server');
     const { normalizeLegal } = await import('./legal');

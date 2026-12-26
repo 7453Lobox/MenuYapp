@@ -7,7 +7,7 @@ import { DEFAULT_SERVICE } from "./service";
 import { getSite, type SiteInfo } from "./site.functions";
 
 /** Used only if the site data cannot be read: the page opens with the factory texts. */
-export const DEFAULT_SITE: SiteInfo = { tenant: { slug: "", name: "", country: "CO", currency: "COP", lang: "es", template: "brasa", demo: false }, state: "open", title: DEFAULT_SERVICE.maintTitle, text: DEFAULT_SERVICE.maintText, content: DEFAULT_CONTENT, legal: { on: DEFAULT_LEGAL.on, alcohol: DEFAULT_LEGAL.alcohol, since: DEFAULT_LEGAL.since } };
+export const DEFAULT_SITE: SiteInfo = { tenant: { slug: "", name: "", country: "CO", currency: "COP", lang: "es", template: "brasa", demo: false }, design: null, designUntil: null, state: "open", title: DEFAULT_SERVICE.maintTitle, text: DEFAULT_SERVICE.maintText, content: DEFAULT_CONTENT, legal: { on: DEFAULT_LEGAL.on, alcohol: DEFAULT_LEGAL.alcohol, since: DEFAULT_LEGAL.since } };
 export const siteQuery = queryOptions({ queryKey: ["site"], queryFn: () => getSite(), staleTime: 30_000 });
 
 /** Site loaded by the restaurant's route, for titles and links. */

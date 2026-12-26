@@ -98,7 +98,7 @@ export const pos = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     const s = await import('./pos.server');
-    const { canUseCaja, canUseKitchen, canDeliver, canVoid, canEditMenu, canWait } = s.roles;
+    const { canUseCaja, canUseKitchen, canDeliver, canVoid, canEditMenu, canEditSite, canWait } = s.roles;
     const { publish } = await import('./realtime.server');
     const { audit } = await import('./session.server');
     const { diff } = await import('./audit');
@@ -187,9 +187,8 @@ export const pos = createServerFn({ method: 'POST' })
               return { kind: 'einvoices' as const, einvoices: await e.attention() };
             }
             default: {
-              // The owner fills in the data once the Super Admin has turned the module on.
-              const a = await s.requireActor(canEditMenu);
-              if (a.role !== 'superadmin' && !(await s.getModules()).facturacion) s.fail('La facturación electrónica no está activa en tu cuenta. Escríbenos y la activamos.');
+              // Provider, resolution and taxes are filled in from Super Admin.
+              await s.requireActor(canEditSite);
               const e = await import('./einvoice.server');
               switch (data.action) {
                 case 'setEinvoiceConfig': { const was = await e.readConfig(), flat = (c: typeof was) => ({ env: c.environment, ...Object.fromEntries(Object.entries(c.resolution).map(([k, v]) => [`r_${k}`, v])), ...c.issuer, rate: c.tax.kind === 'none' ? 'Sin impuesto' : c.tax.rate }); await e.writeConfig(data.config); await audit('einvoice.data', '', null, undefined, { changes: diff(flat(was), flat(data.config), { env: 'Ambiente', name: 'Razón social', nit: 'NIT', address: 'Dirección', regime: 'Régimen', rate: 'Impuesto', r_number: 'Resolución', r_prefix: 'Prefijo', r_from: 'Desde', r_to: 'Hasta', r_startDate: 'Vigente desde', r_endDate: 'Vence' }) }); break; }

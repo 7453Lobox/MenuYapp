@@ -38,8 +38,8 @@ export const brandAdmin = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => { try { return input.parse(d); } catch (e) { throw new Error(e instanceof z.ZodError ? e.issues[0]?.message ?? 'Datos no válidos' : 'Datos no válidos'); } })
   .handler(async ({ data }) => {
     const { requireActor } = await import('./pos.server');
-    const { canEditMenu } = await import('./team-rules');
-    await requireActor(canEditMenu);
+    const { canEditSite } = await import('./team-rules');
+    await requireActor(canEditSite);
     const { database, rows } = await import('./db.server');
     const { readBrand } = await import('./brand.server');
     const { normalizeBrand } = await import('./brand');

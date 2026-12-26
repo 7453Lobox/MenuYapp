@@ -306,3 +306,5 @@ CREATE TABLE IF NOT EXISTS commissions (
   dishes INT NOT NULL, base BIGINT NOT NULL, rule ENUM('percent','dish') NOT NULL, rate INT UNSIGNED NOT NULL, amount BIGINT NOT NULL, cut_id CHAR(36) NULL,
   UNIQUE KEY uq_commission (tenant_id, order_id, kind), INDEX idx_commission_cut (tenant_id, cut_id, at), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Perfil de cada persona en «Mi cuenta» (la foto es pequeña y va dentro del registro).
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS phone VARCHAR(24) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS photo MEDIUMTEXT NULL;

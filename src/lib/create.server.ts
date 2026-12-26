@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
 import { samplePrice, template, TEMPLATE_IDS, type SampleDish, type TemplateId } from '@/templates/registry';
+import { newDesign, variant } from '@/templates/design';
 import { addMonths, TRIAL_DAYS, TRIAL_MODULES } from './billing';
 import { DEFAULT_BRAND, normalizeBrand } from './brand';
 import { country, fullPhone, type Currency } from './country';
@@ -11,7 +12,7 @@ import { shiftDay } from './dashboard';
 import { RESERVED, SLUG, slugify } from './tenant';
 import { withTenant, type Tenant } from './tenant.server';
 
-export type NewRestaurant = { name: string; country: string; lang: string; template: string; whatsapp: string; city?: string | undefined; primary?: string | undefined; logo?: string | undefined; sample: boolean; ownerId: string | null; demo?: boolean };
+export type NewRestaurant = { name: string; country: string; lang: string; template: string; /** Style of the template (one of its variants). */ style?: string | undefined; whatsapp: string; city?: string | undefined; primary?: string | undefined; logo?: string | undefined; sample: boolean; ownerId: string | null; demo?: boolean };
 const PUT = 'INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)';
 
 /** A free address for the restaurant: la-brasa, la-brasa-2… */
@@ -44,6 +45,8 @@ export async function createTenant(conn: PoolConnection, d: NewRestaurant, fixed
     const now = today(), ends = shiftDay(now, TRIAL_DAYS), b = tpl.brand;
     const brand = normalizeBrand({ ...DEFAULT_BRAND, name: d.name, slogan: b.slogan, tagline: b.tagline, specialty: b.specialty, whatsapp: fullPhone(d.whatsapp, c.code), city: d.city ?? '', primary: d.primary ?? '', logo: d.logo ? await m.storeImage(conn, d.logo) : '', ...(d.demo ? { city: b.city, address: b.address } : {}) });
     await conn.execute(PUT, ['brand', JSON.stringify(brand)]);
+    const st = variant(d.style);
+    if (st && st.tpl === tpl.id && st.id !== tpl.id) await conn.execute(PUT, ['design', JSON.stringify(newDesign(st.id))]);
     const letters = slugify(d.name).replace(/[^a-z]/g, '').slice(0, 2).toUpperCase();
     await conn.execute(PUT, ['content', JSON.stringify({ prefix: letters.length === 2 ? letters : 'MY', ...(d.sample || d.demo ? { featured: tpl.featured, combos: tpl.combos } : {}) })]);
     await conn.execute(PUT, ['modules', JSON.stringify(TRIAL_MODULES)]);

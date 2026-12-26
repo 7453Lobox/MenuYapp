@@ -20,7 +20,7 @@ describe("equipo y origen de las visitas", () => {
   it("no guarda la dirección privada de un pedido ni cuenta el Súper Admin", () => {
     expect(placeOf("/superadmin?tab=mapa")).toBeNull();
     expect(placeOf("/r/lena/pedido/abc123")).toEqual({ kind: "menu", slug: "lena", path: "/r/lena/pedido" });
-    expect(placeOf("/r/lena/admin")?.kind).toBe("panel"); expect(placeOf("/precios?x=1")).toEqual({ kind: "web", slug: null, path: "/precios" });
+    expect(placeOf("/panel/lena")?.kind).toBe("panel"); expect(placeOf("/precios?x=1")).toEqual({ kind: "web", slug: null, path: "/precios" });
   });
   it("dice de dónde llegó", () => {
     expect(sourceOf("https://www.google.com/", "menuyapp.test", "Chrome")).toBe("Google"); expect(sourceOf("https://menuyapp.test/x", "menuyapp.test", "Chrome")).toBe("Directo o QR"); expect(sourceOf(undefined, "a", "Instagram")).toBe("Instagram");

@@ -43,7 +43,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const restaurant = /^\/r\/[^/]+(?!\/admin)(\/|$)/.test(path) && !/^\/r\/[^/]+\/admin/.test(path);
+  const restaurant = /^\/r\/[^/]+/.test(path);
   return (
     <html lang={langFromPath(path)} data-theme={restaurant ? "marca" : "panel"} suppressHydrationWarning>
       <head>
