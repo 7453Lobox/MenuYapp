@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { hit } from "./lib/rate.server";
+import { robotKey } from "./lib/robot.server";
 import { visitorIp } from "./lib/client-ip";
 import { findTenant, slugOf, withRequest } from "./lib/tenant.server";
 
@@ -61,7 +62,7 @@ const ipOf = (request: Request) => (process.env["TRUST_PROXY"] === "1" ? visitor
 
 const DEV = process.env["NODE_ENV"] !== "production";
 function csp(nonce: string): string {
-  const robot = process.env["TURNSTILE_SITE_KEY"] ? " https://challenges.cloudflare.com" : "";
+  const robot = robotKey() ? " https://challenges.cloudflare.com" : "";
   return [
     "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self' https://checkout.wompi.co https://appleid.apple.com",
     // model-viewer decodes 3D models with WebAssembly in a worker.

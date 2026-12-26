@@ -283,7 +283,7 @@ export async function setModule(slug: string, key: ModuleKey, on: boolean) {
 }
 const started = Date.now();
 export async function system() {
-  const db = database(), { aiUsage } = await import('./ai.server'), { ready } = await import('./social.server'), env = (...k: string[]) => k.every((x) => !!process.env[x]);
+  const db = database(), { aiUsage } = await import('./ai.server'), { ready } = await import('./social.server'), robot = await import('./robot.server'), env = (...k: string[]) => k.every((x) => !!process.env[x]);
   const [[size], tables, ai, [v]] = await Promise.all([
     rows<{ mb: number }>(db, 'SELECT ROUND(SUM(data_length+index_length)/1048576,1) AS mb FROM information_schema.tables WHERE table_schema=DATABASE()'),
     rows<{ name: string; n: number }>(db, "/*all-tenants*/ SELECT 'Restaurantes' AS name,COUNT(*) AS n FROM tenants UNION ALL SELECT 'Cuentas',COUNT(*) FROM accounts UNION ALL SELECT 'Platos',COUNT(*) FROM menu_items UNION ALL SELECT 'Pedidos',COUNT(*) FROM orders UNION ALL SELECT 'Fotos y modelos',COUNT(*) FROM media UNION ALL SELECT 'Visitas guardadas',COUNT(*) FROM visits UNION ALL SELECT 'Registros en la bitácora',COUNT(*) FROM audit_log"),
@@ -294,7 +294,7 @@ export async function system() {
     version: process.env['APP_VERSION'] ?? '', since: new Date(started).toISOString(), node: process.version, database: v?.v ?? '', databaseMb: Number(size?.mb ?? 0), memoryMb: Math.round(mem.rss / 1048576), tables: tables.map((t) => ({ ...t, n: Number(t.n) })), ai,
     backup: parse((await rows<{ value: string }>(db, "SELECT value FROM platform_settings WHERE `key`='backup_last'"))[0]?.value ?? null) as import('./control').Backup | null,
     checks: [
-      { name: 'Protección contra robots al entrar y registrarse', ok: env('TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'), help: 'TURNSTILE_SITE_KEY y TURNSTILE_SECRET_KEY' },
+      { name: 'Protección contra robots al entrar y registrarse', ok: !!robot.robotKey(), help: robot.robotWrong() ? 'las claves de Turnstile correctas (las que hay no lo son: empiezan por 0x4)' : 'TURNSTILE_SITE_KEY y TURNSTILE_SECRET_KEY' },
       { name: 'Correo para recuperar contraseñas', ok: env('SMTP_URL', 'SMTP_FROM'), help: 'SMTP_URL y SMTP_FROM' }, { name: 'Pagos con Wompi', ok: env('WOMPI_PUBLIC_KEY', 'WOMPI_PRIVATE_KEY', 'WOMPI_INTEGRITY_SECRET', 'WOMPI_EVENTS_SECRET'), help: 'Las cuatro claves WOMPI_' },
       { name: 'Entrar con Google', ok: ready('google'), help: 'GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET' }, { name: 'Entrar con Facebook', ok: ready('facebook'), help: 'FACEBOOK_CLIENT_ID y FACEBOOK_CLIENT_SECRET' }, { name: 'Entrar con Apple', ok: ready('apple'), help: 'Las cuatro claves APPLE_' },
       { name: 'Inteligencia artificial (leer cartas en foto o PDF)', ok: ai.on, help: 'ANTHROPIC_API_KEY' }, { name: 'Clave que cifra los datos delicados', ok: (process.env['FE_SECRET_KEY'] ?? '').length >= 32, help: 'FE_SECRET_KEY' }, { name: 'Conexión segura (https)', ok: (process.env['APP_ORIGIN'] ?? '').startsWith('https:'), help: 'APP_ORIGIN' },

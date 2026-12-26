@@ -10,7 +10,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; P="$T/menuyapp-vps"; mkdir -p "$P/datab
 cp -a .output "$P/app"
 npx rolldown scripts/account.mjs --platform node --format esm --file "$P/cuenta.mjs" >/dev/null
 cp database/schema.sql "$P/database/"; cp .env.example "$P/env.ejemplo"
-cp -a deploy/plantillas deploy/comun.sh deploy/instalar.sh deploy/actualizar.sh deploy/respaldo.sh deploy/restaurar.sh deploy/activar-copias.sh deploy/nube.mjs deploy/dominio.sh deploy/cuenta.sh deploy/LEEME.md "$P/"
+cp -a deploy/plantillas deploy/comun.sh deploy/instalar.sh deploy/actualizar.sh deploy/respaldo.sh deploy/restaurar.sh deploy/activar-copias.sh deploy/activar-robots.sh deploy/nube.mjs deploy/dominio.sh deploy/cuenta.sh deploy/LEEME.md "$P/"
 if find "$P" -name '.env' | grep -q .; then echo "Hay un .env en el paquete: no se genera"; exit 1; fi
 rm -f "$SALIDA/MenuyApp-VPS.zip"; (cd "$T" && zip -qr "$SALIDA/MenuyApp-VPS.zip" menuyapp-vps)
 ls -lh "$SALIDA/MenuyApp-VPS.zip"

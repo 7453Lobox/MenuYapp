@@ -70,7 +70,7 @@ Se escriben en `private/menuyapp/.env`. Nunca las envíes por chat. Lo que no te
 | Recuperar contraseña por correo | `SMTP_URL`, `SMTP_FROM` |
 | Pagos con Wompi | los cuatro `WOMPI_…`, del mismo ambiente. Dirección de eventos: `https://TU-DOMINIO/api/public/wompi-webhook` |
 | Entrar con Google, Facebook o Apple | sus claves. Dirección de regreso: `https://TU-DOMINIO/api/auth/google` (o `facebook`, `apple`) |
-| Protección contra robots al entrar y registrarse | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (Cloudflare → Turnstile, gratis; agrega tu dominio) |
+| Protección contra robots al entrar y registrarse | Ejecuta `bash activar-robots.sh`: pide las dos claves de Cloudflare → Turnstile y las revisa. Para apagarla: `bash activar-robots.sh --apagar` |
 | Inteligencia artificial | `ANTHROPIC_API_KEY` (pago por uso) y `AI_MONTHLY_LIMIT` |
 
 Después: `systemctl restart menuyapp`
