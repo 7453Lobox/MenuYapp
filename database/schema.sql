@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS orders (
   courier_collected_at DATETIME(3) NULL,
   courier_collected_method VARCHAR(20) NULL,
   courier_collected_amount INT UNSIGNED NULL,
+  online_paid_at DATETIME(3) NULL,
+  online_ref VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL,
   UNIQUE KEY uq_orders_token (tenant_id,client_token),
   UNIQUE KEY uq_orders_code (tenant_id,code),
   INDEX idx_orders_tab (tab_id),
@@ -310,3 +312,5 @@ CREATE TABLE IF NOT EXISTS commissions (
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS phone VARCHAR(24) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS photo MEDIUMTEXT NULL;
 -- Bre-B as a payment method of the subscription.
 ALTER TABLE payments MODIFY method ENUM('wompi','nequi','bancolombia','daviplata','efectivo','transferencia','promocion','breb') NOT NULL;
+-- Orders the diner paid in the restaurant's own Wompi.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_paid_at DATETIME(3) NULL, ADD COLUMN IF NOT EXISTS online_ref VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;

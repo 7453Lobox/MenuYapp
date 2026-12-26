@@ -87,7 +87,7 @@ async function finishPayment(d:{method:string;amount:number;reference:string;con
   const message=`Nuevo pago por confirmar · ${t.name}\nConcepto: ${d.concept}\nMonto: ${cop(d.amount)} COP\nMétodo: ${d.method==='breb'?'Bre-B':d.method}\nReferencia: ${d.reference}\nConfirmar: ${origin}/superadmin?ref=${encodeURIComponent(d.reference)}`;
   return {ok:true as const,url,reference:d.reference,amount:d.amount,noticeUrl:providerWa(await readProvider(database()),message)};
 }
-const modulesIn=z.object({caja:z.boolean(),cocina:z.boolean(),mesero:z.boolean(),domicilios:z.boolean(),facturacion:z.boolean(),ar:z.boolean()});
+const modulesIn=z.object({caja:z.boolean(),cocina:z.boolean(),mesero:z.boolean(),domicilios:z.boolean(),facturacion:z.boolean(),ar:z.boolean(),pagos:z.boolean().default(false)});
 export type PayWith='wompi'|'breb'|'nequi'|'bancolombia'|'daviplata';
 const payMethod=z.enum(['wompi','breb','nequi','bancolombia','daviplata']);
 /**
@@ -143,7 +143,7 @@ export const buy=createServerFn({method:'POST'})
     return finishPayment({method:data.method,amount,reference,concept});
   });
 /** Turning a module off is free and immediate; its data is kept in case it comes back. */
-export const dropModule=createServerFn({method:'POST'}).inputValidator((d:unknown)=>z.object({module:z.enum(['caja','cocina','mesero','domicilios','facturacion','ar'])}).parse(d)).handler(async({data})=>{
+export const dropModule=createServerFn({method:'POST'}).inputValidator((d:unknown)=>z.object({module:z.enum(['caja','cocina','mesero','domicilios','facturacion','ar','pagos'])}).parse(d)).handler(async({data})=>{
   const {requireBillingActor}=await import('./billing-auth.server');const actor=await requireBillingActor();
   const {getModules,setModules}=await import('./pos.server');const {toggleModule}=await import('./billing');const {audit}=await import('./session.server');
   await setModules(toggleModule(await getModules(),data.module,false));await audit('modulo.retirar',data.module,actor.id);

@@ -49,6 +49,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       const { getModules, getPos, nextOrderCode } = await import("@/lib/pos.server");
       const { tipFor, validTip } = await import("@/lib/pos");
       const [modules, posSettings] = await Promise.all([getModules(db), getPos(db)]);
+      if (!(await (await import("@/lib/diner-pay.server")).dinerOffer(modules.pagos, db)).includes(c.payment)) return { ok: false as const, error: "Ese medio de pago ya no está disponible. Elige otro." };
       let tip = 0, tipPercent: number | null = null;
       if (modules.caja && !panelLocked(service) && data.tip && data.tip.amount > 0) {
         tipPercent = data.tip.percent;

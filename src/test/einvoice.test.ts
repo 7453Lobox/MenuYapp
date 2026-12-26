@@ -82,7 +82,7 @@ describe("Fase 3 · comprobante impreso", () => {
     subtotal: 57800, tip: 0, tipPercent: null, tipBy: "none", kitchen: "none", kitchenSentAt: null, kitchenStartedAt: null, kitchenDoneAt: null,
     courierId: null, courier: "", dispatchedAt: null, deliveredAt: null, receipt: null,
     items: [{ id: "i1", name: "Arroz Costeño · Grande", qty: 2, unit: 25900, total: 51800, options: [], note: "" }, { id: "i2", name: "Limonada", qty: 1, unit: 6000, total: 6000, options: [], note: "" }],
-    tabId: null, round: null, source: "web", waiterId: null, waiter: "", servedAt: null, comandaPrinted: false, collected: null,
+    tabId: null, round: null, source: "web", waiterId: null, waiter: "", servedAt: null, comandaPrinted: false, collected: null, online: null,
   };
   const fe: EInvoiceInfo = {
     status: "issued", number: "SETP990000550", cufe: "a".repeat(96), qr: "https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=abc", error: "", attempts: 1,

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowRight, ChevronDown, Copy, CookingPot, ExternalLink, LayoutGrid, List, LogOut, Menu as MenuIcon, Moon, PanelsTopLeft, Plus, QrCode, ShieldCheck, Sun, X } from "lucide-react";
 import { Logo } from "@/components/app/Pages";
 import { AccountPanel, useAccount } from "@/components/admin/AccountPanel";
+import { DinerPayPanel } from "@/components/admin/DinerPayPanel";
 import { BranchesPanel } from "@/components/admin/BranchesPanel";
 import { CommissionCard, PaymentsPanel, SubscriptionPanel, useBilling } from "@/components/admin/BillingPanels";
 import { DashboardPanel } from "@/components/admin/DashboardPanel";
@@ -110,7 +111,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
   const tabs = useMemo(() => {
     const can: Partial<Record<Tab, unknown>> = {
       dashboard: canSeeDashboard(r), caja: mods?.caja && canUseCaja(r), mesas: mods?.caja && mods.mesero && canWait(r), cocina: mods?.caja && screenOn && canUseKitchen(r), entregas: mods?.domicilios && canDeliver(r),
-      menu: canSetStock(r), diseno: editor, qr: canSeeQr(r), ajustes: mods?.caja && editor, equipo: canSeeTeam(r), sedes: editor && multi, cuenta: true, suscripcion: editor, pagos: editor,
+      menu: canSetStock(r), diseno: editor, qr: canSeeQr(r), ajustes: mods?.caja && editor, cobros: mods?.pagos && editor, equipo: canSeeTeam(r), sedes: editor && multi, cuenta: true, suscripcion: editor, pagos: editor,
     };
     return (Object.keys(TAB_INFO) as Tab[]).filter((k) => !!can[k]);
   }, [r, mods, screenOn, editor, multi]);
@@ -164,7 +165,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
         {old ? <div className="adm-tabs hidden flex-wrap gap-1 sm:flex">{tabs.map((k) => { const I = TAB_INFO[k].icon; return <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`inline-flex items-center gap-2 rounded-t-xl font-semibold ${tab === k ? "bg-primary text-primary-foreground" : ""}`}><I size={16} /> {k === "dashboard" ? "Resumen" : label(k)}</button>; })}</div>
           : side.length > 1 && <nav className="pn-sub" aria-label={group?.name ?? "Mi cuenta"}>{side.map((k) => <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{label(k)}</button>)}</nav>}
         <h1 className={old ? "sm:hidden" : tab === "dashboard" ? "sr-only" : ""}>{label(tab)}</h1>
-        {posQ.data?.scope?.many && r !== "domiciliario" && !["diseno", "qr", "sedes", ...MINE].includes(tab) && <ScopeBar scope={posQ.data.scope} />}
+        {posQ.data?.scope?.many && r !== "domiciliario" && !["diseno", "qr", "sedes", "cobros", ...MINE].includes(tab) && <ScopeBar scope={posQ.data.scope} />}
         {tab === "dashboard" && canSeeDashboard(r) && <>{!old && <Welcome who={role.data.name} tabs={tabs} go={setTab} />}{editor && <FirstSteps items={menuQ.data?.items.length ?? null} photos={menuQ.data?.items.filter((i) => i.img).length ?? 0} go={setTab} />}<DashboardPanel items={menuQ.data?.items ?? []} categories={menuQ.data?.categories ?? []} todayOnly={!canSeeAllPeriods(r)} onEditItem={editor ? (id) => { setEditId(id.split("@")[0]!); setTab("menu"); } : undefined} /></>}
         {tab === "caja" && mods?.caja && canUseCaja(r) && <CajaPanel role={r} />}
         {tab === "mesas" && mods?.caja && mods.mesero && canWait(r) && <MeseroPanel role={r} me="" view={mode} />}
@@ -176,6 +177,7 @@ export function Panel({ asked }: { asked: Tab | undefined }) {
         {tab === "equipo" && canSeeTeam(r) && <TeamPanel me={r} />}
         {tab === "sedes" && editor && <BranchesPanel />}
         {tab === "ajustes" && editor && mods?.caja && <PosSettingsPanel />}
+        {tab === "cobros" && editor && mods?.pagos && <DinerPayPanel />}
         {tab === "cuenta" && <AccountPanel here={t.slug} onClosed={() => window.location.replace("/")} />}
         {tab === "suscripcion" && editor && <SubscriptionPanel onRenew={() => setTab("pagos")} />}
         {tab === "pagos" && editor && <><PaymentsPanel /><CommissionCard /></>}

@@ -277,7 +277,7 @@ export async function setModule(slug: string, key: ModuleKey, on: boolean) {
   await withTenant(t, async () => {
     const { getModules, setModules } = await import('./pos.server'), { diff } = await import('./audit'), was = await getModules();
     // The other till modules cannot work without Caja: they are turned on and off together.
-    await setModules({ ...was, [key]: on, ...(on && !['caja', 'ar'].includes(key) ? { caja: true } : {}) });
+    await setModules({ ...was, [key]: on, ...(on && !['caja', 'ar', 'pagos'].includes(key) ? { caja: true } : {}) });
     await audit('modules', '', null, undefined, { ref: t.name, changes: diff(was, await getModules(), MODULE_NAME) });
   });
 }

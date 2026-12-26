@@ -96,7 +96,7 @@ export function invoiceTotals(lines: InvoiceLine[], tax: EInvoiceConfig["tax"]) 
   return { net, tax: taxes, total: Math.round((net + taxes) * 100) / 100 };
 }
 /** DIAN payment method codes used by Factus. */
-export const PAY_CODE: Record<PayMethod, string> = { efectivo: "10", tarjeta: "48", nequi: "47", bancolombia: "47", daviplata: "47", transferencia: "47", bizum: "47", pix: "47" };
+export const PAY_CODE: Record<PayMethod, string> = { efectivo: "10", tarjeta: "48", nequi: "47", bancolombia: "47", daviplata: "47", transferencia: "47", bizum: "47", pix: "47", breb: "47", enlinea: "1", bonos: "71" };
 /** The method that paid most of the receipt (the tip is not part of the invoice). */
 export function mainMethod(payments: { method: PayMethod; amount: number }[]): PayMethod {
   return [...payments].sort((a, b) => b.amount - a.amount)[0]?.method ?? "efectivo";

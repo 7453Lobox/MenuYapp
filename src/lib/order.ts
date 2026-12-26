@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DINER_PAY_NAMES } from "./diner-pay";
 import { fmt } from "./money";
 import { choiceLines, type Picked } from "./menu";
 import type { Brand } from "./brand";
@@ -35,7 +36,7 @@ export const lineSchema = z.object({
   options: z.array(z.object({ g: z.string().max(40), id: z.string().max(40), group: z.string().max(40), name: z.string().max(60), price: z.number().int().nonnegative(), size: z.boolean().optional() })).max(60).default([]),
   note: z.string().max(120).optional().default(""),
 });
-export const ORDER_PAYMENTS = ["Efectivo", "Nequi", "Bancolombia", "Daviplata", "Tarjeta", "Transferencia", "Bizum", "Pix"] as const;
+export const ORDER_PAYMENTS = DINER_PAY_NAMES as [string, ...string[]];
 export const checkoutSchema = z
   .object({
     name: z.string().trim().min(2, "Escribe tu nombre").max(60),

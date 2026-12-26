@@ -45,6 +45,7 @@ import { Route as Char123LangChar125CaracteristicasIndexRouteImport } from './ro
 import { Route as Char123LangChar125CaracteristicasModuloRouteImport } from './routes/{-$lang}/caracteristicas.$modulo'
 import { Route as Char123LangChar125ParaTipoRouteImport } from './routes/{-$lang}/para.$tipo'
 import { Route as ApiMediaTidIdRouteImport } from './routes/api/media.$tid.$id'
+import { Route as ApiPublicCobroSlugRouteImport } from './routes/api/public/cobro.$slug'
 import { Route as RSlugLegalDocRouteImport } from './routes/r.$slug.legal.$doc'
 
 const IngresarRoute = IngresarRouteImport.update({
@@ -237,6 +238,11 @@ const ApiMediaTidIdRoute = ApiMediaTidIdRouteImport.update({
   path: '/api/media/$tid/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCobroSlugRoute = ApiPublicCobroSlugRouteImport.update({
+  id: '/api/public/cobro/$slug',
+  path: '/api/public/cobro/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RSlugLegalDocRoute = RSlugLegalDocRouteImport.update({
   id: '/legal/$doc',
   path: '/legal/$doc',
@@ -280,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/r/$slug/': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/api/public/cobro/$slug': typeof ApiPublicCobroSlugRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesByTo {
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/r/$slug': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/api/public/cobro/$slug': typeof ApiPublicCobroSlugRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRoutesById {
@@ -356,6 +364,7 @@ export interface FileRoutesById {
   '/r/$slug/': typeof RSlugIndexRoute
   '/{-$lang}/caracteristicas/': typeof Char123LangChar125CaracteristicasIndexRoute
   '/api/media/$tid/$id': typeof ApiMediaTidIdRoute
+  '/api/public/cobro/$slug': typeof ApiPublicCobroSlugRoute
   '/r/$slug/legal/$doc': typeof RSlugLegalDocRoute
 }
 export interface FileRouteTypes {
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/r/$slug/'
     | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
+    | '/api/public/cobro/$slug'
     | '/r/$slug/legal/$doc'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -433,6 +443,7 @@ export interface FileRouteTypes {
     | '/r/$slug'
     | '/{-$lang}/caracteristicas'
     | '/api/media/$tid/$id'
+    | '/api/public/cobro/$slug'
     | '/r/$slug/legal/$doc'
   id:
     | '__root__'
@@ -472,6 +483,7 @@ export interface FileRouteTypes {
     | '/r/$slug/'
     | '/{-$lang}/caracteristicas/'
     | '/api/media/$tid/$id'
+    | '/api/public/cobro/$slug'
     | '/r/$slug/legal/$doc'
   fileRoutesById: FileRoutesById
 }
@@ -495,6 +507,7 @@ export interface RootRouteChildren {
   ApiAuthProviderRoute: typeof ApiAuthProviderRoute
   ApiPublicWompiWebhookRoute: typeof ApiPublicWompiWebhookRoute
   ApiMediaTidIdRoute: typeof ApiMediaTidIdRoute
+  ApiPublicCobroSlugRoute: typeof ApiPublicCobroSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMediaTidIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cobro/$slug': {
+      id: '/api/public/cobro/$slug'
+      path: '/api/public/cobro/$slug'
+      fullPath: '/api/public/cobro/$slug'
+      preLoaderRoute: typeof ApiPublicCobroSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$slug/legal/$doc': {
       id: '/r/$slug/legal/$doc'
       path: '/legal/$doc'
@@ -849,6 +869,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthProviderRoute: ApiAuthProviderRoute,
   ApiPublicWompiWebhookRoute: ApiPublicWompiWebhookRoute,
   ApiMediaTidIdRoute: ApiMediaTidIdRoute,
+  ApiPublicCobroSlugRoute: ApiPublicCobroSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

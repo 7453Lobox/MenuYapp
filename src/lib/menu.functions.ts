@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import type { SiteMode } from './billing';
 import { publicMenu, type Category } from './menu';
 
-export type PublicPos = { tips: boolean; tipOptions: number[] };
+export type PublicPos = { tips: boolean; tipOptions: number[]; /** Names offered in the cart; empty = the usual ones of the country. */ pay: string[]; /** The module is on: the customer sees where to pay after ordering. */ payData: boolean };
 export type PublicBranch = { id: string; name: string; address: string; whatsapp: string };
 export type PublicMenu = { menu: Category[]; siteMode: SiteMode; pos: PublicPos; branches: PublicBranch[]; ai: boolean };
 

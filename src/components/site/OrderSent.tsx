@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, CheckCircle2, ChefHat, PackageCheck, ReceiptText, X, type LucideIcon } from "lucide-react";
+import { PayBox } from "@/components/site/PayBox";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { useLang } from "@/i18n/site";
 import { orderProgress, type OrderProgress } from "@/lib/dashboard.functions";
@@ -23,9 +24,9 @@ export function OrderSent() {
     window.addEventListener(SENT_EVENT, read);
     return () => window.removeEventListener(SENT_EVENT, read);
   }, []);
-  const token = sent?.token;
+  const token = sent?.token, qc = useQueryClient();
   const { data, refetch } = useQuery({ queryKey: ["order-progress", token], queryFn: () => orderProgress({ data: { token: token! } }), enabled: !!token });
-  useLive((e) => { if (e.type === "status" || e.type === "sync") void refetch(); }, { on: !!token, order: token ?? null });
+  useLive((e) => { if (e.type === "status" || e.type === "sync") { void refetch(); void qc.invalidateQueries({ queryKey: ["order-pay"] }); } }, { on: !!token, order: token ?? null });
   const forget = () => { try { sessionStorage.removeItem(lsKey(SENT_KEY)); } catch { /* ignore */ } setSent(null); };
   useEffect(() => {
     if (!sent || !open) return;
@@ -52,6 +53,7 @@ export function OrderSent() {
           {step === 0 && <p>{t("sentText")}</p>}
           {data && <ol className="track" aria-label={t("follow")}>{steps.map(([I, label], i) => <li key={label} className={i <= step ? "on" : ""} aria-current={i === step ? "step" : undefined}><I size={20} aria-hidden /><span>{label}</span></li>)}</ol>}
         </>}
+        {token && !off && <PayBox token={token} code={sent.code} wa={sent.url} />}
         <a className="btn-wa" href={sent.url} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={18} /> {t("openWa")}</a>
         <button ref={ok} type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("sentDone")}</button>
       </div>

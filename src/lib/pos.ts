@@ -1,4 +1,5 @@
 import { country } from "./country";
+import { DINER_PAY, DINER_PAY_IDS } from "./diner-pay";
 import { fmt, local, roundCash } from "./money";
 import { DEFAULT_ZONES, type TableZone } from "./mesas";
 
@@ -18,8 +19,10 @@ export type Modules = {
   facturacion: boolean;
   /** Dishes in 3D and augmented reality. */
   ar: boolean;
+  /** Accounts, QR codes and links the diners pay to. */
+  pagos: boolean;
 };
-export const DEFAULT_MODULES: Modules = { caja: false, cocina: false, domicilios: false, mesero: false, facturacion: false, ar: false };
+export const DEFAULT_MODULES: Modules = { caja: false, cocina: false, domicilios: false, mesero: false, facturacion: false, ar: false, pagos: false };
 export const MODULE_INFO: { key: keyof Modules; name: string; desc: string; soon?: boolean }[] = [
   { key: "caja", name: "Caja", desc: "Confirmar por código, comandas impresas, cobro mixto, propina, comprobante de caja y cierre." },
   { key: "cocina", name: "Pantalla de cocina", desc: "Tablero Pendiente · En preparación · Terminado en una tablet o televisor." },
@@ -27,6 +30,7 @@ export const MODULE_INFO: { key: keyof Modules; name: string; desc: string; soon
   { key: "mesero", name: "Mesero", desc: "App del mesero en el celular: mapa de mesas, rondas a cocina, cuenta por mesa y dividir la cuenta." },
   { key: "facturacion", name: "Facturación electrónica", desc: "Factura electrónica ante la DIAN con proveedor tecnológico (Factus): CUFE y QR en el comprobante, nota crédito al anular. El restaurante contrata y paga a Factus directamente." },
   { key: "ar", name: "Platos en 3D y realidad aumentada", desc: "El cliente gira el plato en 3D y lo ve sobre su mesa con la cámara, sin instalar nada." },
+  { key: "pagos", name: "Medios de pago", desc: "Tus clientes ven tus cuentas, QR y enlaces al pedir: Bre-B, Nequi, Daviplata, bancos, PSE y tarjetas con tu Wompi, Mercado Pago, Bold y más. El dinero llega directo a ti." },
 ];
 
 /** Restaurant settings for caja (Administrador / Propietario). */
@@ -58,15 +62,15 @@ export const DEFAULT_POS: PosSettings = {
   tableZones: DEFAULT_ZONES,
 };
 
-export const PAY_METHODS = ["efectivo", "tarjeta", "nequi", "bancolombia", "daviplata", "transferencia", "bizum", "pix"] as const;
+export const PAY_METHODS = ["efectivo", "tarjeta", "nequi", "bancolombia", "daviplata", "transferencia", "bizum", "pix", "breb", "enlinea", "bonos"] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
 export const PAY_LABEL: Record<PayMethod, string> = {
-  efectivo: "Efectivo", tarjeta: "Tarjeta", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata", transferencia: "Transferencia", bizum: "Bizum", pix: "Pix",
+  efectivo: "Efectivo", tarjeta: "Tarjeta", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata", transferencia: "Transferencia", bizum: "Bizum", pix: "Pix", breb: "Bre-B", enlinea: "Pago en línea", bonos: "Bonos de comida",
 };
 /** Methods offered at the till in the restaurant's country. */
-export const payMethods = (): PayMethod[] => { const c = country(local().country); return PAY_METHODS.filter((m) => m === "transferencia" || c.pay.includes(PAY_LABEL[m])); };
+export const payMethods = (): PayMethod[] => { const c = country(local().country); return PAY_METHODS.filter((m) => m === "transferencia" || m === "enlinea" || (c.code === "CO" && (m === "breb" || m === "bonos")) || c.pay.includes(PAY_LABEL[m])); };
 /** Payment chosen in the cart → method preselected at the till. */
-export const CART_TO_METHOD: Record<string, PayMethod> = Object.fromEntries(PAY_METHODS.map((m) => [PAY_LABEL[m], m]));
+export const CART_TO_METHOD: Record<string, PayMethod> = { ...Object.fromEntries(DINER_PAY_IDS.filter((k) => DINER_PAY[k].kind === "link").map((k) => [DINER_PAY[k].name, "enlinea"])), ...Object.fromEntries(PAY_METHODS.map((m) => [PAY_LABEL[m], m])) };
 
 /** Minutes an order waits for its WhatsApp before it is treated as not sent. */
 export const WAIT_MINUTES = 30;

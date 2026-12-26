@@ -39,9 +39,9 @@ export function ChargeDialog({ order, open, onClose, onCharge, tipOptions, couri
     setTipChoice("none"); setTipOther("");
     setWithData(false); setCust({ docType: "13", id: "", name: order.customerName ?? "", email: "", phone: order.phone ?? "", address: "" });
     // If the rider already charged it, bill it the way the customer paid.
-    const first = (fixedTotal == null ? order.collected?.method : undefined) ?? CART_TO_METHOD[order.payment] ?? "efectivo";
+    const first = (fixedTotal == null ? order.collected?.method : undefined) ?? (order.online ? "enlinea" : undefined) ?? CART_TO_METHOD[order.payment] ?? "efectivo";
     const amount = fixedTotal ?? order.subtotal + (order.tipBy === "client" ? order.tip : 0);
-    setRows([{ method: first, amount: String(amount), reference: "", received: "", byCourier: courierAllowed && first === "efectivo" && fixedTotal == null && order.delivery === "domicilio" }]);
+    setRows([{ method: first, amount: String(amount), reference: (order.online?.ref ?? "").slice(0, 40), received: "", byCourier: courierAllowed && first === "efectivo" && fixedTotal == null && order.delivery === "domicilio" }]);
   }, [open, order?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep a single payment line in step with the total when the tip changes.

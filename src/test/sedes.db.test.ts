@@ -27,7 +27,7 @@ describe.skipIf(!url)("sedes y restaurantes separados", () => {
     const db = m.db.database();
     const mk = async (slug: string) => (await m.pos.run(db, "INSERT INTO tenants(slug,name) VALUES (?,?)", [slug, slug])).insertId;
     one = await mk(`t-${A.slice(0, 8)}`); two = await mk(`t-${B.slice(0, 8)}`);
-    for (const t of [one, two]) await as(t, null, () => m.pos.setModules({ caja: true, cocina: true, domicilios: true, mesero: true, facturacion: false, ar: false }));
+    for (const t of [one, two]) await as(t, null, () => m.pos.setModules({ caja: true, cocina: true, domicilios: true, mesero: true, facturacion: false, ar: false, pagos: false }));
     orders["a"] = await order(one, A, "MY-0001"); orders["b"] = await order(one, B, "MY-0002"); orders["other"] = await order(two, null, "MY-0001");
   });
   afterAll(async () => { const db = m.db.database(); await db.execute("DELETE FROM tenants WHERE id IN (?,?)", [one, two]); await db.end(); });

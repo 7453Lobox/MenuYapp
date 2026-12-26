@@ -33,7 +33,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('report'), id: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]), f: filterSchema }),
   z.object({ action: z.literal('commission') }), z.object({ action: z.literal('commissionRule'), rule: ruleSchema }), z.object({ action: z.literal('commissionSet'), slug: z.string().max(40), on: z.boolean(), rule: ruleSchema }),
   z.object({ action: z.literal('commissionAll'), on: z.boolean() }), z.object({ action: z.literal('commissionCut'), id: z.string().uuid(), status: z.enum(['pending', 'paid', 'waived']) }), z.object({ action: z.literal('commissionDetail'), slug: z.string().max(40), cut: z.union([z.string().uuid(), z.literal('')]) }),
-  z.object({ action: z.literal('payments') }), z.object({ action: z.literal('modules') }), z.object({ action: z.literal('setModule'), slug: z.string().max(40), key: z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar']), on: z.boolean() }), z.object({ action: z.literal('system') }),
+  z.object({ action: z.literal('payments') }), z.object({ action: z.literal('modules') }), z.object({ action: z.literal('setModule'), slug: z.string().max(40), key: z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar', 'pagos']), on: z.boolean() }), z.object({ action: z.literal('system') }),
 ]);
 export type ControlInput = z.input<typeof input>;
 /** SuperAdmin only: dashboard, live map, log, people, security and state of the platform. */

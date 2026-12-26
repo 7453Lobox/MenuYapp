@@ -110,8 +110,8 @@ export async function publicPos() {
   try {
     const db = database();
     const [m, p, s] = await Promise.all([getModules(db), getPos(db), readService(db)]);
-    return { tips: m.caja && !panelLocked(s), tipOptions: p.tipOptions };
-  } catch { return { tips: false, tipOptions: DEFAULT_POS.tipOptions }; }
+    return { tips: m.caja && !panelLocked(s), tipOptions: p.tipOptions, pay: await (await import('./diner-pay.server')).dinerOffer(m.pagos, db), payData: m.pagos };
+  } catch { return { tips: false, tipOptions: DEFAULT_POS.tipOptions, pay: [], payData: false }; }
 }
 
 /* ---------------- orders ---------------- */
@@ -131,6 +131,8 @@ export type PosOrder = {
   tabId: string | null; round: number | null; source: 'web' | 'mesero'; waiterId: string | null; waiter: string; servedAt: string | null; comandaPrinted: boolean;
   /** The rider confirmed the customer paid (method and amount), before marking it delivered. */
   collected: { at: string; method: PayMethod; amount: number } | null;
+  /** Paid by the customer in the restaurant's own Wompi, already verified. */
+  online: { at: string; ref: string } | null;
 };
 
 export const iso = (v: string | Date | null | undefined) => (v == null ? null : v instanceof Date ? v.toISOString() : new Date(v.includes('T') ? v : `${v.replace(' ', 'T')}Z`).toISOString());
@@ -144,7 +146,7 @@ type OrderRow = Record<string, unknown> & { id: string; receipt_id: string | nul
 const ORDER_FIELDS = `o.id,o.code,o.created_at,o.wa_received_at,o.status,o.cancel_reason,o.customer_name,o.customer_phone,o.delivery,o.table_number,o.address,o.payment,o.cash_with,o.notes,o.total,o.tip,o.tip_percent,o.tip_by,
   o.kitchen,o.kitchen_sent_at,o.kitchen_started_at,o.kitchen_done_at,o.courier_id,${nameSql('c')} AS courier_email,o.dispatched_at,o.delivered_at,o.receipt_id,
   o.tab_id,o.round_no,o.source,o.waiter_id,${nameSql('w')} AS waiter_email,o.served_at,o.comanda_printed_at,
-  o.courier_collected_at,o.courier_collected_method,o.courier_collected_amount`;
+  o.courier_collected_at,o.courier_collected_method,o.courier_collected_amount,o.online_paid_at,o.online_ref`;
 
 export async function loadOrders(conn: Conn, where: string, values: Val[] = [], limit = 300): Promise<PosOrder[]> {
   const b = inScope('o.branch_id');
@@ -191,6 +193,7 @@ export async function loadOrders(conn: Conn, where: string, values: Val[] = [], 
     tabId: (o['tab_id'] as string | null) ?? null, round: o['round_no'] == null ? null : Number(o['round_no']), source: (o['source'] ?? 'web') as PosOrder['source'],
     waiterId: (o['waiter_id'] as string | null) ?? null, waiter: shortName(o['waiter_email'] as string), servedAt: iso(o['served_at'] as string), comandaPrinted: !!o['comanda_printed_at'],
     collected: o['courier_collected_at'] ? { at: iso(o['courier_collected_at'] as string)!, method: (o['courier_collected_method'] ?? 'efectivo') as PayMethod, amount: Number(o['courier_collected_amount'] ?? 0) } : null,
+    online: o['online_paid_at'] ? { at: iso(o['online_paid_at'] as string)!, ref: String(o['online_ref'] ?? '') } : null,
   }));
 }
 export async function oneOrder(conn: Conn, id: string, lock = false): Promise<PosOrder> {
@@ -406,7 +409,7 @@ export async function markDelivered(actor: Actor, id: string, payments: PaymentI
 /** What the rider must collect: the cash the till left to them, or the whole order when it has no receipt yet. */
 export const toCollect = (o: PosOrder) => {
   const r = activeReceipt(o);
-  return r ? r.payments.filter((p) => p.byCourier).reduce((s, p) => s + p.amount, 0) : o.subtotal + o.tip;
+  return r ? r.payments.filter((p) => p.byCourier).reduce((s, p) => s + p.amount, 0) : o.online ? 0 : o.subtotal + o.tip;
 };
 
 async function replacePayments(c: Conn, o: PosOrder, r: PosReceipt, payments: PaymentInput[]) {

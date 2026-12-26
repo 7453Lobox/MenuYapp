@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
 import { samplePrice, template, TEMPLATE_IDS, type SampleDish, type TemplateId } from '@/templates/registry';
 import { newDesign, variant } from '@/templates/design';
-import { addMonths, TRIAL_DAYS, TRIAL_MODULES } from './billing';
+import { addMonths, TRIAL_DAYS, trialModules } from './billing';
 import { DEFAULT_BRAND, normalizeBrand } from './brand';
 import { country, fullPhone, type Currency } from './country';
 import { database, rows } from './db.server';
@@ -49,7 +49,7 @@ export async function createTenant(conn: PoolConnection, d: NewRestaurant, fixed
     if (st && st.tpl === tpl.id && st.id !== tpl.id) await conn.execute(PUT, ['design', JSON.stringify(newDesign(st.id))]);
     const letters = slugify(d.name).replace(/[^a-z]/g, '').slice(0, 2).toUpperCase();
     await conn.execute(PUT, ['content', JSON.stringify({ prefix: letters.length === 2 ? letters : 'MY', ...(d.sample || d.demo ? { featured: tpl.featured, combos: tpl.combos } : {}) })]);
-    await conn.execute(PUT, ['modules', JSON.stringify(TRIAL_MODULES)]);
+    await conn.execute(PUT, ['modules', JSON.stringify(trialModules(await (await import('./billing.server')).readPricing(conn)))]);
     await conn.execute(PUT, ['service', JSON.stringify(d.demo ? DEFAULT_SERVICE : { ...DEFAULT_SERVICE, state: 'trial', since: now, trialEnds: ends })]);
     const until = d.demo ? addMonths(now, 1200) : ends;
     await conn.execute("INSERT INTO subscriptions(tenant_id,plan,started_at,paid_until,cycle_end,site_mode) VALUES ({T},'pro',?,?,?,'full')", [now, until, until]);

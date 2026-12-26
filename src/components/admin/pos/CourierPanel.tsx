@@ -52,7 +52,7 @@ export function CourierPanel() {
 
   const collect = (o: PosOrder) => {
     const r = o.receipt && !o.receipt.voided ? o.receipt : null;
-    return r ? r.payments.filter((p) => p.byCourier).reduce((s, p) => s + p.amount, 0) : o.subtotal + o.tip;
+    return r ? r.payments.filter((p) => p.byCourier).reduce((s, p) => s + p.amount, 0) : o.online ? 0 : o.subtotal + o.tip;
   };
   return (
     <section className="pos-wrap space-y-4">
@@ -76,7 +76,7 @@ export function CourierPanel() {
               <a className="pos-btn" href={`https://wa.me/${fullPhone(o.phone, local().country)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> WhatsApp</a>
             </div>
             <div className="courier-pay">
-              {r && amount === 0 ? <Pill tone="green">Pagado · no cobrar</Pill> : <><span>Cobrar</span><b>{fmt(amount)}</b></>}
+              {amount === 0 ? <Pill tone="green">{r ? "Pagado" : "Pagó en línea"} · no cobrar</Pill> : <><span>Cobrar</span><b>{fmt(amount)}</b></>}
               {r && <small>{r.payments.map((p) => `${PAY_LABEL[p.method]} ${fmt(p.amount)}`).join(" + ")}</small>}
               {!r && <small>Aún sin comprobante · pago elegido: {o.payment}{o.cashWith ? ` (paga con ${o.cashWith})` : ""}</small>}
             </div>

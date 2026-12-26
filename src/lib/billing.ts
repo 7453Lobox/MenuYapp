@@ -23,7 +23,7 @@ export const EXTRA_BRANCH_SETUP = 650000;
 export const EXTRA_BRANCH_MONTHLY = 90000;
 export const REMINDER_DAYS = 5;
 /** Monthly fee of each contracted module. Caja, Pantalla de cocina, Mesero and Domicilios together are the "Restaurante Completo" pack. */
-export const MODULE_PRICES = { caja: 43300, cocina: 36700, mesero: 32900, domicilios: 27100, facturacion: 35000, ar: 40000 } as const;
+export const MODULE_PRICES = { caja: 43300, cocina: 36700, mesero: 32900, domicilios: 27100, facturacion: 35000, ar: 40000, /** Price still to be set by the owner in Planes y precios; until then it is not on sale. */ pagos: 0 } as const;
 export const PACK_PRICE = 89900;
 /** One-time setup of the 3D/AR add-on: preparing the first models. */
 export const AR_SETUP = 350000;
@@ -55,6 +55,7 @@ export const DEFAULT_PRICING: Pricing = {
     domicilios: { price: MODULE_PRICES.domicilios, desc: "", soon: false, plans: ["pro", "multi"] },
     facturacion: { price: MODULE_PRICES.facturacion, desc: "", soon: true, plans: ["pro", "multi"] },
     ar: { price: MODULE_PRICES.ar, desc: "", soon: false, plans: ["pro", "multi"] },
+    pagos: { price: MODULE_PRICES.pagos, desc: "", soon: true, plans: ["pro", "multi"] },
   },
   pack: { name: "Restaurante Completo", price: PACK_PRICE, modules: ["caja", "cocina", "mesero", "domicilios"] },
   discounts: { semester: 10, year: 15 },
@@ -100,7 +101,7 @@ export function normalizePricing(v: unknown): Pricing {
     reminderDays: int(o.reminderDays, DEFAULT_PRICING.reminderDays, 60),
   };
 }
-export const MODULE_NAME: Record<ModuleKey, string> = { caja: "Caja", cocina: "Pantalla de cocina", mesero: "Mesero", domicilios: "Domicilios", facturacion: "Facturación electrónica", ar: "Platos en 3D y realidad aumentada" };
+export const MODULE_NAME: Record<ModuleKey, string> = { caja: "Caja", cocina: "Pantalla de cocina", mesero: "Mesero", domicilios: "Domicilios", facturacion: "Facturación electrónica", ar: "Platos en 3D y realidad aumentada", pagos: "Medios de pago" };
 const money = (n: number) => `$${n.toLocaleString("es-CO")}`;
 /** Readable list of what changed between two pricings, for the change log. */
 export function pricingDiff(a: Pricing, b: Pricing): string[] {
@@ -151,6 +152,7 @@ export function pricingWarnings(p: Pricing): string[] {
   if (p.pack.modules.length < 2) out.push("El paquete debe tener al menos dos módulos para que aplique.");
   else if (p.pack.price > sum) out.push(`El paquete (${p.pack.price.toLocaleString("es-CO")}) cuesta más que sus módulos por separado (${sum.toLocaleString("es-CO")}).`);
   for (const k of MODULE_KEYS) if (!p.modules[k].soon && !p.modules[k].plans.length) out.push(`El módulo ${k} no se ofrece en ningún plan.`);
+  for (const k of MODULE_KEYS) if (!p.modules[k].soon && !p.modules[k].price) out.push(`${MODULE_NAME[k]} está a la venta con precio $0: se entregaría gratis.`);
   for (const pl of p.plans) if (!pl.soon && !pl.features.length) out.push(`El plan ${pl.name} no tiene características.`);
   return out;
 }
@@ -229,6 +231,8 @@ export type Modules = Record<ModuleKey, boolean>;
 export const NO_MODULES = Object.fromEntries(MODULE_KEYS.map((k) => [k, false])) as Modules;
 /** Everything works during the free trial, except electronic invoicing, which needs its own setup. */
 export const TRIAL_MODULES: Modules = { ...NO_MODULES, caja: true, cocina: true, mesero: true, domicilios: true, ar: true };
+/** Modules of a new trial: «Medios de pago» joins once it is on sale. */
+export const trialModules = (pr: Pricing): Modules => ({ ...TRIAL_MODULES, pagos: !pr.modules.pagos.soon });
 export const TRIAL_DAYS = 14;
 /** Kitchen, waiters, deliveries and invoices work on top of the till. */
 export const NEEDS_CAJA: ModuleKey[] = ["cocina", "mesero", "domicilios", "facturacion"];

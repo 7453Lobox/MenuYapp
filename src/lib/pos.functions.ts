@@ -30,7 +30,7 @@ const einvoiceConfig = z.object({
   issuer: z.object({ name: z.string().trim().max(120), nit: z.string().trim().max(20), address: z.string().trim().max(120), regime: z.string().trim().max(80) }),
   tax: z.object({ kind: z.enum(['inc', 'none']), rate: z.number().min(0).max(30), included: z.boolean() }),
 });
-const modules = z.object({ caja: z.boolean(), cocina: z.boolean(), domicilios: z.boolean(), mesero: z.boolean(), facturacion: z.boolean(), ar: z.boolean() });
+const modules = z.object({ caja: z.boolean(), cocina: z.boolean(), domicilios: z.boolean(), mesero: z.boolean(), facturacion: z.boolean(), ar: z.boolean(), pagos: z.boolean().default(false) });
 const posSettings = z.object({
   kitchenScreen: z.boolean(),
   printWithScreen: z.boolean(),

@@ -36,7 +36,7 @@ const round = (p: Partial<PosOrder>): PosOrder => ({
   customerName: "Mesa 5", phone: "", delivery: "mesa", table: "5", address: "", payment: "Efectivo", cashWith: "", notes: "",
   subtotal: 0, tip: 0, tipPercent: null, tipBy: "none", kitchen: "pending", kitchenSentAt: "2026-12-21T17:30:00.000Z", kitchenStartedAt: null, kitchenDoneAt: null,
   courierId: null, courier: "", dispatchedAt: null, deliveredAt: null, receipt: null, items: [],
-  tabId: "t1", round: 1, source: "mesero", waiterId: "w1", waiter: "pedro", servedAt: null, comandaPrinted: false, collected: null, ...p,
+  tabId: "t1", round: 1, source: "mesero", waiterId: "w1", waiter: "pedro", servedAt: null, comandaPrinted: false, collected: null, online: null, ...p,
 });
 const r1 = round({ id: "o1", round: 1, subtotal: 70000, kitchen: "done", items: [
   { id: "a", name: "Costeño · Grande", qty: 1, unit: 48000, total: 48000, options: [], note: "" },

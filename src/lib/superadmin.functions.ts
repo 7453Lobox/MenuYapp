@@ -4,13 +4,13 @@ import { promoError } from './promos';
 
 const money = z.number().int().min(0).max(100_000_000);
 const planIds = z.array(z.enum(['esencial', 'pro', 'multi'])).max(3);
-const moduleKeys = z.array(z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar'])).max(6);
+const moduleKeys = z.array(z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar', 'pagos'])).max(7);
 const pricingSchema = z.object({
   plans: z.array(z.object({
     id: z.enum(['esencial', 'pro', 'multi']), name: z.string().trim().min(2, 'Cada plan necesita nombre').max(60), fullName: z.string().trim().max(60).optional(),
     setup: money, landingAddon: money, monthly: money, desc: z.string().trim().max(160), note: z.string().trim().max(160), features: z.array(z.string().trim().min(1).max(120)).max(20), soon: z.boolean().optional(),
   })).length(3),
-  modules: z.record(z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar']), z.object({ price: money, desc: z.string().trim().max(200), soon: z.boolean(), plans: planIds })),
+  modules: z.record(z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar', 'pagos']), z.object({ price: money, desc: z.string().trim().max(200), soon: z.boolean(), plans: planIds })),
   pack: z.object({ name: z.string().trim().min(2).max(60), price: money, modules: moduleKeys }),
   discounts: z.object({ semester: z.number().int().min(0).max(90), year: z.number().int().min(0).max(90) }),
   extraBranch: z.object({ setup: money, monthly: money }),

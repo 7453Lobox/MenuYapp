@@ -19,6 +19,7 @@ Comandos: `npm install --legacy-peer-deps`, `npm run dev`, `npm run test`, `npm 
 - **Todo en tiempo real.** Después de guardar algo que otros ven, llamar a `publish(...)` de `realtime.server.ts`. Vive en la memoria de UN proceso: no arrancar varios a la vez.
 - Dinero en unidades menores enteras; mostrar con `fmt`/`money`.
 - Todo módulo nuevo se activa por restaurante y se cobra aparte. Los cobros se calculan con `promoPrice`.
+- «Medios de pago» (módulo `pagos`, `src/lib/diner-pay*`) es cómo pagan los comensales al restaurante; «Bre-B» de `provider.ts` es cómo pagan los restaurantes a MenuyApp. Nunca mezclar sus cuentas. Las cuentas del restaurante solo se entregan con el código secreto del pedido, nunca en la carta pública. Las claves de su Wompi van cifradas con `FE_SECRET_KEY`. Está en $0 y «Próximamente» hasta que se le ponga precio en Planes y precios.
 - Marca, WhatsApp, cuentas y precios no se escriben en pantallas: salen de `brand`, `provider` y `billing` (editables en Súper Admin).
 - En el navegador: `uid()` en vez de `crypto.randomUUID`; guardar con `lsKey` y declararlo en `CONSENT_CATS`.
 - Tablas y columnas nuevas declaran su collation (`utf8mb4_unicode_ci`). `database/schema.sql` se ejecuta en cada actualización: debe poder repetirse sin borrar nada, y un cambio de columna va como `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.

@@ -8,6 +8,7 @@ import { uid } from "@/lib/uid";
 import { country } from "@/lib/country";
 import { choiceLines, needsChoice, tr, type MenuItem } from "@/lib/menu";
 import { fmt, parseMoney } from "@/lib/money";
+import { kindOf } from "@/lib/diner-pay";
 import { lsKey } from "@/lib/tenant";
 import { payName, useLang, type UiKey } from "@/i18n/site";
 import { isDrinks } from "@/lib/drinks";
@@ -62,7 +63,8 @@ export function CartDrawer() {
   const [f, setF] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
 
-  const payment = place.pay.includes(f.payment) ? f.payment : place.pay[0]!;
+  const pays = menuData.pos.pay.length ? menuData.pos.pay : place.pay;
+  const payment = pays.includes(f.payment) ? f.payment : pays[0]!;
 
   // Personal data: the customer authorizes it in every order; it is never ticked beforehand.
   const legal = useLegalFlags();
@@ -268,9 +270,9 @@ export function CartDrawer() {
             )}
             <div className="lbl">{t("payment")}
               <div className="seg wrap">
-                {place.pay.map((p) => <button key={p} type="button" className={payment === p ? "on" : ""} aria-pressed={payment === p} onClick={() => set("payment", p)}>{payName(lang, p)}</button>)}
+                {pays.map((p) => <button key={p} type="button" className={payment === p ? "on" : ""} aria-pressed={payment === p} onClick={() => set("payment", p)}>{payName(lang, p)}</button>)}
               </div>
-              {payment !== "Efectivo" && <small className="hint">{t("payHint")}</small>}
+              {payment !== "Efectivo" && (!menuData.pos.payData || kindOf(payment) !== "local") && <small className="hint">{t(menuData.pos.payData ? "payAfter" : "payHint")}</small>}
             </div>
             {payment === "Efectivo" && (
               <label className="lbl">{t("cashWith")} <input className="field" inputMode="numeric" value={f.cashWith} maxLength={12} onChange={(e) => set("cashWith", e.target.value)} /></label>

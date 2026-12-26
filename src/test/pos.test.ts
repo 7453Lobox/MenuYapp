@@ -70,7 +70,7 @@ const order: PosOrder = {
   subtotal: 70000, tip: 7000, tipPercent: 10, tipBy: "client", kitchen: "pending", kitchenSentAt: "2026-12-21T17:32:00.000Z", kitchenStartedAt: null, kitchenDoneAt: null,
   courierId: "c1", courier: "carlos", dispatchedAt: "2026-12-21T17:50:00.000Z", deliveredAt: null, receipt: null,
   items: [{ id: "i1", name: "Ejecutivo de la Casa", qty: 1, unit: 22000, total: 22000, options: [{ g: "a", id: "c", group: "Arroz", name: "Costeño", price: 0 }, { g: "b", id: "s", group: "Acompañante", name: "Chop Suey", price: 0 }], note: "" }, { id: "i2", name: "Costeño · Grande", qty: 1, unit: 48000, total: 48000, options: [], note: "" }],
-  tabId: null, round: null, source: "web", waiterId: null, waiter: "", servedAt: null, comandaPrinted: false, collected: null,
+  tabId: null, round: null, source: "web", waiterId: null, waiter: "", servedAt: null, comandaPrinted: false, collected: null, online: null,
 };
 const receipt: PosReceipt = { id: "r1", prefix: "MY", number: 123, subtotal: 70000, tip: 7000, total: 77000, createdAt: "2026-12-21T17:40:00.000Z", cashier: "caja", voided: false,
   payments: [{ id: "p1", method: "efectivo", amount: 77000, reference: "", cashReceived: null, byCourier: true, settled: false }], einvoice: null };

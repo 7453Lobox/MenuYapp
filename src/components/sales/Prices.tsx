@@ -6,7 +6,7 @@ import { Head, Points } from "./Blocks";
 import { useSales } from "./context";
 import { CurrencyPicker } from "./Shell";
 
-const FEATURE: Record<ModuleKey, string> = { caja: "caja", cocina: "cocina", mesero: "mesero", domicilios: "domicilios", facturacion: "factura", ar: "ar" };
+const FEATURE: Record<ModuleKey, string> = { caja: "caja", cocina: "cocina", mesero: "mesero", domicilios: "domicilios", facturacion: "factura", ar: "ar", pagos: "pagos" };
 export function Prices({ builder = false, h1 = false }: { builder?: boolean; h1?: boolean }) {
   const { t, data, price, to, converted, currency } = useSales(), p = t.price, pr = data.pricing, [mode, setMode] = useState<"full" | "menu">("full");
   return (
@@ -36,7 +36,7 @@ function Builder() {
   const [plan, setPlan] = useState<PlanId>("pro"), [mode, setMode] = useState<SiteMode>("full"), [mods, setMods] = useState<Modules>(toggleModule(NO_MODULES, "caja", true)), [extra, setExtra] = useState(1);
   const site = normalizeMode(plan, mode), q = planQuote({ plan, mode: site, modules: mods, extraBranches: extra }, pr), pack = packApplies(mods, pr) && plan !== "esencial";
   const has = (k: ModuleKey) => mods[k] && pr.modules[k].plans.includes(plan) && !pr.modules[k].soon;
-  const name = (k: ModuleKey) => (k === "ar" ? p.arName : t.features[FEATURE[k]]!.name);
+  const name = (k: ModuleKey) => (k === "ar" ? p.arName : k === "pagos" ? p.payName : t.features[FEATURE[k]]!.name);
   const line = (label: string, n: number, per: string) => <div key={label}><span>{label}</span><b>{price(n)} <small>{per}</small></b></div>;
   return (
     <div className="sl-build" id="arma-tu-plan"><div>

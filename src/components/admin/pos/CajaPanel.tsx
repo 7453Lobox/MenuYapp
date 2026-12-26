@@ -65,8 +65,8 @@ export function CajaPanel({ role }: { role: TeamRole }) {
     const wait = data?.waitMinutes ?? 30;
     const paid = (o: PosOrder) => !!o.receipt && !o.receipt.voided;
     return {
-      waiting: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && minutesSince(o.createdAt, now) < wait).reverse(),
-      expired: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && minutesSince(o.createdAt, now) >= wait),
+      waiting: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && (o.online || minutesSince(o.createdAt, now) < wait)).reverse(),
+      expired: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && !o.online && minutesSince(o.createdAt, now) >= wait),
       // Rounds of a table account are handled in «Mesas».
       active: list.filter((o) => !o.tabId && o.receivedAt && o.status !== "cancelled" && !(paid(o) && o.deliveredAt)).reverse(),
       closed: list.filter((o) => !o.tabId && o.receivedAt && (o.status === "cancelled" || (paid(o) && o.deliveredAt))),
@@ -167,7 +167,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
             <div className="pos-waiting">
               {groups.waiting.map((o) => (
                 <button key={o.id} className="pos-wait" onClick={() => receive(o.code)} title="Confirmar que llegó por WhatsApp">
-                  <b>#{o.code}</b><span>{o.customerName}</span><span>{deliveryText(o)} · {fmt(o.subtotal + o.tip)}</span><small>{ago(o.createdAt)} · tocar si llegó</small>
+                  <b>#{o.code}</b><span>{o.customerName}</span><span>{deliveryText(o)} · {fmt(o.subtotal + o.tip)}</span><small>{o.online ? "Pagó en línea · tocar para confirmar" : `${ago(o.createdAt)} · tocar si llegó`}</small>
                 </button>
               ))}
             </div>
@@ -197,7 +197,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                     <span className="pos-who"><b>{o.customerName}</b><span>{deliveryText(o)} · {clock(o.receivedAt)} · {ago(o.receivedAt)}</span></span>
                     <span className="pos-badges">
                       <Pill tone={o.kitchen === "none" ? "muted" : o.kitchen === "done" ? "green" : "amber"}><ChefHat size={12} /> {kitchenLabel(o.kitchen)}</Pill>
-                      <Pill tone={paid ? "green" : "red"}><Receipt size={12} /> {paid ? "Pagado" : "Por cobrar"}</Pill>
+                      <Pill tone={paid || o.online ? "green" : "red"}><Receipt size={12} /> {paid ? "Pagado" : o.online ? "Pagó en línea" : "Por cobrar"}</Pill>
                       {canAssign && <Pill tone={o.courierId ? "ink" : "muted"}><Bike size={12} /> {o.courierId ? o.courier : "Sin asignar"}</Pill>}
                       {o.collected && <Pill tone="green">Cobró {o.courier}: {PAY_LABEL[o.collected.method]} {fmt(o.collected.amount)}</Pill>}
                     </span>
@@ -211,7 +211,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                       <div className="pos-meta">
                         {o.delivery === "domicilio" && <p><b>Dirección:</b> {o.address}</p>}
                         <p><b>Teléfono:</b> <a href={`tel:${o.phone}`}><Phone size={13} className="inline" /> {o.phone}</a> · <a href={`https://wa.me/${fullPhone(o.phone, local().country)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>
-                        <p><b>Pago elegido:</b> {o.payment}{o.cashWith ? ` (paga con ${o.cashWith})` : ""}</p>
+                        <p><b>Pago elegido:</b> {o.payment}{o.cashWith ? ` (paga con ${o.cashWith})` : ""}{o.online ? ` · pagado ${clock(o.online.at)}, transacción ${o.online.ref}` : ""}</p>
                         {o.tipBy === "client" && <p><b>Propina del cliente:</b> {fmt(o.tip)}{o.tipPercent ? ` (${o.tipPercent}%)` : ""}</p>}
                         {o.notes && <p><b>Notas:</b> {o.notes}</p>}
                         {paid && o.receipt && <p><b>{data.pos.docLabel}:</b> {receiptNo(o.receipt)} · {o.receipt.payments.map((p) => `${PAY_LABEL[p.method]} ${fmt(p.amount)}${p.byCourier ? " (domiciliario)" : ""}`).join(" + ")} <EInvoicePill e={o.receipt.einvoice} /></p>}
