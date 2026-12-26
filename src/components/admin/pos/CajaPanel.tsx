@@ -233,7 +233,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                       </select>
                     )}
                     {canAssign && o.courierId && <button className="pos-btn" onClick={() => void doPrint("dispatch", dispatchTicket(o, data.pos))}><Printer size={14} /> Despacho</button>}
-                    {data.modules.mesero && o.delivery === "mesa" && !paid && openTables.has(String(Number(o.table))) && <button className="pos-btn" disabled={mut.isPending} onClick={() => attach(o)}><Armchair size={14} /> Sumar a la cuenta de Mesa {Number(o.table)}</button>}
+                    {data.modules.mesero && o.delivery === "mesa" && !paid && !o.online && openTables.has(String(Number(o.table))) && <button className="pos-btn" disabled={mut.isPending} onClick={() => attach(o)}><Armchair size={14} /> Sumar a la cuenta de Mesa {Number(o.table)}</button>}
                     {(!canAssign || !o.courierId) && <button className="pos-btn" onClick={() => deliver(o)}><CheckCircle2 size={14} /> Entregado</button>}
                     <span className="flex-1" />
                     {!paid && <button className="pos-btn danger" onClick={() => { setReason(""); setCancelling(o); }}><XCircle size={14} /> Cancelar</button>}

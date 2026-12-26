@@ -105,6 +105,7 @@ export function TabsSection({ tabs, pos, invoicing = false, hasSession, role, sc
                     {t.status === "bill" && <Pill tone="red"><Receipt size={12} /> Pidió la cuenta</Pill>}
                     {pending && <Pill tone="amber"><ChefHat size={12} /> En cocina</Pill>}
                     {ready && <Pill tone="green"><ChefHat size={12} /> Listo para llevar</Pill>}
+                    {t.rounds.filter((r) => r.online && r.status !== "cancelled").map((r) => <Pill key={r.id} tone="amber">#{r.code} pagó en línea {fmt(r.subtotal + r.tip)}</Pill>)}
                     {paidParts.length > 0 && <Pill tone="ink">Pagado {fmt(t.paid)}</Pill>}
                   </span>
                   <b className="pos-total">{fmt(t.remaining)}</b>

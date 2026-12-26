@@ -54,6 +54,18 @@ describe.skipIf(!url)("cobro en línea con el Wompi del restaurante", () => {
     expect((await post(slug, event(ref, 2100000, keys.events, "tx-2"))).status).toBe(200);
     const [x] = await as(slug, () => pos.loadOrders(db.database(), "o.id=?", [o.id])); expect(x!.online!.ref).toBe(`tx-${ref.slice(-6)}`);
   });
+  it("un pedido de mesa pagado en línea no se suma a la cuenta, y en la cuenta no se paga aparte", async () => {
+    const o = await order("Pago en línea"), two = await order("Bre-B"), mesas = await import("@/lib/mesas.server"), db0 = db.database(), actor = { id: null, email: "Caja", role: "admin" } as never;
+    const mods = (on: boolean) => as(slug, () => pos.setModules({ caja: on, cocina: false, domicilios: false, mesero: on, facturacion: false, ar: false, pagos: true }));
+    await mods(true);
+    await as(slug, () => pos.run(db0, "UPDATE orders SET delivery='mesa',table_number='1',wa_received_at=UTC_TIMESTAMP(3),status='confirmed' WHERE tenant_id={T} AND id IN (?,?)", [o.id, two.id]));
+    await as(slug, () => pos.run(db0, "UPDATE orders SET online_paid_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [o.id]));
+    await as(slug, () => mesas.openTab(actor, "1", 2));
+    await expect(as(slug, () => mesas.attachToTab(o.id))).rejects.toThrow("ya pagó este pedido en línea");
+    expect(await as(slug, () => m.payInfo(two.token))).not.toBeNull();
+    await as(slug, () => mesas.attachToTab(two.id)); expect(await as(slug, () => m.payInfo(two.token))).toBeNull();
+    await mods(false);
+  });
   it("al apagar el módulo dejan de verse las cuentas", async () => {
     const o = await order("Bre-B");
     await as(slug, () => pos.setModules({ caja: false, cocina: false, domicilios: false, mesero: false, facturacion: false, ar: false, pagos: false }));

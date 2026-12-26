@@ -33,10 +33,11 @@ export type PayInfo = { name: string; kind: 'account' | 'link' | 'wompi' | 'loca
 /** How to pay one order. The accounts are only given to whoever placed it (its secret token), never in the public menu. */
 export async function payInfo(token: string): Promise<PayInfo | null> {
   const db = database();
-  const [o] = await rows<{ id: string; payment: string; total: number; tip: number; status: string; paid: Date | null; billed: string | null }>(db,
-    'SELECT id,payment,total,tip,status,online_paid_at AS paid,receipt_id AS billed FROM orders WHERE tenant_id={T} AND client_token=? AND created_at>UTC_TIMESTAMP()-INTERVAL 24 HOUR', [token]);
+  const [o] = await rows<{ id: string; payment: string; total: number; tip: number; status: string; paid: Date | null; billed: string | null; tab: string | null }>(db,
+    'SELECT id,payment,total,tip,status,online_paid_at AS paid,(SELECT r.id FROM receipts r WHERE r.tenant_id={T} AND r.id=orders.receipt_id AND r.voided_at IS NULL) AS billed,tab_id AS tab FROM orders WHERE tenant_id={T} AND client_token=? AND created_at>UTC_TIMESTAMP()-INTERVAL 24 HOUR', [token]);
   const id = o && payIdOf(o.payment);
-  if (!o || !id || o.status === 'cancelled') return null;
+  // In a table account it is paid with the rest of the bill, not on its own.
+  if (!o || !id || o.status === 'cancelled' || (o.tab && !o.paid)) return null;
   const total = Number(o.total) + Number(o.tip), base = { name: o.payment, total, paid: !!o.paid || !!o.billed, url: '', qr: '', note: '', lines: [] };
   const { getModules } = await import('./pos.server');
   if (!(await getModules(db)).pagos) return null;

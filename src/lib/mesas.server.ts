@@ -276,6 +276,7 @@ export async function attachToTab(orderId: string) {
     if (!o.receivedAt) fail('Primero confirma que el pedido llegó por WhatsApp');
     if (o.tabId) fail('El pedido ya está en una cuenta de mesa');
     if (activeReceipt(o)) fail('El pedido ya tiene comprobante');
+    if (o.online) fail('El cliente ya pagó este pedido en línea. Factúralo aparte para no cobrarlo dos veces');
     await lockTables(c);
     const t = (await occupancy(c)).get(canonical(o.table));
     if (!t) fail(`La mesa ${o.table} no tiene una cuenta abierta`);
