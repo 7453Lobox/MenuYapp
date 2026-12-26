@@ -33,10 +33,16 @@ Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo men�
 `ai.server.ts` y `ai.ts`: leer la carta de una foto o PDF, traducir, describir y recomendar platos. Apagada sin `ANTHROPIC_API_KEY`. Tope mensual `AI_MONTHLY_LIMIT` y 15 % por restaurante.
 
 ## Súper Admin, bitácora y visitas
-Las pestañas viven en `src/components/admin/super/`; los datos salen de `src/lib/control.ts` y `control.server.ts`. Los filtros van en la dirección (`useFilter`) y los comparten el mapa y la bitácora. Todo cambio importante llama a `audit(...)` con `changes` (antes y después). Cada registro va sellado con el anterior usando `FE_SECRET_KEY`: si se cambia esa clave, la bitácora aparece como alterada. Las visitas se cuentan sin cookies y sin guardar la IP. El iPhone no dice su modelo exacto: se muestra el grupo por tamaño de pantalla. "Antes y después" solo usa datos anotados o medidos, nunca inventados.
+Las pestañas viven en `src/components/admin/super/`; los datos salen de `src/lib/control.ts` y `control.server.ts`. Los filtros van en la dirección (`useFilter`) y los comparten el mapa y la bitácora. Todo cambio importante llama a `audit(...)` con `changes` (antes y después). Cada registro va sellado con el anterior usando `FE_SECRET_KEY`: si se cambia esa clave, la bitácora aparece como alterada. Las visitas se cuentan sin cookies; la IP se guarda 30 días y se borra sola (`VISIT_IP_DAYS`, dicho también en la política de privacidad). El iPhone no dice su modelo exacto: se muestra el grupo por tamaño de pantalla. "Antes y después" solo usa datos anotados o medidos, nunca inventados.
+
+## Comisiones, reportes y copias
+- `commission.server.ts`: apagada de fábrica. Al encender un restaurante, cada pedido confirmado deja una línea fija en `commissions` con la regla de ese momento; el cancelado deja su devolución; el mes se cierra solo en `commission_cuts`. `syncOne` se puede repetir sin duplicar. La web promete «0 % de comisión»: si se activa para clientes nuevos hay que cambiar esos textos y los términos.
+- `reports.server.ts`: todos los reportes devuelven tarjetas, barras y tabla con la misma forma; la pantalla, el Excel y la impresión salen de ahí.
+- Copias: `deploy/nube.mjs` (cifra y sube a R2), `respaldo.sh`, `activar-copias.sh`, `restaurar.sh`. Las claves de la nube viven en `/etc/menuyapp-nube.conf`, solo de root, nunca en `.env`. El estado queda en `platform_settings.backup_last`.
+- `robot.server.ts`: Turnstile al entrar, registrarse, recuperar contraseña y pedir información. Si Cloudflare se cae, deja pasar.
 
 ## Publicación
-Ver `deploy/LEEME.md`. `bash deploy/empaquetar.sh <carpeta>` arma el ZIP ya compilado; en el VPS, `instalar.sh`, `actualizar.sh`, `dominio.sh` y `respaldo.sh`.
+Ver `deploy/LEEME.md`. `bash deploy/empaquetar.sh <carpeta>` arma el ZIP ya compilado; en el VPS, `instalar.sh`, `actualizar.sh`, `dominio.sh`, `respaldo.sh`, `activar-copias.sh` y `restaurar.sh`.
 - El VPS tiene otros sitios: usar su propio puerto (3008 si está libre) y una plantilla de Hestia `node-PUERTO`. No tocar nginx a mano ni las plantillas de otros.
 - NUNCA `fuser -k` ni cerrar procesos por puerto sin mirar antes con `ss -ltnp`.
 

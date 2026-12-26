@@ -5,7 +5,7 @@ import { Armchair, Bike, ChefHat, CircleUserRound, CookingPot, CreditCard, Exter
 import { z } from "zod";
 import { BranchesPanel } from "@/components/admin/BranchesPanel";
 import { BrandPanel } from "@/components/admin/BrandPanel";
-import { PaymentsPanel, SubscriptionPanel, useBilling } from "@/components/admin/BillingPanels";
+import { CommissionCard, PaymentsPanel, SubscriptionPanel, useBilling } from "@/components/admin/BillingPanels";
 import { ContentPanel } from "@/components/admin/ContentPanel";
 import { DashboardPanel } from "@/components/admin/DashboardPanel";
 import { LegalPanel } from "@/components/admin/LegalPanel";
@@ -167,7 +167,7 @@ function Admin() {
         {tab === "factura" && editor && mods?.facturacion && <section className="adm-sa adm-box"><EInvoiceSetup /></section>}
         {tab === "cuenta" && <MyPassword email={role.data.email} name={role.data.name} />}
         {tab === "suscripcion" && editor && <SubscriptionPanel onRenew={() => setTab("pagos")} />}
-        {tab === "pagos" && editor && <PaymentsPanel />}
+        {tab === "pagos" && editor && <><PaymentsPanel /><CommissionCard /></>}
         {tab === "super" && isSa && <SuperAdminPanel at={saAt} />}
       </main>
       <footer className="px-4 pb-8 pt-4 text-center text-sm text-muted-foreground"><p>{name} usa <a className="foot-link" href="/" target="_blank" rel="noopener noreferrer">MenuyApp</a></p></footer>

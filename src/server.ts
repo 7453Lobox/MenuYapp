@@ -61,13 +61,14 @@ const ipOf = (request: Request) => (process.env["TRUST_PROXY"] === "1" ? visitor
 
 const DEV = process.env["NODE_ENV"] !== "production";
 function csp(nonce: string): string {
+  const robot = process.env["TURNSTILE_SITE_KEY"] ? " https://challenges.cloudflare.com" : "";
   return [
     "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self' https://checkout.wompi.co https://appleid.apple.com",
     // model-viewer decodes 3D models with WebAssembly in a worker.
-    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${DEV ? " 'unsafe-inline' 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${robot}${DEV ? " 'unsafe-inline' 'unsafe-eval'" : ""}`,
     "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: blob: https:", "media-src 'self' blob:",
     // The till talks to the printer connector installed in the same computer.
-    `connect-src 'self' data: blob: http://127.0.0.1:*${DEV ? " ws: wss:" : ""}`, "frame-src 'self' https://www.google.com",
+    `connect-src 'self' data: blob: http://127.0.0.1:*${DEV ? " ws: wss:" : ""}`, `frame-src 'self' https://www.google.com${robot}`,
   ].join("; ");
 }
 
@@ -100,6 +101,7 @@ function finish(request: Request, response: Response, nonce: string): Response {
   return new Response(response.body, { status, statusText: response.statusText, headers });
 }
 
+void import("./lib/commission.server").then((m) => m.startCommissions());
 const slow = () => new Response("Demasiadas solicitudes. Espera un momento.", { status: 429, headers: { "retry-after": "20", "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 
 export default {

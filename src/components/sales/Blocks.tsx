@@ -104,13 +104,23 @@ export function TemplateRail() {
     </section></div>
   );
 }
+/** Same pinned scroll as «Cómo funciona»: each module lights up beside its own capture. On phones, one under the other. */
 export function Modules() {
-  const { t, to, data } = useSales(), [k, setK] = useState<(typeof MODULE_SLUGS)[number]>("caja"), now = t.features[k]!;
+  const { t, to, data } = useSales(), n = MODULE_SLUGS.length;
+  const show = (i: number) => (e: React.MouseEvent<HTMLElement>) => {
+    const box = e.currentTarget.closest<HTMLElement>("[data-steps]")!;
+    // The scroll animation answers when it is on; without it, the click changes the image by itself.
+    if (box.dispatchEvent(new CustomEvent("go-step", { detail: i, cancelable: true }))) box.dataset["step"] = String(i);
+  };
   return (
-    <section className="sl-sec" id="caracteristicas"><div className="sl-wrap"><Head title={t.mods.title} lead={t.mods.lead} />
-      <div className="sl-mods"><div className="sl-mod-list" role="group" aria-label={t.nav.features}>{MODULE_SLUGS.map((m) => <button key={m} type="button" aria-pressed={k === m} className={k === m ? "on" : ""} onClick={() => setK(m)}>{t.features[m]!.name}{m === "factura" && data.pricing.modules.facturacion.soon && <em>{t.mods.soon}</em>}</button>)}</div>
-        <div className="sl-mod-view" key={k}><Shot k={k} alt={now.name} /><div><h3>{now.title}</h3><p>{now.lead}</p><Points list={now.points} /><a className="sl-link" href={to(`/caracteristicas/${k}`)}>{t.mods.more} <ArrowRight size={16} /></a></div></div></div>
-    </div></section>
+    <div className="pin-host"><section className="hw-steps sl-how sl-mods" data-steps data-count={n} data-pace="0.55" data-step="0" id="caracteristicas"><div className="sl-wrap">
+      <div className="sl-mods-head"><h2>{t.mods.title}</h2><p>{t.mods.lead}</p></div>
+      <div className="hw-steps-grid"><div>
+        <ol className="hw-step-list">{MODULE_SLUGS.map((k, i) => { const f = t.features[k]!; return <li key={k} className="hw-step" data-i={i}><h3><button type="button" onClick={show(i)}>{f.name}</button>{k === "factura" && data.pricing.modules.facturacion.soon && <em>{t.mods.soon}</em>}</h3>
+          <div className="sl-mod-more"><div><div className="hw-step-photo-m"><img src={`/s/${k}.webp`} alt="" loading="lazy" width={1280} height={800} /></div><p>{f.lead}</p><div className="sl-mod-pts"><Points list={f.points} /></div><a className="sl-link" href={to(`/caracteristicas/${k}`)}>{t.mods.more}<span className="sr-only"> · {f.name}</span> <ArrowRight size={16} aria-hidden /></a></div></div></li>; })}</ol>
+        <div className="hw-step-progress" aria-hidden><i /></div></div>
+      <div className="hw-stage" aria-hidden>{MODULE_SLUGS.map((k, i) => <div key={k} className="hw-stage-slide" data-i={i}><img src={`/s/${k}.webp`} alt="" loading="lazy" /></div>)}</div></div>
+    </div></section></div>
   );
 }
 /** Real captures of the product. */

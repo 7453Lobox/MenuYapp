@@ -4,7 +4,7 @@
  */
 export const TENANT_TABLES = [
   'user_roles', 'categories', 'menu_items', 'menu_stock', 'site_settings', 'orders', 'subscriptions', 'payments', 'counters',
-  'cash_sessions', 'receipts', 'table_tabs', 'kitchen_alerts', 'einvoices', 'courier_settlements', 'branches', 'media',
+  'cash_sessions', 'receipts', 'table_tabs', 'kitchen_alerts', 'einvoices', 'courier_settlements', 'branches', 'media', 'commissions', 'commission_cuts',
 ] as const;
 /** Children reached only by the id of a parent row that was already filtered. */
 export const CHILD_TABLES = ['order_items', 'receipt_payments'] as const;

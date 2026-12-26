@@ -48,14 +48,15 @@ export function useScrollFx() {
             gsap.fromTo(el, { xPercent: 0 }, { xPercent: -12, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } });
           });
 
-          // PINNED · the section stays on screen while the three steps play.
-          const steps = document.querySelector<HTMLElement>("[data-steps]");
-          if (steps && desktop) {
-            const count = Number(steps.dataset["count"] ?? 3);
-            ScrollTrigger.create({
+          // PINNED · the section stays on screen while its steps play. Pins are created in page order,
+          // because each one adds height to everything below it.
+          const pins: (() => void)[] = [];
+          const pinSteps = (steps: HTMLElement) => {
+            const count = Number(steps.dataset["count"] ?? 3), pace = Number(steps.dataset["pace"] ?? 1);
+            const st = ScrollTrigger.create({
               trigger: steps,
               start: "top top",
-              end: () => `+=${window.innerHeight * (count - 0.4)}`,
+              end: () => `+=${window.innerHeight * (count - 0.4) * pace}`,
               pin: true,
               scrub: true,
               invalidateOnRefresh: true,
@@ -65,7 +66,10 @@ export function useScrollFx() {
                 steps.style.setProperty("--p", String(self.progress));
               },
             });
-          }
+            const go = (e: Event) => { e.preventDefault(); window.scrollTo({ top: st.start + ((Number((e as CustomEvent).detail) + 0.5) / count) * (st.end - st.start), behavior: "smooth" }); };
+            steps.addEventListener("go-step", go);
+            pins.push(() => steps.removeEventListener("go-step", go));
+          };
 
           // EXPAND · the photo grows from a card to the full width of the screen.
           gsap.utils.toArray<HTMLElement>("[data-expand]").forEach((el) => {
@@ -78,9 +82,9 @@ export function useScrollFx() {
           });
 
           // HORIZONTAL · scrolling down moves the rice rail sideways.
-          const rail = document.querySelector<HTMLElement>("[data-rail]");
-          const track = rail?.querySelector<HTMLElement>("[data-track]");
-          if (rail && track && desktop) {
+          const pinRail = (rail: HTMLElement) => {
+            const track = rail.querySelector<HTMLElement>("[data-track]");
+            if (!track) return;
             const distance = () => Math.max(0, track.scrollWidth - window.innerWidth + 48);
             const bar = rail.querySelector<HTMLElement>("[data-rail-bar]");
             const counter = rail.querySelector<HTMLElement>("[data-rail-count]");
@@ -96,7 +100,9 @@ export function useScrollFx() {
                 },
               },
             });
-          }
+          };
+          if (desktop) gsap.utils.toArray<HTMLElement>("[data-steps], [data-rail]").forEach((el) => (el.matches("[data-rail]") ? pinRail(el) : pinSteps(el)));
+          ScrollTrigger.sort();
 
           // Late images and fonts change heights: recompute the pinned distances once they arrive.
           let t = 0;
@@ -107,6 +113,7 @@ export function useScrollFx() {
           void document.fonts?.ready.then(refresh);
           return () => {
             window.clearTimeout(t);
+            pins.forEach((off) => off());
             imgs.forEach((img) => img.removeEventListener("load", refresh));
             window.removeEventListener("load", refresh);
             document.documentElement.classList.remove("fx-on");

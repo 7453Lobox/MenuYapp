@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { AlertTriangle, Check, ChevronRight, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
-import { cop as fmt } from "@/lib/money";
+import { monthName } from "@/lib/commission";
+import type { Currency } from "@/lib/country";
+import { cop as fmt, money } from "@/lib/money";
 import { daysLeft, DEFAULT_PRICING, modulesMonthly, monthlyAmount, needsReminder, normalizeMode, planById, planLabel, type PeriodKind } from "@/lib/billing";
 import { MODULE_INFO } from "@/lib/pos";
 import { promoPrice } from "@/lib/promos";
@@ -60,6 +62,14 @@ const shortNoYear = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLoc
 type SortKey = "date" | "concept" | "period" | "method" | "reference" | "amount";
 
 /** Plan, modules and price of the restaurant. The client adds or removes what it needs. */
+/** Only for restaurants with a commission agreed: every figure, month by month. */
+export function CommissionCard() {
+  const c = useBilling().data?.commission; if (!c) return null;
+  const m = (n: number) => money(n, c.currency as Currency);
+  return <section className="mt-4 space-y-4 rounded-2xl border bg-card p-5"><div><h2 className="text-xl">Comisión por platos pedidos</h2><p className="text-muted-foreground">{c.on ? `${c.text}, por los pedidos confirmados desde el ${dateEs(c.since)}. Los cancelados se descuentan.` : "Apagada. Aquí queda lo de los meses en que estuvo encendida."}</p></div>
+    {(c.on || c.month.amount !== 0) && <p>Sin cerrar todavía: <b>{m(c.month.amount)}</b> · {c.month.dishes} platos en {c.month.orders} pedidos</p>}
+    {c.cuts.length > 0 && <ul className="divide-y">{c.cuts.map((x) => <li key={x.id} className="flex flex-wrap justify-between gap-2 py-2"><span className="capitalize">{monthName(x.period)}</span><span>{x.dishes} platos</span><b>{m(x.amount)}</b><span>{x.status === "paid" ? "Pagado" : x.status === "waived" ? "Sin cobro" : "Pendiente"}</span></li>)}</ul>}</section>;
+}
 export function SubscriptionPanel({ onRenew }: { onRenew: () => void }) {
   const q = useBilling();
   if (q.isLoading) return <section className={box}>Cargando…</section>;

@@ -278,7 +278,7 @@ ALTER TABLE audit_log
   ADD COLUMN IF NOT EXISTS device VARCHAR(60) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS os VARCHAR(30) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS browser VARCHAR(30) NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS seal_no BIGINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS prev CHAR(64) NULL, ADD COLUMN IF NOT EXISTS hash CHAR(64) NULL,
   ADD UNIQUE INDEX IF NOT EXISTS uq_audit_seal (seal_no), ADD INDEX IF NOT EXISTS idx_audit_at (at), ADD INDEX IF NOT EXISTS idx_audit_op (op), ADD INDEX IF NOT EXISTS idx_audit_action (action, at);
--- Visitas sin cookies: `visitor` cambia cada día y no permite volver a la dirección de internet, que no se guarda.
+-- Visitas sin cookies: `visitor` cambia cada día. La dirección de internet se borra sola a los 30 días.
 CREATE TABLE IF NOT EXISTS visits (
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   at DATETIME(3) NOT NULL, last_at DATETIME(3) NOT NULL,
@@ -294,3 +294,15 @@ ALTER TABLE sessions
   ADD COLUMN IF NOT EXISTS created_at DATETIME NULL, ADD COLUMN IF NOT EXISTS last_seen DATETIME NULL, ADD COLUMN IF NOT EXISTS ip VARCHAR(45) NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS country CHAR(2) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS device VARCHAR(100) NOT NULL DEFAULT '';
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS blocked BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS totp VARCHAR(255) NULL, ADD COLUMN IF NOT EXISTS totp_next VARCHAR(255) NULL, ADD COLUMN IF NOT EXISTS totp_codes TEXT NULL;
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS ip VARCHAR(45) NOT NULL DEFAULT '';
+-- Comisión por platos pedidos (apagada de fábrica). Una línea fija por pedido y otra de devolución si se cancela; cada mes se cierra en un corte.
+CREATE TABLE IF NOT EXISTS commission_cuts (
+  tenant_id INT UNSIGNED NOT NULL, id CHAR(36) PRIMARY KEY, period CHAR(7) NOT NULL, orders INT NOT NULL, dishes INT NOT NULL, base BIGINT NOT NULL, amount BIGINT NOT NULL,
+  status ENUM('pending','paid','waived') NOT NULL DEFAULT 'pending', created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), paid_at DATETIME(3) NULL,
+  UNIQUE KEY uq_cut (tenant_id, period), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS commissions (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, tenant_id INT UNSIGNED NOT NULL, order_id CHAR(36) NOT NULL, kind ENUM('charge','refund') NOT NULL, at DATETIME(3) NOT NULL, code VARCHAR(12) NOT NULL DEFAULT '',
+  dishes INT NOT NULL, base BIGINT NOT NULL, rule ENUM('percent','dish') NOT NULL, rate INT UNSIGNED NOT NULL, amount BIGINT NOT NULL, cut_id CHAR(36) NULL,
+  UNIQUE KEY uq_commission (tenant_id, order_id, kind), INDEX idx_commission_cut (tenant_id, cut_id, at), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

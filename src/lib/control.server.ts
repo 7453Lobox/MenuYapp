@@ -13,11 +13,11 @@ import { dayIn, zoneTime } from './zone';
 
 type Val = string | number;
 const sqlDate = (d: Date) => d.toISOString().slice(0, 23).replace('T', ' ');
-const iso = (d: Date | string) => (d instanceof Date ? d : new Date(`${String(d).replace(' ', 'T')}Z`)).toISOString();
+export const iso = (d: Date | string) => (d instanceof Date ? d : new Date(`${String(d).replace(' ', 'T')}Z`)).toISOString();
 const isoOr = (d: Date | string | null) => (d ? iso(d) : null);
-const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
-const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-function range(f: Pick<Filter, 'days' | 'from' | 'to' | 'tz'>) {
+export const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+export const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export function range(f: Pick<Filter, 'days' | 'from' | 'to' | 'tz'>) {
   let tz = f.tz; try { new Intl.DateTimeFormat('es', { timeZone: tz }); } catch { tz = 'America/Bogota'; }
   const today = dayIn(new Date(), tz), own = !f.days;
   let to = own ? f.to ?? today : today, from = own ? f.from ?? plus(to, -6) : plus(today, 1 - f.days);
@@ -30,11 +30,11 @@ const days = (from: string, to: string) => { const out: string[] = []; for (let 
 
 /* ---------------- now ---------------- */
 export function live() {
-  const list = hereNow(), panels = new Map<string, { slug: string; name: string; country: string; people: { who: string; role: string; device: string; since: number }[] }>();
-  for (const h of list) if (h.kind === 'panel') { const p = panels.get(h.slug) ?? { slug: h.slug, name: h.name, country: h.country, people: [] }; if (!p.people.some((x) => x.who === h.who && x.device === h.device)) p.people.push({ who: h.who, role: h.role, device: h.device, since: h.since }); if (!p.country) p.country = h.country; panels.set(h.slug, p); }
+  const list = hereNow(), panels = new Map<string, { slug: string; name: string; country: string; people: { who: string; role: string; device: string; since: number; ip: string }[] }>();
+  for (const h of list) if (h.kind === 'panel') { const p = panels.get(h.slug) ?? { slug: h.slug, name: h.name, country: h.country, people: [] }; if (!p.people.some((x) => x.who === h.who && x.device === h.device)) p.people.push({ who: h.who, role: h.role, device: h.device, since: h.since, ip: h.ip }); if (!p.country) p.country = h.country; panels.set(h.slug, p); }
   // The same person with two tabs open counts once.
   const seen = new Set<string>(), people = list.filter((h) => h.kind !== 'panel').sort((a, b) => b.at - a.at).filter((h) => { const k = `${h.visitor}:${h.kind}:${h.tenant}`; if (seen.has(k)) return false; seen.add(k); return true; });
-  return { at: Date.now(), restaurants: [...panels.values()].sort((a, b) => a.name.localeCompare(b.name)), people: people.slice(0, 500).map(({ kind, slug, name, country, city, path, device, form, browser, source, since }) => ({ kind, slug, name, country, city, path, device, form, browser, source, since })) , total: people.length };
+  return { at: Date.now(), restaurants: [...panels.values()].sort((a, b) => a.name.localeCompare(b.name)), people: people.slice(0, 500).map(({ kind, slug, name, country, city, path, device, form, browser, source, since, ip }) => ({ kind, slug, name, country, city, path, device, form, browser, source, since, ip })) , total: people.length };
 }
 
 /* ---------------- visits ---------------- */
@@ -43,7 +43,7 @@ function visitWhere(f: Filter, a: string, b: string, team = false) {
   if (!team && f.kind) v.push(f.kind);
   if (f.country) { w.push('v.country=?'); v.push(f.country === '--' ? '' : f.country); }
   if (f.slug) { w.push('t.slug=?'); v.push(f.slug); }
-  if (f.text) { w.push("CONCAT_WS(' ',v.device,v.os,v.browser,v.source,v.city,v.path,COALESCE(t.name,'')) LIKE ?"); v.push(like(f.text)); }
+  if (f.text) { w.push("CONCAT_WS(' ',v.device,v.os,v.browser,v.source,v.city,v.path,v.ip,COALESCE(t.name,'')) LIKE ?"); v.push(like(f.text)); }
   return { from: `FROM visits v LEFT JOIN tenants t ON t.id=v.tenant_ref WHERE ${w.join(' AND ')}`, v };
 }
 const like = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
@@ -69,7 +69,7 @@ export async function traffic(f: Filter) {
   };
 }
 const PAGE = 50;
-const VISIT = 'SELECT v.id,v.at,TIMESTAMPDIFF(SECOND,v.at,v.last_at) AS secs,v.kind,COALESCE(t.name,\'\') AS restaurant,COALESCE(t.slug,\'\') AS slug,v.path,v.pages,v.country,v.city,v.form,v.device,v.os,v.browser,v.screen,v.lang,v.source';
+const VISIT = 'SELECT v.id,v.at,TIMESTAMPDIFF(SECOND,v.at,v.last_at) AS secs,v.kind,COALESCE(t.name,\'\') AS restaurant,COALESCE(t.slug,\'\') AS slug,v.path,v.pages,v.country,v.city,v.form,v.device,v.os,v.browser,v.screen,v.lang,v.source,v.ip';
 const visitRow = ({ secs, ...x }: Omit<VisitRow, 'at' | 'minutes'> & { at: Date; secs: number }): VisitRow => ({ ...x, id: Number(x.id), at: iso(x.at), minutes: Math.round(Number(secs) / 6) / 10, pages: Number(x.pages) });
 export async function visits(f: Filter) {
   const db = database(), r = range(f), { from, v } = visitWhere(f, r.a, r.b);
@@ -140,8 +140,8 @@ export async function exportCsv(what: 'log' | 'visits', f: Filter): Promise<stri
     body = list.map((x) => { const i = actionInfo(x.action); return [when(x.at), x.who, x.role, x.restaurant, i.module, i.label, i.text, x.ref, x.detail, x.changes.map((c) => `${c.field}: ${c.from} → ${c.to}`).join(' | '), x.ip, countryName(x.country), x.device, x.os, x.browser, x.seal ?? '', x.hash]; });
   } else {
     const { from, v } = visitWhere(f, r.a, r.b), list = (await rows<Parameters<typeof visitRow>[0]>(db, `/*all-tenants*/ ${VISIT} ${from} ORDER BY v.id DESC LIMIT 20000`, v)).map(visitRow);
-    head = ['Fecha', 'Dónde', 'Restaurante', 'Página de entrada', 'Páginas', 'Minutos', 'País', 'Ciudad', 'Tipo', 'Equipo', 'Sistema', 'Navegador', 'Pantalla', 'Idioma', 'Llegó desde'];
-    body = list.map((x) => [when(x.at), KIND_NAME[x.kind], x.restaurant, x.path, x.pages, x.minutes, countryName(x.country), x.city, x.form, x.device, x.os, x.browser, x.screen, x.lang, x.source]);
+    head = ['Fecha', 'Dónde', 'Restaurante', 'Página de entrada', 'Páginas', 'Minutos', 'País', 'Ciudad', 'Tipo', 'Equipo', 'Sistema', 'Navegador', 'Pantalla', 'Idioma', 'Llegó desde', 'IP'];
+    body = list.map((x) => [when(x.at), KIND_NAME[x.kind], x.restaurant, x.path, x.pages, x.minutes, countryName(x.country), x.city, x.form, x.device, x.os, x.browser, x.screen, x.lang, x.source, x.ip]);
   }
   await audit('log.export', `${what === 'log' ? 'Cambios' : 'Visitas'} · ${body.length} filas`);
   return `\uFEFF${[head, ...body].map((l) => l.map(cell).join(';')).join('\r\n')}`;
@@ -292,7 +292,9 @@ export async function system() {
   const mem = process.memoryUsage();
   return {
     version: process.env['APP_VERSION'] ?? '', since: new Date(started).toISOString(), node: process.version, database: v?.v ?? '', databaseMb: Number(size?.mb ?? 0), memoryMb: Math.round(mem.rss / 1048576), tables: tables.map((t) => ({ ...t, n: Number(t.n) })), ai,
+    backup: parse((await rows<{ value: string }>(db, "SELECT value FROM platform_settings WHERE `key`='backup_last'"))[0]?.value ?? null) as import('./control').Backup | null,
     checks: [
+      { name: 'Protección contra robots al entrar y registrarse', ok: env('TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'), help: 'TURNSTILE_SITE_KEY y TURNSTILE_SECRET_KEY' },
       { name: 'Correo para recuperar contraseñas', ok: env('SMTP_URL', 'SMTP_FROM'), help: 'SMTP_URL y SMTP_FROM' }, { name: 'Pagos con Wompi', ok: env('WOMPI_PUBLIC_KEY', 'WOMPI_PRIVATE_KEY', 'WOMPI_INTEGRITY_SECRET', 'WOMPI_EVENTS_SECRET'), help: 'Las cuatro claves WOMPI_' },
       { name: 'Entrar con Google', ok: ready('google'), help: 'GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET' }, { name: 'Entrar con Facebook', ok: ready('facebook'), help: 'FACEBOOK_CLIENT_ID y FACEBOOK_CLIENT_SECRET' }, { name: 'Entrar con Apple', ok: ready('apple'), help: 'Las cuatro claves APPLE_' },
       { name: 'Inteligencia artificial (leer cartas en foto o PDF)', ok: ai.on, help: 'ANTHROPIC_API_KEY' }, { name: 'Clave que cifra los datos delicados', ok: (process.env['FE_SECRET_KEY'] ?? '').length >= 32, help: 'FE_SECRET_KEY' }, { name: 'Conexión segura (https)', ok: (process.env['APP_ORIGIN'] ?? '').startsWith('https:'), help: 'APP_ORIGIN' },

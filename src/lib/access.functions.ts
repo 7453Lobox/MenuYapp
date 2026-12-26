@@ -55,9 +55,12 @@ export const access = createServerFn({ method: 'POST' })
       };
     }
     if (data.action === 'login') {
-      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional() }).parse(p);
+      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional(), robot: z.string().max(2048).optional() }).parse(p);
       const who = `login:${d.email}`;
-      const spare = hit(`login-ip:${clientIp()}`, 30, 10 * 60_000) && hit(who, 8, 15 * 60_000);
+      const door = hit(`login-ip:${clientIp()}`, 30, 10 * 60_000);
+      // Before counting tries on the account, so a robot cannot lock its owner out.
+      if (door) await (await import('./robot.server')).person(d.robot);
+      const spare = door && hit(who, 8, 15 * 60_000);
       const [u] = await rows<{ id: string; password_hash: string | null; session_version: number; is_superadmin: boolean; blocked: number; totp: string | null; totp_codes: string | null }>(db, 'SELECT id,password_hash,session_version,is_superadmin,blocked,totp,totp_codes FROM accounts WHERE email=?', [d.email]);
       if (!spare) {
         // One note per window: a robot must not fill the log.
@@ -93,8 +96,9 @@ export const access = createServerFn({ method: 'POST' })
     }
     if (data.action === 'logout' || data.action === 'idle') { if (actor) await s.audit(data.action === 'idle' ? 'session.idle' : 'logout'); await s.endSession(); return { ok: true as const }; }
     if (data.action === 'forgot') {
-      const { email } = z.object({ email: emailSchema }).parse(p);
+      const { email, robot } = z.object({ email: emailSchema, robot: z.string().max(2048).optional() }).parse(p);
       must(`forgot-ip:${clientIp()}`, 10, 60 * 60_000); must(`forgot:${email}`, 4, 60 * 60_000);
+      await (await import('./robot.server')).person(robot);
       const { mailReady, sendMail } = await import('./mail.server');
       if (!mailReady()) throw new Error('El correo de recuperación aún no está activo. Escríbenos por WhatsApp y te ayudamos.');
       const [u] = await rows<{ id: string }>(db, 'SELECT id FROM accounts WHERE email=?', [email]);
@@ -165,7 +169,7 @@ export const access = createServerFn({ method: 'POST' })
       const m = await import('./menu.server');
       const id = () => z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/).max(100) }).parse(p).id;
       const conn = await db.getConnection();
-      const dish = async (x: string) => (await rows<Record<string, unknown>>(conn, `SELECT name,price,cost,description,category_id,tag,visible,(img IS NOT NULL) AS img,(model IS NOT NULL) AS model,JSON_LENGTH(options) AS options FROM menu_items WHERE tenant_id={T} AND id=?`, [x]))[0] ?? null;
+      const dish = async (x: string) => (await rows<Record<string, unknown>>(conn, `SELECT name,price,cost,description,category_id,tag,visible,img,(model IS NOT NULL) AS model,JSON_LENGTH(options) AS options FROM menu_items WHERE tenant_id={T} AND id=?`, [x]))[0] ?? null;
       const DISH = { name: 'Nombre', price: 'Precio', cost: 'Costo', description: 'Descripción', category_id: 'Categoría', tag: 'Etiqueta', visible: 'Visible', img: 'Foto', model: 'Modelo 3D', options: 'Grupos de opciones' };
       const catName = async (x: string) => (await rows<{ name: string }>(conn, 'SELECT name FROM categories WHERE tenant_id={T} AND id=?', [x]))[0]?.name ?? '';
       try {

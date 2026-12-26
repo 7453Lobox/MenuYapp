@@ -27,6 +27,8 @@ colocar "$AQUI" "$CARPETA" "$USUARIO"
 systemctl restart "$SERVICIO"
 if responde "$PUERTO"; then
   bien "Versión nueva funcionando"
+  programar_copias && bien "Copia diaria programada (4:15 a. m.)"
+  [ -f "$NUBE" ] || aviso "Las copias quedan solo en este servidor. Para guardarlas también en Cloudflare: bash activar-copias.sh"
   # Quedan las 5 últimas versiones.
   find "$CARPETA/versiones" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +6 | while read -r v; do [ "$v" = "$(readlink -f "$CARPETA/actual")" ] || rm -rf "$v"; done
 else

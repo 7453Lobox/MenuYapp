@@ -87,6 +87,7 @@ plantilla "$USUARIO" "$DOMINIO" "node-$PUERTO"
 nginx -t >/dev/null 2>&1 || alto "El servidor web no aceptó la configuración. Envíame lo que muestra: nginx -t"
 TERMINADO=1
 bien "$DOMINIO conectado"
+programar_copias; bien "Copia diaria programada (4:15 a. m.). Para guardarla también en Cloudflare: bash activar-copias.sh"
 
 paso "Candado (HTTPS)"
 if [ -f "/home/$USUARIO/conf/web/$DOMINIO/ssl/$DOMINIO.pem" ]; then bien "Ya tenía certificado"

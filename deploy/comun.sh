@@ -40,3 +40,21 @@ colocar() {
   apuntar "$VERSION" "$carpeta" "$usuario"
 }
 apuntar() { ln -sfn "$1" "$2/actual.nuevo"; mv -Tf "$2/actual.nuevo" "$2/actual"; chown -h "$3:$3" "$2/actual"; }
+# --- Copias de seguridad. Todo esto es solo de root: ni el sitio web puede leer las claves de la nube.
+GUIONES=/usr/local/lib/menuyapp
+NUBE=/etc/menuyapp-nube.conf
+TAREA=/etc/cron.d/menuyapp
+UNIDAD=/etc/systemd/system/$SERVICIO
+node_de() { local n; n=$(sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$UNIDAD" 2>/dev/null | head -1); [ -x "$n" ] && echo "$n" || command -v node; }
+# Ejecuta una orden de la nube con las claves de su archivo. Nunca se ven en la lista de programas.
+nube() ( local k; for k in R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY BACKUP_KEY; do export "$k=$(dato "$NUBE" "$k")"; done; "$(node_de)" "$AQUI/nube.mjs" "$@" )
+# Deja los guiones de copia en una carpeta de root y programa la copia diaria a las 4:15.
+programar_copias() {
+  install -d -m 755 -o root -g root "$GUIONES"
+  if [ "$AQUI" != "$GUIONES" ]; then
+    install -m 755 -o root -g root "$AQUI/respaldo.sh" "$AQUI/restaurar.sh" "$AQUI/activar-copias.sh" "$GUIONES/"
+    install -m 644 -o root -g root "$AQUI/comun.sh" "$AQUI/nube.mjs" "$AQUI/database/schema.sql" "$GUIONES/"
+  fi
+  if [ -f "$TAREA" ] && grep -vE '^[[:space:]]*(#|$)' "$TAREA" | grep -qv 'respaldo\.sh'; then aviso "$TAREA tiene otras tareas y no lo cambié."; return 0; fi
+  printf '# Copia diaria de MenuyApp\n15 4 * * * root bash %s/respaldo.sh >/dev/null 2>&1\n' "$GUIONES" > "$TAREA"; chmod 644 "$TAREA"
+}

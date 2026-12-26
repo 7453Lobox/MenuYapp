@@ -1414,3 +1414,4 @@ button.mesa.ready i { background: var(--wa); }
 .ai-pick { margin: 4px 0 18px; } .ai-pick-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .ai-pick form { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; } .ai-pick input { flex: 1 1 220px; min-height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 99px; background: var(--card); color: inherit; font-size: 16px; }
 .ai-pick-why { margin: 10px 4px 6px; font-weight: 600; } .ai-pick-note { margin: 10px 4px; font-size: 14px; color: var(--muted-foreground); }
+.robot { min-height: 65px; } .robot p { padding: 10px 12px; border-radius: 12px; background: #FBDDDA; color: #8C1D18; font-size: 14px; text-align: left; }

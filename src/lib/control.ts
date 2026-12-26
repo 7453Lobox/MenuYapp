@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { safeErrors } from './access.functions';
+import { MAX_DISH, MAX_PERCENT } from './commission';
+import { REPORTS, type ReportId } from './reports';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Revisa las fechas');
 /** The same filters for the map and the log: what is chosen in one is seen in the other. */
@@ -11,11 +13,14 @@ export const filterSchema = z.object({
 });
 export type Filter = z.infer<typeof filterSchema>;
 export type LogRow = { id: number; at: string; who: string; userId: string | null; role: string; restaurant: string; slug: string; action: string; detail: string; ref: string; changes: import('./audit').Change[]; op: string; together: number; ip: string; country: string; device: string; os: string; browser: string; seal: number | null; hash: string };
-export type VisitRow = { id: number; at: string; minutes: number; kind: import('./visits').VisitKind; restaurant: string; slug: string; path: string; pages: number; country: string; city: string; form: string; device: string; os: string; browser: string; screen: string; lang: string; source: string };
+export type VisitRow = { id: number; at: string; minutes: number; kind: import('./visits').VisitKind; restaurant: string; slug: string; path: string; pages: number; country: string; city: string; form: string; device: string; os: string; browser: string; screen: string; lang: string; source: string; ip: string };
 export type UserRow = { id: string; name: string; email: string; superadmin: boolean; blocked: boolean; twoStep: boolean; lastSignIn: string | null; createdAt: string | null; sessions: number; places: { slug: string; name: string; role: string }[] };
 export type SessionRow = { key: string; me: boolean; name: string; superadmin: boolean; since: string | null; seen: string | null; device: string; ip: string; country: string };
 export type GrowthRow = { slug: string; name: string; country: string; currency: string; since: string; days: number; visits30: number; compare: import('./baseline').Compare; baseline: import('./baseline').Baseline | null };
 
+/** Written by deploy/respaldo.sh each time it runs. */
+export type Backup = { at: string; ok: boolean; size: number; cloud: 'ok' | 'off' | 'fail'; cloudAt: string; error?: string };
+const ruleSchema = z.object({ kind: z.enum(['percent', 'dish']), rate: z.number().int().min(1, 'Escribe un valor mayor que cero').max(MAX_DISH, 'El valor por plato es muy alto'), waiter: z.boolean(), late: z.boolean() }).refine((r) => r.kind === 'dish' || r.rate <= MAX_PERCENT, 'El porcentaje puede ir de 0,01 a 30 %');
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('live') }),
   z.object({ action: z.literal('traffic'), f: filterSchema }), z.object({ action: z.literal('team'), f: filterSchema }),
@@ -25,6 +30,9 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('users') }), z.object({ action: z.literal('block'), id: z.string().uuid(), on: z.boolean() }), z.object({ action: z.literal('signOut'), id: z.string().uuid() }),
   z.object({ action: z.literal('security') }), z.object({ action: z.literal('closeSession'), key: z.string().regex(/^[a-f0-9]{16}$/) }),
   z.object({ action: z.literal('totpStart'), password: z.string().min(1, 'Escribe tu contraseña').max(72) }), z.object({ action: z.literal('totpOn'), code: z.string().max(12) }), z.object({ action: z.literal('totpOff'), password: z.string().min(1, 'Escribe tu contraseña').max(72), code: z.string().max(12) }),
+  z.object({ action: z.literal('report'), id: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]), f: filterSchema }),
+  z.object({ action: z.literal('commission') }), z.object({ action: z.literal('commissionRule'), rule: ruleSchema }), z.object({ action: z.literal('commissionSet'), slug: z.string().max(40), on: z.boolean(), rule: ruleSchema }),
+  z.object({ action: z.literal('commissionAll'), on: z.boolean() }), z.object({ action: z.literal('commissionCut'), id: z.string().uuid(), status: z.enum(['pending', 'paid', 'waived']) }), z.object({ action: z.literal('commissionDetail'), slug: z.string().max(40), cut: z.union([z.string().uuid(), z.literal('')]) }),
   z.object({ action: z.literal('payments') }), z.object({ action: z.literal('modules') }), z.object({ action: z.literal('setModule'), slug: z.string().max(40), key: z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar']), on: z.boolean() }), z.object({ action: z.literal('system') }),
 ]);
 export type ControlInput = z.input<typeof input>;
@@ -51,6 +59,13 @@ export const control = createServerFn({ method: 'POST' }).middleware([safeErrors
     case 'totpStart': return { kind: 'totp' as const, ...(await m.totpStart(actor, data.password)) };
     case 'totpOn': return { kind: 'codes' as const, codes: await m.totpOn(actor, data.code) };
     case 'totpOff': await m.totpOff(actor, data.password, data.code); return { kind: 'security' as const, ...(await m.security(actor.id)) };
+    case 'report': return { kind: 'report' as const, ...(await (await import('./reports.server')).report(data.id, data.f)) };
+    case 'commission': return { kind: 'commission' as const, ...(await (await import('./commission.server')).overview()) };
+    case 'commissionRule': { const k = await import('./commission.server'); await k.setGeneral(data.rule); return { kind: 'commission' as const, ...(await k.overview()) }; }
+    case 'commissionSet': { const k = await import('./commission.server'); await k.setTenant(data.slug, data.on, data.rule); return { kind: 'commission' as const, ...(await k.overview()) }; }
+    case 'commissionAll': { const k = await import('./commission.server'); await k.setAll(data.on); return { kind: 'commission' as const, ...(await k.overview()) }; }
+    case 'commissionCut': { const k = await import('./commission.server'); await k.setCut(data.id, data.status); return { kind: 'commission' as const, ...(await k.overview()) }; }
+    case 'commissionDetail': return { kind: 'commissionDetail' as const, ...(await (await import('./commission.server')).detail(data.slug, data.cut)) };
     case 'payments': return { kind: 'payments' as const, payments: await m.payments() };
     case 'modules': return { kind: 'modules' as const, list: await m.modules() };
     case 'setModule': await m.setModule(data.slug, data.key, data.on); return { kind: 'modules' as const, list: await m.modules() };

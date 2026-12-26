@@ -31,10 +31,10 @@ const api = getRouteApi("/superadmin");
 /** What is chosen lives in the address, so the map and the log always look at the same thing. */
 export function useFilter() {
   const s = api.useSearch(), nav = api.useNavigate();
-  const { tab: _t, ref: _r, ver: _v, src: _s, ...raw } = s, f: Filter = filterSchema.parse({ ...raw, tz: TZ });
+  const { tab: _t, ref: _r, ver: _v, src: _s, rep: _p, ...raw } = s, f: Filter = filterSchema.parse({ ...raw, tz: TZ });
   const set = (p: Partial<typeof s>) => void nav({ search: (old) => clean({ ...old, page: undefined, ...p }), replace: true, resetScroll: false });
   const go = (p: Partial<typeof s>) => { void nav({ search: (old) => clean({ ...old, page: undefined, ...p }) }); scrollTo({ top: 0, behavior: "instant" }); };
-  const clear = () => void nav({ search: { tab: s.tab, ver: s.ver, src: s.src }, replace: true, resetScroll: false });
+  const clear = () => void nav({ search: { tab: s.tab, ver: s.ver, src: s.src, rep: s.rep }, replace: true, resetScroll: false });
   const used = Object.keys(raw).some((k) => k !== "page" && k !== "days" && raw[k as keyof typeof raw] !== undefined && raw[k as keyof typeof raw] !== "");
   return { f, s, set, go, clear, used };
 }
@@ -70,10 +70,10 @@ export const Stats = ({ list }: { list: { n: ReactNode; label: string; note?: Re
   ? <button key={x.label} type="button" className={x.tone ?? ""} onClick={x.onClick}><b>{x.n}</b><span>{x.label}</span>{x.note && <small>{x.note}</small>}</button> : <div key={x.label} className={x.tone ?? ""}><b>{x.n}</b><span>{x.label}</span>{x.note && <small>{x.note}</small>}</div>)}</div>;
 export const Change = ({ now, was }: { now: number; was: number }) => { if (!was) return <>Sin datos anteriores</>; const p = Math.round(((now - was) / was) * 100); return <span className={p < 0 ? "su-down" : p > 0 ? "su-up" : ""}>{p > 0 ? "▲" : p < 0 ? "▼" : "="} {Math.abs(p)} % frente al periodo anterior</span>; };
 /** Ranking with a bar per row. */
-export function Rank({ list, empty = "Todavía no hay datos en este periodo.", onPick }: { list: { name: string; n: number; key?: string }[]; empty?: string; onPick?: (key: string) => void }) {
+export function Rank({ list, empty = "Todavía no hay datos en este periodo.", onPick, show = num }: { show?: (n: number) => string; list: { name: string; n: number; key?: string }[]; empty?: string; onPick?: (key: string) => void }) {
   const max = Math.max(1, ...list.map((x) => x.n)), all = list.reduce((s, x) => s + x.n, 0);
   if (!list.length) return <p className="su-none">{empty}</p>;
-  return <ul className="su-rank">{list.map((x) => { const body = <><span>{x.name || "Sin dato"}</span><b>{num(x.n)}</b><i aria-hidden><u style={{ width: `${(x.n / max) * 100}%` }} /></i><em>{Math.round((x.n / all) * 100)} %</em></>; return <li key={x.key ?? x.name}>{onPick ? <button type="button" onClick={() => onPick(x.key ?? x.name)}>{body}</button> : <div>{body}</div>}</li>; })}</ul>;
+  return <ul className="su-rank">{list.map((x) => { const body = <><span>{x.name || "Sin dato"}</span><b>{show(x.n)}</b><i aria-hidden><u style={{ width: `${(x.n / max) * 100}%` }} /></i><em>{Math.round((x.n / all) * 100)} %</em></>; return <li key={x.key ?? x.name}>{onPick ? <button type="button" onClick={() => onPick(x.key ?? x.name)}>{body}</button> : <div>{body}</div>}</li>; })}</ul>;
 }
 /** Columns over time, with the exact value on top when pointing at one and the same data as a table. */
 export function Columns({ data, unit, height = 150, show = num }: { data: { label: string; n: number; tip?: string }[]; unit: string; height?: number; show?: (n: number) => string }) {

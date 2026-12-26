@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { Activity, BadgeDollarSign, Boxes, Building2, Globe2, History, Inbox, LayoutDashboard, LogOut, Megaphone, Menu as MenuIcon, ReceiptText, Settings2, ShieldCheck, Users as UsersIcon, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, BadgeDollarSign, Boxes, Building2, Globe2, History, Inbox, LayoutDashboard, FileSpreadsheet, Percent, LogOut, Megaphone, Menu as MenuIcon, ReceiptText, Settings2, ShieldCheck, Users as UsersIcon, Wallet, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CenterPage, Logo } from "@/components/app/Pages";
@@ -13,6 +13,9 @@ import { ProviderPanel } from "@/components/admin/ProviderPanel";
 import { Dashboard } from "@/components/admin/super/Dashboard";
 import { LogView } from "@/components/admin/super/LogView";
 import { MapView, VIEWS } from "@/components/admin/super/MapView";
+import { Commissions } from "@/components/admin/super/Commissions";
+import { Reports } from "@/components/admin/super/Reports";
+import { REPORTS, type ReportId } from "@/lib/reports";
 import { Security, Users } from "@/components/admin/super/People";
 import { Modules, Payments, System } from "@/components/admin/super/Platform";
 import { Restaurants } from "@/components/admin/super/Restaurants";
@@ -25,15 +28,15 @@ import { fmt } from "@/lib/money";
 import { platformAdmin, type LeadRow } from "@/lib/platform.functions";
 import css from "@/super.css?url";
 
-const TABS = ["dashboard", "mapa", "bitacora", "restaurantes", "usuarios", "interesados", "pagos", "historial", "precios", "promos", "modulos", "seguridad", "contacto", "sistema"] as const;
+const TABS = ["dashboard", "reportes", "mapa", "bitacora", "restaurantes", "usuarios", "interesados", "pagos", "historial", "precios", "promos", "comisiones", "modulos", "seguridad", "contacto", "sistema"] as const;
 type Tab = (typeof TABS)[number];
 const INFO: Record<Tab, [string, LucideIcon]> = {
-  dashboard: ["Dashboard", LayoutDashboard], mapa: ["Mapa en vivo", Globe2], bitacora: ["Bitácora", History], restaurantes: ["Restaurantes", Building2], usuarios: ["Usuarios", UsersIcon], interesados: ["Interesados", Inbox],
+  dashboard: ["Dashboard", LayoutDashboard], reportes: ["Reportes", FileSpreadsheet], comisiones: ["Comisiones", Percent], mapa: ["Mapa en vivo", Globe2], bitacora: ["Bitácora", History], restaurantes: ["Restaurantes", Building2], usuarios: ["Usuarios", UsersIcon], interesados: ["Interesados", Inbox],
   pagos: ["Pagos por confirmar", Wallet], historial: ["Historial de pagos", ReceiptText], precios: ["Planes y precios", BadgeDollarSign], promos: ["Promociones", Megaphone], modulos: ["Módulos", Boxes], seguridad: ["Seguridad", ShieldCheck], contacto: ["Cobros y contacto", Settings2], sistema: ["Sistema", Activity],
 };
-const GROUPS: [string, Tab[]][] = [["", ["dashboard"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos"]], ["Plataforma", ["modulos", "seguridad", "contacto", "sistema"]]];
+const GROUPS: [string, Tab[]][] = [["", ["dashboard", "reportes"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Plataforma", ["modulos", "seguridad", "contacto", "sistema"]]];
 const { tz: _tz, ...FILTER } = filterSchema.shape;
-const search = z.object({ tab: z.enum(TABS).optional().catch(undefined), ref: z.string().max(80).optional().catch(undefined), ver: z.enum(VIEWS).optional().catch(undefined), src: z.enum(["cambios", "visitas"]).optional().catch(undefined) })
+const search = z.object({ tab: z.enum(TABS).optional().catch(undefined), ref: z.string().max(80).optional().catch(undefined), ver: z.enum(VIEWS).optional().catch(undefined), src: z.enum(["cambios", "visitas"]).optional().catch(undefined), rep: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]).optional().catch(undefined) })
   .and(z.object(Object.fromEntries(Object.entries(FILTER).map(([k, v]) => [k, (v as z.ZodTypeAny).optional().catch(undefined)])) as unknown as { [K in keyof typeof FILTER]: z.ZodOptional<(typeof FILTER)[K]> }));
 export const Route = createFileRoute("/superadmin")({
   ssr: false, validateSearch: search,
@@ -76,7 +79,7 @@ function Panel({ onOut }: { onOut: (idle?: boolean) => void }) {
         {GROUPS.map(([g, list]) => <div key={g} className="pf-group">{g && <small>{g}</small>}{list.map((k) => { const [label, I] = INFO[k]; return <button key={k} type="button" className={at === k ? "on" : ""} aria-current={at === k ? "page" : undefined} onClick={() => { setOpen(false); void nav({ search: { tab: k } }); scrollTo({ top: 0, behavior: "instant" }); }}><I size={18} />{label}{!!badge[k] && <i>{badge[k]}</i>}</button>; })}</div>)}
         <button type="button" className="mt-auto" onClick={() => onOut()}><LogOut size={18} />Cerrar sesión</button></nav>
       <main className="pf-main adm"><h1>{INFO[at][0]}</h1>
-        {wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
+        {wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "reportes" ? <Reports /> : at === "comisiones" ? <Commissions /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
           : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : <System />}
       </main>
       {idle.left != null && <div className="overlay" role="presentation"><section className="su-idle" role="alertdialog" aria-modal="true" aria-label="Sesión por cerrarse"><h2>¿Sigues ahí?</h2><p>Por seguridad cerramos tu sesión en {idle.left} segundos.</p><div className="su-end"><button type="button" className="btn-fire" autoFocus onClick={idle.stay}>Seguir conectado</button><button type="button" className="btn-ghost" onClick={() => onOut()}>Salir</button></div></section></div>}

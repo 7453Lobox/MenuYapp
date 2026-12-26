@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, ScanText, X } from "lucide-react";
 import { SocialButtons } from "@/components/admin/LoginForm";
+import { Robot } from "@/components/app/Robot";
 import { PasswordField } from "@/components/admin/PasswordField";
 import { readPhoto } from "@/components/admin/readImage";
 import { fill } from "@/i18n/sales";
@@ -21,7 +22,7 @@ const KEY = "my:app:draft", COLORS = ["#FF5A1F", "#C8201D", "#E0A100", "#0E9F5B"
 export function Create({ template: start }: { template?: string | undefined }) {
   const { t, lang, data, to } = useSales(), c = t.crear, make = useServerFn(createRestaurant);
   const [d, setD] = useState<Draft>({ step: start ? 2 : 1, template: template(start).id, name: "", whatsapp: "", city: "", country: COUNTRIES.some((x) => x.code === data.country) ? data.country : "CO", primary: "", logo: "", sample: true });
-  const [me, setMe] = useState<{ name: string } | null>(null), [person, setPerson] = useState({ name: "", email: "", password: "" }), [site, setSite] = useState("");
+  const [me, setMe] = useState<{ name: string } | null>(null), [person, setPerson] = useState({ name: "", email: "", password: "" }), [site, setSite] = useState(""), [robot, setRobot] = useState(""), [round, setRound] = useState(0);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), title = useRef<HTMLHeadingElement>(null), first = useRef(true);
   const set = (p: Partial<Draft>) => { setError(""); setD((x) => ({ ...x, ...p })); };
   useEffect(() => {
@@ -38,10 +39,10 @@ export function Create({ template: start }: { template?: string | undefined }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      const { slug } = await make({ data: { restaurant: { name: d.name, country: d.country, lang, template: d.template, whatsapp: d.whatsapp, city: d.city, sample: d.sample && !d.dishes?.length, ...(d.primary ? { primary: d.primary } : {}), ...(d.logo ? { logo: d.logo } : {}) }, account: me ? null : person, ...(d.dishes?.length ? { dishes: d.dishes } : {}), site } });
+      const { slug } = await make({ data: { restaurant: { name: d.name, country: d.country, lang, template: d.template, whatsapp: d.whatsapp, city: d.city, sample: d.sample && !d.dishes?.length, ...(d.primary ? { primary: d.primary } : {}), ...(d.logo ? { logo: d.logo } : {}) }, account: me ? null : person, ...(d.dishes?.length ? { dishes: d.dishes } : {}), site, robot } });
       try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
       window.location.href = `/r/${slug}/admin`;
-    } catch (x) { setError(x instanceof Error ? x.message : "Error"); setBusy(false); }
+    } catch (x) { setError(x instanceof Error ? x.message : "Error"); setBusy(false); setRound((n) => n + 1); }
   };
   const steps = [c.s1, c.s2, c.s3];
   return (
@@ -73,6 +74,7 @@ export function Create({ template: start }: { template?: string | undefined }) {
             <label>{c.pass}<PasswordField value={person.password} onChange={(password) => setPerson({ ...person, password })} placeholder={c.pass} autoComplete="new-password" /><small>{c.passHelp}</small></label>
             <p className="muted">{c.have} <a className="underline" href="/ingresar">{c.enter}</a></p></>}
           <input className="sl-hp" tabIndex={-1} autoComplete="off" aria-hidden value={site} onChange={(e) => setSite(e.target.value)} />
+          {!me && <Robot onToken={setRobot} round={round} lang={lang} blocked={c.robot} />}
           {error && <p className="sl-err" role="alert">{error}</p>}
           <div className="cr-end"><button type="button" className="btn-ghost" disabled={busy} onClick={() => go(2)}><ArrowLeft size={17} /> {c.back}</button><button className="btn-fire" disabled={busy}>{busy ? c.making : c.make}</button></div>
           <small className="muted">{c.terms.split(/(\{t\}|\{p\})/).map((x, i) => (x === "{t}" ? <a key={i} className="underline" href={to("/terminos")} target="_blank" rel="noopener">{t.foot.terms}</a> : x === "{p}" ? <a key={i} className="underline" href={to("/privacidad")} target="_blank" rel="noopener">{t.foot.privacy}</a> : x))}</small>

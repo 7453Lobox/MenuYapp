@@ -16,7 +16,7 @@ const person = z.object({ name: personName, email: emailSchema, password: strong
 
 /** Sign-up: creates the account when there is no session, the restaurant with its trial, and signs in. */
 export const createRestaurant = createServerFn({ method: 'POST' }).middleware([safeErrors])
-  .inputValidator((d: unknown) => z.object({ restaurant, account: person.nullable(), dishes: z.array(dishSchema).max(400).optional(), site: z.string().max(200).optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ restaurant, account: person.nullable(), dishes: z.array(dishSchema).max(400).optional(), site: z.string().max(200).optional(), robot: z.string().max(2048).optional() }).parse(d))
   .handler(async ({ data }) => {
     const s = await import('./session.server');
     s.sameOrigin(); s.noStore();
@@ -28,6 +28,7 @@ export const createRestaurant = createServerFn({ method: 'POST' }).middleware([s
     const { createTenant, inTransaction, newId } = await import('./create.server');
     const { rows } = await import('./db.server');
     const actor = await s.sessionActor();
+    if (!actor) await (await import('./robot.server')).person(data.robot);
     if (!actor && !data.account) throw new Error('Crea tu cuenta para guardar tu menú');
     const hash = !actor && data.account ? await (await import('bcryptjs')).hash(data.account.password, 12) : '';
     const out = await inTransaction(async (conn) => {
@@ -52,7 +53,7 @@ export const createRestaurant = createServerFn({ method: 'POST' }).middleware([s
     return { slug: out.t.slug };
   });
 
-const lead = z.object({ kind: z.enum(['llave', 'multi', 'ar', 'carta', 'duda']), name: z.string().trim().min(2, 'Escribe tu nombre').max(80), contact: z.string().trim().min(6, 'Escribe tu WhatsApp o tu correo').max(120), restaurant: z.string().trim().max(80).default(''), country: z.enum(codes).default('CO'), lang: z.enum(LANGS).default('es'), message: z.string().trim().max(1000).default(''), site: z.string().max(200).optional() });
+const lead = z.object({ kind: z.enum(['llave', 'multi', 'ar', 'carta', 'duda']), name: z.string().trim().min(2, 'Escribe tu nombre').max(80), contact: z.string().trim().min(6, 'Escribe tu WhatsApp o tu correo').max(120), restaurant: z.string().trim().max(80).default(''), country: z.enum(codes).default('CO'), lang: z.enum(LANGS).default('es'), message: z.string().trim().max(1000).default(''), site: z.string().max(200).optional(), robot: z.string().max(2048).optional() });
 /** «Solicitar diseño a medida»: saved for the SuperAdmin; the page then opens WhatsApp. */
 export const sendLead = createServerFn({ method: 'POST' }).middleware([safeErrors]).inputValidator((d: unknown) => lead.parse(d)).handler(async ({ data }) => {
   const s = await import('./session.server'); s.sameOrigin(); s.noStore();
@@ -60,6 +61,7 @@ export const sendLead = createServerFn({ method: 'POST' }).middleware([safeError
   const { must } = await import('./rate.server');
   const { clientIp } = await import('./tenant.server');
   must(`lead:${clientIp()}`, 8, 60 * 60_000);
+  await (await import('./robot.server')).person(data.robot);
   const { database } = await import('./db.server');
   await database().execute('INSERT INTO leads(id,kind,name,contact,restaurant,country,lang,message) VALUES (UUID(),?,?,?,?,?,?,?)', [data.kind, data.name, data.contact, data.restaurant, data.country, data.lang, data.message]);
   const { sendMail } = await import('./mail.server');

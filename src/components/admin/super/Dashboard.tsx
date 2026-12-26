@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { country } from "@/lib/country";
 import type { GrowthRow } from "@/lib/control";
 import { cop, editMoney, money, parseMoney } from "@/lib/money";
+import { BackupState } from "./Platform";
 import { Card, Change, Columns, date, fail, Loading, num, shortDay, Stats, TZ, useAsk, useControl, useFilter, usePlatform } from "./shared";
 
 const SOURCE = { dato: "Dato del restaurante", inicio: "Contra su primer mes aquí", falta: "Falta anotar el antes", pronto: "Aún es pronto para comparar" } as const;
@@ -12,11 +13,12 @@ const HOW = ["Teléfono y WhatsApp a mano", "Apps de domicilios", "Solo en el lo
 const month = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("es-CO", { month: "short", year: "2-digit" });
 const cur = (r: GrowthRow) => country(r.country).currency;
 export function Dashboard() {
-  const q = useAsk("dashboard", { action: "dashboard", tz: TZ }, { refetchInterval: 60_000 }), live = useAsk("live", { action: "live" }, { refetchInterval: 5000 }), rest = usePlatform().data?.restaurants ?? [], { go } = useFilter(), d = q.data;
+  const q = useAsk("dashboard", { action: "dashboard", tz: TZ }, { refetchInterval: 60_000 }), sys = useAsk("system", { action: "system" }, { refetchInterval: 300_000 }), live = useAsk("live", { action: "live" }, { refetchInterval: 5000 }), rest = usePlatform().data?.restaurants ?? [], { go } = useFilter(), d = q.data;
   if (!d) return <Loading error={q.isError} />;
   const measured = d.growth.filter((g) => g.compare.orders != null), up = measured.filter((g) => g.compare.orders! > 0).length, sorted = measured.map((g) => g.compare.orders!).sort((a, b) => a - b), mid = sorted.length ? sorted[Math.floor(sorted.length / 2)]! : null, missing = d.growth.filter((g) => g.compare.source === "falta").length;
   const f = d.funnel, steps: [string, number][] = [["Visitaron la web", f.visitors], ["Pidieron información", f.leads], ["Crearon su menú", f.signups], ["Clientes con plan activo", f.active]], top = Math.max(1, ...steps.map((x) => x[1]));
   return <>
+    {sys.data && <BackupState b={sys.data.backup} />}
     <Stats list={[{ n: num(d.orders30), label: "pedidos en 30 días", note: <Change now={d.orders30} was={d.ordersPrev} /> }, { n: num(d.states.active), label: "restaurantes con plan", note: `${d.states.trial} en prueba · ${d.states.suspended} suspendidos`, onClick: () => go({ tab: "restaurantes" }) }, { n: cop(rest.filter((r) => !r.demo).reduce((s, r) => s + r.monthly, 0)), label: "ingreso mensual por planes" },
       { n: num(live.data?.restaurants.length ?? 0), label: "restaurantes conectados ahora", onClick: () => go({ tab: "mapa", ver: "restaurantes" }) }, { n: num(live.data?.total ?? 0), label: "personas viendo ahora", onClick: () => go({ tab: "mapa", ver: "ahora" }) }]} />
     <Card title="Antes y después de MenuyApp" note="Un mes de cada restaurante antes de trabajar con nosotros, frente a sus últimos 30 días.">

@@ -39,11 +39,28 @@ cd /home/xatrix && unzip -q -o MenuyApp-VPS.zip && cd menuyapp-vps && bash actua
 ```
 Guarda una copia antes y, si la nueva no arranca, vuelve sola a la anterior. Para volver tú: `bash actualizar.sh --volver`.
 
-## Copia de seguridad diaria (recomendada)
+## Copias de seguridad
+La copia diaria (4:15 a. m.) se programa sola al instalar o actualizar. Quedan 14 días en `private/menuyapp/copias`. Para guardarlas también fuera del servidor, en Cloudflare R2:
+
+1. En Cloudflare: **R2 Object Storage** → **Create bucket** → nombre `menuyapp-copias` → **Create bucket**. Déjalo privado.
+2. En R2 → **Manage API tokens** → **Create API token**: permiso **Object Read & Write**, solo para el bucket `menuyapp-copias`. Copia la dirección S3, el **Access Key ID** y el **Secret Access Key** (este último se muestra una sola vez).
+3. En el servidor, dentro de `menuyapp-vps`:
 ```bash
-echo "15 4 * * * root bash /home/xatrix/menuyapp-vps/respaldo.sh >/dev/null" > /etc/cron.d/menuyapp
+bash activar-copias.sh
 ```
-Quedan 14 días en `private/menuyapp/copias`. Descarga una de vez en cuando: una copia en el mismo servidor no sirve si el servidor se daña.
+Guarda la **clave de recuperación** que aparece fuera del servidor: sin ella las copias no se pueden abrir. En Cloudflare quedan los últimos 30 días y la primera copia de cada mes durante un año, cifradas. El estado se ve en Súper Admin → Sistema.
+
+Ver las copias, comprobar la última y volver a una:
+```bash
+bash restaurar.sh
+```
+```bash
+bash restaurar.sh --comprobar
+```
+```bash
+bash restaurar.sh NOMBRE
+```
+**Si el servidor se pierde:** en el nuevo ejecuta `instalar.sh`, luego `activar-copias.sh` (pega tu clave de recuperación en el paso 5) y después `restaurar.sh NOMBRE`.
 
 ## Claves opcionales
 Se escriben en `private/menuyapp/.env`. Nunca las envíes por chat. Lo que no tenga claves queda oculto.
@@ -53,6 +70,7 @@ Se escriben en `private/menuyapp/.env`. Nunca las envíes por chat. Lo que no te
 | Recuperar contraseña por correo | `SMTP_URL`, `SMTP_FROM` |
 | Pagos con Wompi | los cuatro `WOMPI_…`, del mismo ambiente. Dirección de eventos: `https://TU-DOMINIO/api/public/wompi-webhook` |
 | Entrar con Google, Facebook o Apple | sus claves. Dirección de regreso: `https://TU-DOMINIO/api/auth/google` (o `facebook`, `apple`) |
+| Protección contra robots al entrar y registrarse | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (Cloudflare → Turnstile, gratis; agrega tu dominio) |
 | Inteligencia artificial | `ANTHROPIC_API_KEY` (pago por uso) y `AI_MONTHLY_LIMIT` |
 
 Después: `systemctl restart menuyapp`

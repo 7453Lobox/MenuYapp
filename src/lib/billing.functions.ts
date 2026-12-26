@@ -27,7 +27,8 @@ export const getBilling = createServerFn({method:'POST'}).handler(async () => {
   const promos=sub?livePromos(await readPromos(db),sub.plan,today(),await usedPromos(db,true)).filter(p=>p.visible):[];
   const {readService}=await import('./site.server');const service=await readService(db);
   const [arPaid]=await rows<{n:number}>(db,"SELECT COUNT(*) AS n FROM payments WHERE tenant_id={T} AND status='paid' AND JSON_EXTRACT(payload,'$.modules.ar')=true");
-  return {service:{state:service.state,trialEnds:service.trialEnds},arPaid:Number(arPaid?.n??0)>0,promos,pricing,maxAccounts:Object.values(roleLimits).reduce((s,n)=>s+n,0),modules,sub:sub ? normalizeSub(sub) : null,payments:payments.map(normalizePayment),cuentas:Number(usage?.cuentas ?? 0),developer:actor.role==='superadmin',wompiReady:wompiReady(),provider:await readProvider(db)};
+  const commission=await (await import('./commission.server')).mine().catch(()=>null);
+  return {commission,service:{state:service.state,trialEnds:service.trialEnds},arPaid:Number(arPaid?.n??0)>0,promos,pricing,maxAccounts:Object.values(roleLimits).reduce((s,n)=>s+n,0),modules,sub:sub ? normalizeSub(sub) : null,payments:payments.map(normalizePayment),cuentas:Number(usage?.cuentas ?? 0),developer:actor.role==='superadmin',wompiReady:wompiReady(),provider:await readProvider(db)};
 });
 
 export const startPayment = createServerFn({method:'POST'})
