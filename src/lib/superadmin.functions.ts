@@ -15,6 +15,7 @@ const pricingSchema = z.object({
   discounts: z.object({ semester: z.number().int().min(0).max(90), year: z.number().int().min(0).max(90) }),
   extraBranch: z.object({ setup: money, monthly: money }),
   arSetup: money,
+  arDishes: z.number().int().min(1, 'Incluye al menos un plato en 3D').max(1000),
   reminderDays: z.number().int().min(0).max(60),
 });
 const pricingInput = z.discriminatedUnion('action', [
@@ -45,6 +46,9 @@ export const pricingAdmin = createServerFn({ method: 'POST' })
           await conn.execute('INSERT INTO pricing_log(id,changed_by,changed_at,before_json,after_json) VALUES (UUID(),?,UTC_TIMESTAMP(3),?,?)', [actor.id, JSON.stringify(before), JSON.stringify(after)]);
           // Keep the last 50 changes.
           await conn.execute('DELETE FROM pricing_log WHERE id NOT IN (SELECT id FROM (SELECT id FROM pricing_log ORDER BY changed_at DESC LIMIT 50) AS keep)');
+          const { pricingDiff } = await import('./billing');
+          const { audit } = await import('./session.server');
+          await audit('pricing', data.action === 'reset' ? 'Volvió a los precios de fábrica' : '', actor.id, conn, { changes: pricingDiff(before, after).slice(0, 20).map((c) => { const [field, v] = [c.split(': ')[0]!, c.split(': ').slice(1).join(': ').split(' → ')]; return { field, from: v[0] ?? '', to: v[1] ?? '' }; }) });
           await conn.commit();
           (await import('./memo.server')).forgetMemo('sales:pricing');
         } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
@@ -79,7 +83,7 @@ export const promosAdmin = createServerFn({ method: 'POST' })
     const { requireSuperadmin } = await import('./session.server');
     const actor = await requireSuperadmin();
     const m = await import('./promos.server');
-    if (data.action !== 'get') await m.changePromos(actor.id, data);
+    if (data.action !== 'get') { await m.changePromos(actor.id, data); await (await import('./session.server')).audit('promos', data.action === 'remove' ? 'Eliminada' : 'Guardada', actor.id, undefined, { ref: data.action === 'save' ? data.promo.name : data.id }); }
     return m.promosView();
   });
 
@@ -101,8 +105,11 @@ export const planAdmin = createServerFn({ method: 'POST' })
       const mode = normalizeMode(data.plan, data.mode);
       if (mode !== data.mode) throw new Error('Esa modalidad no está disponible en este plan');
       const bonus = data.plan !== 'esencial' && mode === 'full' && data.bonus;
+      const cols = 'SELECT plan,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}', [was] = await rows<Record<string, unknown>>(db, cols);
       const [r] = await db.execute('UPDATE subscriptions SET plan=?, site_mode=?, landing_bonus=?, extra_branches=? WHERE tenant_id={T}', [data.plan, mode, bonus ? 1 : 0, data.plan === 'multi' ? data.extraBranches : 0]) as unknown as [{ affectedRows: number }];
       if (!r.affectedRows) throw new Error('No hay una suscripción registrada');
+      const [now] = await rows<Record<string, unknown>>(db, cols), { diff } = await import('./audit');
+      await (await import('./session.server')).audit('plan', '', null, db, { changes: diff(was, now, { plan: 'Plan', site_mode: 'Sitio', landing_bonus: 'Landing de regalo', extra_branches: 'Sedes adicionales' }) });
       const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
     }
     const [s] = await rows<{ plan: string; site_mode: string | null; landing_bonus: number | null; extra_branches: number }>(db, 'SELECT plan,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}');

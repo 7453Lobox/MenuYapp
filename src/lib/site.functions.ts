@@ -63,6 +63,8 @@ export const contentAdmin = createServerFn({ method: 'POST' })
       const raw = { texts, photos, sections: data.sections, featured: data.featured, combos: data.combos, prefix: data.prefix, oldPrefixes };
       await conn.execute('INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)', ['content', JSON.stringify(raw)]);
       await conn.execute('UPDATE tenants SET template=? WHERE id={T}', [T.id]);
+      const { diff } = await import('./audit');
+      await (await import('./session.server')).audit('content', '', null, conn, { changes: diff({ template: tenant().template, prefix: before.prefix, ...before.texts }, { template: T.id, prefix: data.prefix, ...base.texts, ...texts }, { template: 'Plantilla', prefix: 'Prefijo de pedidos' }) });
       await conn.commit();
       forgetTenant(tenant().slug); publish({ type: 'menu' });
       return normalizeContent(raw, T.id);

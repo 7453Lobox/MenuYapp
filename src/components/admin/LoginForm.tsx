@@ -26,7 +26,7 @@ export function SocialButtons({ next, label = "Continuar con" }: { next: string;
 
 /** Sign in to the platform, or to one restaurant when it shows its brand. */
 export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { name: string; logoSrc: string } | undefined; next: string; onIn?: ((r: { superadmin: boolean; restaurants: MyRestaurant[] }) => void) | undefined; onLocked?: ((lock: LockInfo) => void) | undefined; footer?: ReactNode }) {
-  const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), [code, setCode] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const m = email.safeParse(mail);
@@ -39,8 +39,9 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
         toast.success("Si el correo tiene una cuenta, te llegará un enlace para crear una nueva contraseña."); setMode("in");
       } else {
         if (!password) { toast.error("Escribe tu contraseña"); return; }
-        const r = await appClient.auth.signInWithPassword({ email: m.data, password });
+        const r = await appClient.auth.signInWithPassword({ email: m.data, password, ...(ask ? { code } : {}) });
         if (r.error) throw r.error;
+        if (r.code) { setAsk(true); return; }
         if (r.locked) onLocked?.(r.locked); else onIn?.({ superadmin: !!r.superadmin, restaurants: r.restaurants ?? [] });
       }
     } catch (err) { toast.error(err instanceof Error ? err.message : "No se pudo completar. Intenta de nuevo."); } finally { setBusy(false); }
@@ -54,6 +55,7 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
         {mode === "in" && <SocialButtons next={next} />}
         <label>Correo<input className="adm-field" type="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} /></label>
         {mode === "in" && <label>Contraseña<PasswordField value={password} onChange={setPassword} placeholder="Tu contraseña" autoComplete="current-password" /></label>}
+        {mode === "in" && ask && <label>Código de seguridad<input className="adm-field" autoFocus autoComplete="one-time-code" maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 números de tu aplicación" /><small>¿No tienes el celular? Escribe uno de tus códigos de respaldo.</small></label>}
         <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : mode === "in" ? "Entrar" : "Enviar enlace"}</button>
         <button type="button" className="auth-link" onClick={() => setMode(mode === "in" ? "forgot" : "in")}>{mode === "in" ? "¿Olvidaste tu contraseña?" : "Volver"}</button>
         {footer}

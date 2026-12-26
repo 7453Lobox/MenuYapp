@@ -5,6 +5,7 @@ import { CenterPage, NotFoundPage } from "@/components/app/Pages";
 import { Toaster } from "@/components/ui/sonner";
 import { langFromPath } from "@/i18n/path";
 import { appClient } from "@/lib/app-client";
+import { usePing } from "@/lib/use-ping";
 import appCss from "../styles.css?url";
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -59,6 +60,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  usePing();
   // iPhone/iPad: Safari zooms in when a field gets focus and stays zoomed (the page looks pushed to the right).
   // maximum-scale=1 stops only that automatic zoom on iOS; pinch-to-zoom still works there. Android is left as is.
   useEffect(() => {

@@ -19,5 +19,6 @@ export const demoAdmin = createServerFn({ method: 'POST' })
     if (data.action === 'seed') await demo.seedDemo(data.days);
     if (data.action === 'clearDemo') await demo.clearDemo();
     if (data.action === 'clearAll') await demo.clearAll(actor, data.password);
+    if (data.action !== 'status') await (await import('./session.server')).audit(`data.${data.action}`, '', actor.id);
     return demo.demoStatus();
   });

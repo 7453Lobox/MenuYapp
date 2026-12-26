@@ -35,6 +35,7 @@ export const branchAdmin = createServerFn({ method: 'POST' })
         if (data.branch && !(await rows(conn, 'SELECT id FROM branches WHERE tenant_id={T} AND id=?', [data.branch])).length) throw new Error('Esa sede no existe');
         await conn.execute("UPDATE user_roles SET branch_id=? WHERE tenant_id={T} AND user_id=? AND role<>'owner'", [data.branch, data.user]);
       }
+      if (data.action !== 'get') await (await import('./session.server')).audit(data.action === 'save' ? 'branch' : 'branch.person', '', null, conn, { ref: data.action === 'save' ? data.branch.name : '' });
       const branches = await rows<BranchInput>(conn, 'SELECT id,name,address,whatsapp,active,sort FROM branches WHERE tenant_id={T} ORDER BY sort,name');
       const people = await rows<BranchView['people'][number]>(conn, "SELECT a.id,COALESCE(NULLIF(a.display_name,''),a.email) AS name,r.role,r.branch_id AS branch FROM user_roles r JOIN accounts a ON a.id=r.user_id WHERE r.tenant_id={T} ORDER BY name");
       await conn.commit();

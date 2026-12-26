@@ -145,6 +145,7 @@ export function PricingPanel() {
           <Money label="Sede adicional · anual" value={p.extraBranch.setup} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, setup: n } }))} />
           <Money label="Sede adicional · mensual" value={p.extraBranch.monthly} onChange={(n) => setP((x) => ({ ...x, extraBranch: { ...x.extraBranch, monthly: n } }))} />
           <Money label="3D y realidad aumentada · preparación inicial" value={p.arSetup} onChange={(n) => setP((x) => ({ ...x, arSetup: n }))} />
+          <label className="grid min-w-0 gap-1 text-xs"><span className="font-semibold">Platos en 3D incluidos</span><input className={field} type="number" inputMode="numeric" min={1} max={1000} value={p.arDishes} onChange={(e) => setP((x) => ({ ...x, arDishes: Math.min(1000, toInt(e.target.value)) }))} /></label>
         </div>
       </fieldset>
 

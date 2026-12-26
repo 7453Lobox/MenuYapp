@@ -148,6 +148,8 @@ type Row = {
 };
 /** Creates the pending invoice of a new receipt (inside the charge transaction). */
 export async function queueInvoice(c: Conn, receiptId: string, ref: string, lines: InvoiceLine[], customer: EInvoiceCustomer | null, method: PayMethod, observation: string) {
+  // Until the provider's credentials are saved nothing is issued, so nothing piles up as failed.
+  if (!(await q(c, "SELECT 1 AS x FROM site_settings WHERE tenant_id={T} AND `key`='einvoice_secret'")).length) return;
   const cfg = await readConfig(c);
   const payload = factusBill(ref, lines, customer, method, cfg, observation);
   await run(c, `INSERT INTO einvoices(tenant_id,id,receipt_id,reference,status,payload,environment,attempts,next_try_at,created_at,customer_name)
@@ -175,7 +177,7 @@ async function sendDue(id: string) {
     try { s = await readSecrets(db); } catch { s = null; }
     const later = async (col: 'attempts' | 'credit_attempts', err: string, n: number, field: 'last_error' | 'credit_error') =>
       run(db, `UPDATE einvoices SET ${col}=?, ${field}=?, next_try_at=UTC_TIMESTAMP(3) + INTERVAL ? MINUTE WHERE tenant_id={T} AND id=?`, [n, err.slice(0, 480), retryDelayMin(n), id]);
-    if (!s) { await later('attempts', 'Faltan las credenciales del proveedor (Super Admin)', Number(r.attempts) + 1, 'last_error'); return; }
+    if (!s) { await later('attempts', 'Faltan las credenciales del proveedor ', Number(r.attempts) + 1, 'last_error'); return; }
     const bill = JSON.parse(r.payload) as FactusBill;
     if (r.status === 'pending' || r.status === 'rejected') {
       const n = Number(r.attempts) + 1;

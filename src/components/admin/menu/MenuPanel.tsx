@@ -27,7 +27,7 @@ function VisibleToggle({ i, onChange, label }: { i: AdminItem; onChange: (v: boo
 }
 
 /** The menu: search, categories, sold out and the dish editor. Kitchen and till only change availability. */
-export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: boolean; ar: boolean; view: "tarjetas" | "clasico"; editId: string | null; onEdited: () => void }) {
+export function MenuPanel({ editor, ar, arMax, view, editId, onEdited }: { editor: boolean; ar: boolean; arMax: number; view: "tarjetas" | "clasico"; editId: string | null; onEdited: () => void }) {
   const qc = useQueryClient(), menuQ = useAdminMenu(), menu = menuQ.data ?? EMPTY;
   const [q, setQ] = useState(""), [cat, setCat] = useState("all"), [seen, setSeen] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminItem | null>(null), [toRemove, setToRemove] = useState<AdminItem | null>(null), [cats, setCats] = useState(false), [ai, setAi] = useState(false), hasAi = !!useSignInOptions().data?.ai;
@@ -126,7 +126,7 @@ export function MenuPanel({ editor, ar, view, editId, onEdited }: { editor: bool
             ))}
           </div>
         )}
-      {editing && editor && <ItemEditor key={editing.id} item={editing} isNew={!items.some((x) => x.id === editing.id)} menu={menu} ar={ar} busy={save.isPending} onClose={() => setEditing(null)}
+      {editing && editor && <ItemEditor key={editing.id} item={editing} isNew={!items.some((x) => x.id === editing.id)} menu={menu} ar={ar} arMax={arMax} busy={save.isPending} onClose={() => setEditing(null)}
         onSave={(i) => save.mutate(i, { onSuccess: () => { toast.success("Plato guardado"); setEditing(null); } })} />}
       {ai && <AiDialog onClose={() => setAi(false)} onChanged={refresh} />}
       {cats && <CategoriesDialog menu={menu} onClose={() => setCats(false)} onChanged={refresh} />}

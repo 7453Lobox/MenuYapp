@@ -59,6 +59,8 @@ export const brandAdmin = createServerFn({ method: 'POST' })
       const next = normalizeBrand({ ...data.brand, logo, igQr: before.igQr, igText: before.igText });
       await conn.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'brand',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(next)]);
       await conn.execute('UPDATE tenants SET name=?,country=?,currency=?,lang=? WHERE id={T}', [next.name, data.country, data.currency, data.lang]);
+      const { diff } = await import('./audit');
+      await (await import('./session.server')).audit('brand', '', null, conn, { changes: diff({ ...before, country: t.country, currency: t.currency, lang: t.lang }, { ...next, country: data.country, currency: data.currency, lang: data.lang }, { name: 'Nombre', tagline: 'Frase', specialty: 'Especialidad', slogan: 'Eslogan', legalName: 'Razón social', nit: 'Identificación', email: 'Correo', primary: 'Color', accent: 'Acento', address: 'Dirección', city: 'Ciudad', whatsapp: 'WhatsApp', open: 'Abre', close: 'Cierra', days: 'Días', country: 'País', currency: 'Moneda', lang: 'Idioma', logo: 'Logo' }) });
       await conn.commit();
       forgetTenant(t.slug); publish({ type: 'menu' });
       return next;

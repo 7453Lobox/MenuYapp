@@ -125,6 +125,10 @@ export async function manage(actor: { id: string; password_hash: string | null }
         break;
     }
     if (next !== s) await conn.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'service',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(next)]);
+    const what = { dates: 'Cambió las fechas', trial: 'Amplió la prueba', pay: 'Registró un pago', promo: 'Aplicó una promoción', suspend: 'Suspendió el servicio', reactivate: 'Reactivó el servicio', maintenance: next.maintenance ? 'Puso el sitio en mantenimiento' : 'Quitó el mantenimiento', close: 'Cerró el sitio' }[d.action];
+    const { diff } = await import('./audit'), after = (await rows<Subscription>(conn, SUB))[0], day = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v ?? '')).slice(0, 10);
+    const view = (x: Service, y: Subscription | undefined) => ({ state: x.state, trialEnds: x.trialEnds, reason: x.reason, started: day(y?.started_at), paid: day(y?.paid_until), cycle: day(y?.cycle_end) });
+    await (await import('./session.server')).audit('service', what, actor.id, conn, { changes: diff(view(s, raw), view(next, after), { state: 'Estado', trialEnds: 'Fin de la prueba', reason: 'Motivo', started: 'Activación', paid: 'Pagado hasta', cycle: 'Renovación' }) });
     await conn.commit();
     const { publish } = await import('./realtime.server'); publish({ type: 'menu' });
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }

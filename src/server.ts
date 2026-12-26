@@ -85,6 +85,8 @@ function finish(request: Request, response: Response, nonce: string): Response {
   if (process.env["NOINDEX"] === "1") headers.set("x-robots-tag", "noindex, nofollow");
   if (html) {
     headers.set("content-security-policy", csp(nonce));
+    // Chrome only says the phone model when the site asks for it; the log uses it.
+    headers.set("accept-ch", "Sec-CH-UA-Model");
     if (!headers.has("cache-control")) headers.set("cache-control", "no-cache");
   }
   // Restaurant in maintenance or closed: 503, so search engines do not index it as the real page.

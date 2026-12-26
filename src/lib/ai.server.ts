@@ -23,20 +23,20 @@ const api = () => (client ??= new Anthropic({ maxRetries: 1, timeout: 4 * 60_000
 const OFF = 'Esta función todavía no está activada';
 const BUSY = 'No pudimos completarlo ahora. Intenta de nuevo en un momento.';
 
-async function count(uses: number, micros: number) {
+async function count(uses: number, micros: number, guest = false) {
   const db = database(), m = month();
   const add = async (key: string, n: number) => {
     if (!n) return;
     await db.execute('INSERT INTO platform_settings(`key`,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=CAST(value AS UNSIGNED)+?', [key, String(n), n]);
   };
   await add(`ai_uses:${m}`, uses); await add(`ai_micros:${m}`, micros);
-  if (uses) await db.execute('INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},?,?) ON DUPLICATE KEY UPDATE value=CAST(value AS UNSIGNED)+?', [`ai_uses:${m}`, String(uses), uses]);
+  if (uses && !guest) await db.execute('INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},?,?) ON DUPLICATE KEY UPDATE value=CAST(value AS UNSIGNED)+?', [`ai_uses:${m}`, String(uses), uses]);
 }
-async function reserve(uses: number) {
+async function reserve(uses: number, guest = false) {
   if (!aiReady()) throw new Error(OFF);
-  await count(uses, 0);
+  await count(uses, 0, guest);
   const db = database(), key = `ai_uses:${month()}`;
-  const [[all], [mine]] = await Promise.all([rows<{ value: string }>(db, 'SELECT value FROM platform_settings WHERE `key`=?', [key]), rows<{ value: string }>(db, 'SELECT value FROM site_settings WHERE tenant_id={T} AND `key`=?', [key])]);
+  const [[all], [mine]] = await Promise.all([rows<{ value: string }>(db, 'SELECT value FROM platform_settings WHERE `key`=?', [key]), guest ? [] : rows<{ value: string }>(db, 'SELECT value FROM site_settings WHERE tenant_id={T} AND `key`=?', [key])]);
   if (Number(all?.value) > aiLimit() || Number(mine?.value) > share()) throw new Error('Se alcanzó el límite de este mes. Escríbenos y lo ampliamos.');
 }
 /** Uses and approximate cost of the month, for the Super Admin. */
@@ -72,18 +72,21 @@ async function ask<T extends z.ZodType>(schema: T, system: string, content: Bloc
 /* ---- Long tasks run in the background: the page asks every few seconds ---- */
 type Job = { tenant: number; until: number; state: 'working' | 'done' | 'failed'; dishes?: ScanDish[]; done?: number; error?: string };
 const jobs = new Map<string, Job>();
-function start(work: (j: Job) => Promise<void>): string {
-  const now = Date.now(), t = tenantId();
+/** Visitors without a restaurant share the number 0. */
+function start(work: (j: Job) => Promise<void>, guest = false): string {
+  const now = Date.now(), t = guest ? 0 : tenantId();
   for (const [k, j] of jobs) if (j.until < now) jobs.delete(k);
-  if ([...jobs.values()].some((j) => j.tenant === t && j.state === 'working')) throw new Error('Ya hay una tarea en curso. Espera a que termine.');
+  const working = [...jobs.values()].filter((j) => j.tenant === t && j.state === 'working').length;
+  if (guest && working >= 4) throw new Error('Hay varias cartas en fila. Intenta de nuevo en un minuto.');
+  if (!guest && working) throw new Error('Ya hay una tarea en curso. Espera a que termine.');
   const id = randomUUID(), job: Job = { tenant: t, until: now + 30 * 60_000, state: 'working' };
   jobs.set(id, job);
   void work(job).then(() => { job.state = 'done'; }, (e: unknown) => { job.state = 'failed'; job.error = e instanceof Error && !('sqlState' in e) ? e.message : BUSY; });
   return id;
 }
-export function jobState(id: string) {
+export function jobState(id: string, guest = false) {
   const j = jobs.get(id);
-  if (!j || j.tenant !== tenantId()) throw new Error('Esa tarea ya no está. Vuelve a empezar.');
+  if (!j || j.tenant !== (guest ? 0 : tenantId())) throw new Error('Esa tarea ya no está. Vuelve a empezar.');
   return { state: j.state, dishes: j.dishes ?? null, done: j.done ?? 0, error: j.error ?? null };
 }
 
@@ -92,9 +95,9 @@ const scanned = z.object({ dishes: z.array(z.object({
   category: z.string(), name: z.string(), desc: z.string(), price: z.string(), sizes: z.array(z.object({ name: z.string(), price: z.string() })),
 })) });
 /** Reads photos or a PDF of a printed menu. Nothing is saved: the owner reviews it first. */
-export async function scanMenu(files: ScanFile[]): Promise<string> {
-  await reserve(1);
-  const l = local(), place = country(l.country).name, lang = LANG_NAME[tenant().lang as Lang] ?? 'Español';
+export async function scanMenu(files: ScanFile[], guest?: { country: string; lang: Lang }): Promise<string> {
+  await reserve(1, !!guest);
+  const l = guest ? { country: guest.country, currency: country(guest.country).currency } : local(), place = country(l.country).name, lang = LANG_NAME[guest?.lang ?? (tenant().lang as Lang)] ?? 'Español';
   const blocks = files.map((f): Block => f.type === 'application/pdf'
     ? { type: 'document', source: { type: 'base64', media_type: f.type, data: f.data } }
     : { type: 'image', source: { type: 'base64', media_type: f.type, data: f.data } });
@@ -107,12 +110,12 @@ export async function scanMenu(files: ScanFile[]): Promise<string> {
 - sizes: solo cuando el mismo plato tiene varios tamaños o presentaciones con precio propio; en los demás casos, lista vacía.
 Si las imágenes no son una carta, devuelve la lista vacía.` }], 'low', 48_000);
     const dishes = r.dishes.filter((d) => d.name.trim()).slice(0, 400).map((d): ScanDish => {
-      const sizes = d.sizes.filter((s) => s.name.trim()).slice(0, 12).map((s) => ({ name: s.name.trim().slice(0, 60), price: parseMoney(s.price) }));
-      return { category: d.category.trim().slice(0, 60) || 'Carta', name: d.name.trim().slice(0, 80), desc: d.desc.trim().slice(0, 400), price: parseMoney(d.price), sizes: sizes.length > 1 ? sizes : [] };
+      const sizes = d.sizes.filter((s) => s.name.trim()).slice(0, 12).map((s) => ({ name: s.name.trim().slice(0, 60), price: parseMoney(s.price, l.currency) }));
+      return { category: d.category.trim().slice(0, 60) || 'Carta', name: d.name.trim().slice(0, 80), desc: d.desc.trim().slice(0, 400), price: parseMoney(d.price, l.currency), sizes: sizes.length > 1 ? sizes : [] };
     });
     if (!dishes.length) throw new Error('No encontramos platos en esa imagen. Prueba con una foto más nítida y de frente.');
     job.dishes = dishes;
-  });
+  }, !!guest);
 }
 
 const translated = z.object({ items: z.array(z.object({ id: z.string(), name: z.string(), desc: z.string() })) });

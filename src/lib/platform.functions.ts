@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { emailSchema, personName, safeErrors, strongPassword } from './access.functions';
+import { dishSchema } from './ai';
 import { COUNTRIES, country } from './country';
 import { LANGS } from '@/i18n/langs';
 import type { ServiceState } from './service';
@@ -15,7 +16,7 @@ const person = z.object({ name: personName, email: emailSchema, password: strong
 
 /** Sign-up: creates the account when there is no session, the restaurant with its trial, and signs in. */
 export const createRestaurant = createServerFn({ method: 'POST' }).middleware([safeErrors])
-  .inputValidator((d: unknown) => z.object({ restaurant, account: person.nullable(), site: z.string().max(200).optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ restaurant, account: person.nullable(), dishes: z.array(dishSchema).max(400).optional(), site: z.string().max(200).optional() }).parse(d))
   .handler(async ({ data }) => {
     const s = await import('./session.server');
     s.sameOrigin(); s.noStore();
@@ -42,7 +43,9 @@ export const createRestaurant = createServerFn({ method: 'POST' }).middleware([s
         const [n] = await rows<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM tenants WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)', [actor.id]);
         if (Number(n?.n ?? 0) >= 5) throw new Error('Ya creaste varios restaurantes este mes. Escríbenos y te ayudamos con los demás.');
       }
-      return { t: await createTenant(conn, { ...data.restaurant, ownerId: id! }), id: id! };
+      const t = await createTenant(conn, { ...data.restaurant, sample: data.restaurant.sample && !data.dishes?.length, ownerId: id! });
+      if (data.dishes?.length) { const { withTenant } = await import('./tenant.server'), { addDishes } = await import('./menu-import.server'); await withTenant(t, () => addDishes(conn, data.dishes!)); }
+      return { t, id: id! };
     });
     if (!actor) await s.issueSession({ id: out.id, session_version: 0 });
     await s.audit('restaurant.create', out.t.slug, out.id);
@@ -67,11 +70,10 @@ export const sendLead = createServerFn({ method: 'POST' }).middleware([safeError
 
 export type RestaurantRow = {
   slug: string; name: string; country: string; currency: string; template: string; demo: boolean; createdAt: string; plan: string; mode: string; state: ServiceState; trialEnds: string; paidUntil: string; cycleEnd: string;
-  owner: string; ownerName: string; items: number; orders30: number; lastOrder: string | null; monthly: number;
+  owner: string; ownerName: string; items: number; orders30: number; ordersMonth: number; users: number; usersMax: number; lastOrder: string | null; monthly: number;
 };
 export type LeadRow = { id: string; kind: string; name: string; contact: string; restaurant: string; country: string; message: string; status: 'new' | 'contacted' | 'won' | 'lost'; createdAt: string };
 export type PendingRow = { reference: string; concept: string; amount: number; method: string; createdAt: string; restaurant: string; slug: string };
-export type LogRow = { at: string; who: string; restaurant: string; action: string; detail: string };
 const iso = (d: Date | string) => (d instanceof Date ? d : new Date(`${String(d).replace(' ', 'T')}Z`)).toISOString();
 const day = (d: Date | string | null) => (d instanceof Date ? d.toISOString() : String(d ?? '')).slice(0, 10);
 
@@ -91,7 +93,11 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
     const { readPricing } = await import('./billing.server');
     const db = database();
     let created: string | null = null;
-    if (data.action === 'lead') await db.execute('UPDATE leads SET status=? WHERE id=?', [data.status, data.id]);
+    if (data.action === 'lead') {
+      const [l] = await rows<{ name: string; status: string }>(db, 'SELECT name,status FROM leads WHERE id=?', [data.id]), LABEL = { new: 'Nuevo', contacted: 'Contactado', won: 'Ganado', lost: 'Perdido' } as Record<string, string>;
+      await db.execute('UPDATE leads SET status=? WHERE id=?', [data.status, data.id]);
+      if (l) await audit('lead', '', actor.id, db, { ref: l.name, changes: [{ field: 'Estado', from: LABEL[l.status] ?? l.status, to: LABEL[data.status]! }] });
+    }
     if (data.action === 'create') {
       const { createTenant, inTransaction, newId } = await import('./create.server');
       const hash = await (await import('bcryptjs')).hash(data.owner.password, 12);
@@ -104,25 +110,24 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       });
       await audit('restaurant.create', created, actor.id);
     }
-    type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode'> & { demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
-    const { aiUsage } = await import('./ai.server');
-    const [list, leads, pending, log, pricing, ai] = await Promise.all([
+    type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode' | 'usersMax'> & { limits: string | null; demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
+    const { LIMITED_ROLES, normalizeLimits } = await import('./team-rules');
+    const [list, leads, pending, pricing] = await Promise.all([
       rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
         (SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='service') AS service,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS modules,
         COALESCE(a.email,'') AS owner,COALESCE(a.display_name,'') AS ownerName,(SELECT COUNT(*) FROM menu_items m WHERE m.tenant_id=t.id) AS items,
-        (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
+        (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.status<>'cancelled' AND o.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')) AS ordersMonth,(SELECT COUNT(*) FROM user_roles r WHERE r.tenant_id=t.id) AS users,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='role_limits') AS limits,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
         FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id=t.id LEFT JOIN accounts a ON a.id=(SELECT r.user_id FROM user_roles r WHERE r.tenant_id=t.id AND r.role='owner' LIMIT 1) ORDER BY t.created_at DESC LIMIT 2000`),
       rows<Omit<LeadRow, 'createdAt'> & { createdAt: Date }>(db, 'SELECT id,kind,name,contact,restaurant,country,message,status,created_at AS createdAt FROM leads ORDER BY created_at DESC LIMIT 200'),
       rows<Omit<PendingRow, 'createdAt'> & { createdAt: Date }>(db, "/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200"),
-      rows<Omit<LogRow, 'at'> & { at: Date }>(db, "/*all-tenants*/ SELECT l.at,COALESCE(NULLIF(a.display_name,''),a.email,'') AS who,COALESCE(t.name,'') AS restaurant,l.action,l.detail FROM audit_log l LEFT JOIN accounts a ON a.id=l.user_id LEFT JOIN tenants t ON t.id=l.tenant_ref ORDER BY l.id DESC LIMIT 150"),
-      readPricing(db), aiUsage(),
+      readPricing(db),
     ]);
     const parse = (v: string | null): unknown => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
-    const restaurants: RestaurantRow[] = list.map(({ service, modules, extra, ...r }) => {
+    const restaurants: RestaurantRow[] = list.map(({ service, modules, extra, limits, ...r }) => {
       const sv = normalizeService(parse(service));
       const paying = !r.demo && sv.state === 'active';
-      return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30),
+      return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30), ordersMonth: Number(r.ordersMonth), users: Number(r.users), usersMax: (() => { const l = normalizeLimits(parse(limits)); return LIMITED_ROLES.reduce((s, k) => s + l[k], 0); })(),
         state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
     });
-    return { created, ai, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })), log: log.map((l) => ({ ...l, at: iso(l.at) })) };
+    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map((p) => ({ ...p, amount: Number(p.amount), createdAt: iso(p.createdAt) })) };
   });

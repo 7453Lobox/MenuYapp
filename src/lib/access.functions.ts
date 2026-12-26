@@ -1,6 +1,7 @@
 import { createServerFn, createMiddleware } from '@tanstack/react-start';
 import { z } from 'zod';
 import { canEditMenu, canSetStock, canSeeTeam, assignableRoles, canManage, visibleMembers, normalizeLimits, roleCounts, roleFull, limitSlot, ROLE_LABEL, LIMITED_ROLES, MAX_ROLE_LIMIT, WEAK_PASSWORD_MSG, type TeamRole } from './team-rules';
+import { diff } from './audit';
 import { categorySchema, itemSchema } from './menu';
 
 export const strongPassword = z.string().min(8, WEAK_PASSWORD_MSG).max(72).refine((p) => new TextEncoder().encode(p).length <= 72 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[^a-zA-Z0-9]/.test(p), WEAK_PASSWORD_MSG);
@@ -25,7 +26,7 @@ const MEMBERS = `SELECT a.id,a.email,a.display_name,a.created_in,a.last_sign_in 
 export const access = createServerFn({ method: 'POST' })
   .middleware([safeErrors])
   .inputValidator((input: unknown) => z.object({
-    action: z.enum(['me', 'login', 'logout', 'forgot', 'reset', 'changePassword', 'adminMenu', 'saveMenu', 'deleteMenu', 'saveCategory', 'deleteCategory', 'sortMenu', 'stock', 'team', 'createMember', 'setMemberPassword', 'setMemberRole', 'setMemberName', 'setMyName', 'getRoleLimits', 'setRoleLimits', 'deleteMember', 'getQrLogo', 'setQrLogo']),
+    action: z.enum(['me', 'login', 'logout', 'idle', 'forgot', 'reset', 'changePassword', 'adminMenu', 'saveMenu', 'deleteMenu', 'saveCategory', 'deleteCategory', 'sortMenu', 'stock', 'team', 'createMember', 'setMemberPassword', 'setMemberRole', 'setMemberName', 'setMyName', 'getRoleLimits', 'setRoleLimits', 'deleteMember', 'getQrLogo', 'setQrLogo']),
     payload: z.unknown().optional(),
   }).parse(input))
   .handler(async ({ data }) => {
@@ -33,7 +34,7 @@ export const access = createServerFn({ method: 'POST' })
     const { randomBytes, randomUUID } = await import('node:crypto');
     const bcrypt = await import('bcryptjs');
     const s = await import('./session.server');
-    const { clearHits, must } = await import('./rate.server');
+    const { clearHits, hit, must, SLOW } = await import('./rate.server');
     const { clientIp, currentTenant, tenantId } = await import('./tenant.server');
     const { lockFor } = await import('./site.server');
     const { LOCKED_MSG } = await import('./service');
@@ -45,6 +46,8 @@ export const access = createServerFn({ method: 'POST' })
     const locked = here && actor?.role ? await lockFor(actor.role) : null;
 
     if (data.action === 'me') {
+      // Our team entering a restaurant leaves a trace, once an hour.
+      if (here && actor?.is_superadmin && hit(`support:${actor.id}:${tenantId()}`, 1, 60 * 60_000)) await s.audit('support', '', actor.id);
       return {
         user: actor && (actor.role || !here) ? { id: actor.id, email: actor.email, name: actor.display_name ?? '' } : null,
         role: actor && !locked ? actor.role : null, locked, canPay: locked?.state === 'suspended' && canEditMenu(actor?.role), superadmin: !!actor?.is_superadmin,
@@ -52,13 +55,28 @@ export const access = createServerFn({ method: 'POST' })
       };
     }
     if (data.action === 'login') {
-      const d = z.object({ email: emailSchema, password: z.string().max(72) }).parse(p);
+      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional() }).parse(p);
       const who = `login:${d.email}`;
-      must(`login-ip:${clientIp()}`, 30, 10 * 60_000); must(who, 8, 15 * 60_000);
-      const [u] = await rows<{ id: string; password_hash: string | null; session_version: number; is_superadmin: boolean }>(db, 'SELECT id,password_hash,session_version,is_superadmin FROM accounts WHERE email=?', [d.email]);
+      const spare = hit(`login-ip:${clientIp()}`, 30, 10 * 60_000) && hit(who, 8, 15 * 60_000);
+      const [u] = await rows<{ id: string; password_hash: string | null; session_version: number; is_superadmin: boolean; blocked: number; totp: string | null; totp_codes: string | null }>(db, 'SELECT id,password_hash,session_version,is_superadmin,blocked,totp,totp_codes FROM accounts WHERE email=?', [d.email]);
+      if (!spare) {
+        // One note per window: a robot must not fill the log.
+        if (hit(`login-note:${clientIp()}`, 1, 10 * 60_000)) await s.audit('login.block', '', u?.id ?? null);
+        throw new Error(SLOW);
+      }
       // Dummy hash keeps absent-account checks close to the normal password path.
       const valid = await bcrypt.compare(d.password, u?.password_hash ?? '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9W9V7jqO4XJQ/bYLJuSyPo1cUjeWSGS');
       if (!u || !u.password_hash || !valid) { await s.audit('login.fail', '', u?.id ?? null); throw new Error('Correo o contraseña incorrectos'); }
+      if (u.blocked) { await s.audit('login.denied', '', u.id); throw new Error('Esta cuenta está bloqueada. Escríbenos y te ayudamos.'); }
+      if (u.totp) {
+        if (!d.code?.trim()) return { ok: false as const, code: true as const };
+        const { checkCode, findBackup } = await import('./totp.server'), backup = findBackup(u.totp_codes, d.code);
+        if (backup) {
+          const [r] = await db.execute('UPDATE accounts SET totp_codes=? WHERE id=? AND totp_codes=?', [JSON.stringify(backup.left), u.id, u.totp_codes]) as unknown as [{ affectedRows: number }];
+          if (!r.affectedRows) throw new Error('Ese código ya se usó');
+          await s.audit('2fa.recovery', `Quedan ${backup.left.length}`, u.id);
+        } else if (!checkCode(u.id, u.totp, d.code)) { await s.audit('login.code', '', u.id); throw new Error('El código no es correcto. Mira el que aparece ahora en tu celular.'); }
+      }
       const restaurants = await s.myRestaurants(u.id);
       if (here && !u.is_superadmin) {
         const [r] = await rows<{ role: TeamRole }>(db, 'SELECT role FROM user_roles WHERE tenant_id={T} AND user_id=?', [u.id]);
@@ -73,7 +91,7 @@ export const access = createServerFn({ method: 'POST' })
       await s.issueSession(u); await s.audit('login', '', u.id);
       return { ok: true as const, superadmin: !!u.is_superadmin, restaurants };
     }
-    if (data.action === 'logout') { await s.endSession(); return { ok: true as const }; }
+    if (data.action === 'logout' || data.action === 'idle') { if (actor) await s.audit(data.action === 'idle' ? 'session.idle' : 'logout'); await s.endSession(); return { ok: true as const }; }
     if (data.action === 'forgot') {
       const { email } = z.object({ email: emailSchema }).parse(p);
       must(`forgot-ip:${clientIp()}`, 10, 60 * 60_000); must(`forgot:${email}`, 4, 60 * 60_000);
@@ -84,6 +102,7 @@ export const access = createServerFn({ method: 'POST' })
         const token = randomBytes(32).toString('hex');
         await db.execute('DELETE FROM password_resets WHERE expires_at<UTC_TIMESTAMP()');
         await db.execute('INSERT INTO password_resets VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE))', [s.sha(token), u.id]);
+        await s.audit('password.forgot', '', u.id);
         // Not awaited: the answer takes the same time whether or not the account exists.
         void sendMail(email, 'Recupera tu acceso · MenuyApp', `Crea tu nueva contraseña: ${s.appOrigin()}/reset-password#${token}\nEl enlace sirve una sola vez y vence en 30 minutos. Si no lo pediste, ignora este correo.`)
           .then((ok) => { if (!ok) void db.execute('DELETE FROM password_resets WHERE token_hash=?', [s.sha(token)]); });
@@ -112,6 +131,7 @@ export const access = createServerFn({ method: 'POST' })
     if (data.action === 'setMyName') {
       const d = z.object({ name: personName }).parse(p);
       await db.execute('UPDATE accounts SET display_name=? WHERE id=?', [d.name, actor.id]);
+      await s.audit('account.name', '', actor.id, db, { changes: diff({ n: actor.display_name }, { n: d.name }, { n: 'Nombre' }) });
       return { ok: true as const };
     }
     if (data.action === 'changePassword') {
@@ -135,7 +155,9 @@ export const access = createServerFn({ method: 'POST' })
       if (!canSetStock(role)) throw new Error('Sin permiso');
       const d = z.object({ item_id: z.string().regex(/^[a-zA-Z0-9_-]+$/).max(100), sold_out: z.boolean() }).parse(p);
       const { setSoldOut } = await import('./menu.server');
-      await setSoldOut(db, d.item_id, d.sold_out); publish({ type: 'menu' });
+      await setSoldOut(db, d.item_id, d.sold_out);
+      const [dish] = await rows<{ name: string }>(db, 'SELECT name FROM menu_items WHERE tenant_id={T} AND id=?', [d.item_id]);
+      await s.audit('menu.stock', d.sold_out ? 'Agotado' : 'Disponible', actor.id, db, { ref: dish?.name ?? d.item_id }); publish({ type: 'menu' });
       return { ok: true as const };
     }
     if (['saveMenu', 'deleteMenu', 'saveCategory', 'deleteCategory', 'sortMenu'].includes(data.action)) {
@@ -143,12 +165,18 @@ export const access = createServerFn({ method: 'POST' })
       const m = await import('./menu.server');
       const id = () => z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/).max(100) }).parse(p).id;
       const conn = await db.getConnection();
+      const dish = async (x: string) => (await rows<Record<string, unknown>>(conn, `SELECT name,price,cost,description,category_id,tag,visible,(img IS NOT NULL) AS img,(model IS NOT NULL) AS model,JSON_LENGTH(options) AS options FROM menu_items WHERE tenant_id={T} AND id=?`, [x]))[0] ?? null;
+      const DISH = { name: 'Nombre', price: 'Precio', cost: 'Costo', description: 'Descripción', category_id: 'Categoría', tag: 'Etiqueta', visible: 'Visible', img: 'Foto', model: 'Modelo 3D', options: 'Grupos de opciones' };
+      const catName = async (x: string) => (await rows<{ name: string }>(conn, 'SELECT name FROM categories WHERE tenant_id={T} AND id=?', [x]))[0]?.name ?? '';
       try {
         await conn.beginTransaction();
-        if (data.action === 'saveMenu') await m.saveItem(conn, itemSchema.parse(p));
-        else if (data.action === 'deleteMenu') await m.removeItem(conn, id());
-        else if (data.action === 'saveCategory') await m.saveCategory(conn, categorySchema.parse(p));
-        else if (data.action === 'deleteCategory') await m.removeCategory(conn, id());
+        if (data.action === 'saveMenu') {
+          const item = itemSchema.parse(p), old = await dish(item.id);
+          await m.saveItem(conn, item);
+          await s.audit(old ? 'menu.edit' : 'menu.add', '', actor.id, conn, { ref: item.name, ...(old ? { changes: diff(old, await dish(item.id), DISH) } : {}) });
+        } else if (data.action === 'deleteMenu') { const old = await dish(id()); await m.removeItem(conn, id()); if (old) await s.audit('menu.del', '', actor.id, conn, { ref: String(old['name']) }); }
+        else if (data.action === 'saveCategory') { const c = categorySchema.parse(p), old = await catName(c.id); await m.saveCategory(conn, c); await s.audit('category.save', '', actor.id, conn, { ref: c.name, changes: diff({ n: old }, { n: c.name }, { n: 'Nombre' }) }); }
+        else if (data.action === 'deleteCategory') { const old = await catName(id()); await m.removeCategory(conn, id()); await s.audit('category.del', '', actor.id, conn, { ref: old }); }
         else {
           const d = z.object({ kind: z.enum(['categories', 'menu_items']), ids: z.array(z.string().max(100)).max(1000) }).parse(p);
           for (const [n, x] of d.ids.entries()) await conn.execute(`UPDATE ${d.kind} SET sort=? WHERE tenant_id={T} AND id=?`, [n * 10, x]);
@@ -178,6 +206,7 @@ export const access = createServerFn({ method: 'POST' })
       if (data.action === 'setRoleLimits') {
         const n = z.number().int().min(0).max(MAX_ROLE_LIMIT);
         const d = z.object(Object.fromEntries(LIMITED_ROLES.map((r) => [r, n])) as Record<(typeof LIMITED_ROLES)[number], typeof n>).parse(p);
+        await s.audit('team.limits', '', actor.id, db, { changes: diff(await readLimits(db), d, ROLE_LABEL) });
         await db.execute("INSERT INTO site_settings(tenant_id,`key`,value) VALUES ({T},'role_limits',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(d)]);
       }
       return { limits: await readLimits(db), counts: roleCounts(await rows<Member>(db, MEMBERS)) };
@@ -204,7 +233,7 @@ export const access = createServerFn({ method: 'POST' })
         const id = old?.id ?? randomUUID(); shared = !!old;
         if (!old) await conn.execute('INSERT INTO accounts(id,email,display_name,password_hash,created_in) VALUES (?,?,?,?,?)', [id, d.email, d.name, await bcrypt.hash(d.password, 12), tenantId()]);
         await conn.execute('INSERT INTO user_roles(tenant_id,user_id,role) VALUES ({T},?,?)', [id, d.role]);
-        await s.audit('team.add', `${ROLE_LABEL[d.role]}`, actor.id, conn);
+        await s.audit('team.add', `${ROLE_LABEL[d.role]}`, actor.id, conn, { ref: d.name });
       } else {
         const d = z.object({ id: z.string().uuid(), password: strongPassword.optional(), role: roleSchema.optional(), name: personName.optional() }).parse(p);
         const target = members.find((m) => m.id === d.id);
@@ -227,7 +256,7 @@ export const access = createServerFn({ method: 'POST' })
           if (limitSlot(next) !== limitSlot(target.role)) full(next, d.id);
           await conn.execute('UPDATE user_roles SET role=? WHERE tenant_id={T} AND user_id=?', [next, d.id]);
         }
-        await s.audit(`team.${data.action}`, ROLE_LABEL[target.role], actor.id, conn);
+        await s.audit(`team.${data.action}`, ROLE_LABEL[target.role], actor.id, conn, { ref: target.display_name || target.email, changes: data.action === 'setMemberRole' ? diff({ r: ROLE_LABEL[target.role] }, { r: ROLE_LABEL[d.role!] }, { r: 'Rol' }) : data.action === 'setMemberName' ? diff({ n: target.display_name }, { n: d.name }, { n: 'Nombre' }) : [] });
       }
       await conn.commit();
       return { ok: true as const, shared };

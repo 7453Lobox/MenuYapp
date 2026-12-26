@@ -24,6 +24,6 @@ export const getSales = createServerFn({ method: 'GET' }).handler(async () => {
     memo('sales:pricing', 30_000, () => readPricing()), memo('sales:provider', 30_000, () => readProvider()),
     memo('sales:rates', 12 * HOUR, async () => { const r = await readRates(); if (!r) setTimeout(() => void import('./memo.server').then((m) => m.forgetMemo('sales:rates')), 10 * 60_000).unref?.(); return r; }),
   ]);
-  return { pricing, whatsapp: provider.whatsapp, rates, country: (getRequestHeader('cf-ipcountry') ?? '').slice(0, 2).toUpperCase() };
+  return { pricing, whatsapp: provider.whatsapp, rates, ai: !!process.env['ANTHROPIC_API_KEY'], country: (getRequestHeader('cf-ipcountry') ?? '').slice(0, 2).toUpperCase() };
 });
 export type SalesData = Awaited<ReturnType<typeof getSales>>;

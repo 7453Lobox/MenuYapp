@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { slugFromPath, SLUG, TENANT_HEADER } from './tenant';
 
 export type Tenant = { id: number; slug: string; name: string; country: string; currency: string; lang: string; template: string; status: string; demo: boolean };
-type Ctx = { tenant: Tenant | null; ip: string; nonce: string; scope?: import('./scope.server').Scope };
+type Ctx = { tenant: Tenant | null; ip: string; nonce: string; actor?: { id: string; name: string; role: string }; scope?: import('./scope.server').Scope };
 // One store even if the bundler splits this module in two.
 const g = globalThis as { __myTenant?: AsyncLocalStorage<Ctx> };
 const store = (g.__myTenant ??= new AsyncLocalStorage<Ctx>());
@@ -15,7 +15,7 @@ export const clientIp = () => store.getStore()?.ip ?? '';
 export const cspNonce = () => store.getStore()?.nonce ?? '';
 export const withRequest = <T>(ctx: Ctx, fn: () => T): T => store.run(ctx, fn);
 /** Runs `fn` for one restaurant (webhooks, onboarding, SuperAdmin). */
-export const withTenant = <T>(t: Tenant | null, fn: () => T): T => store.run({ ip: clientIp(), nonce: cspNonce(), tenant: t }, fn);
+export const withTenant = <T>(t: Tenant | null, fn: () => T): T => store.run({ ip: clientIp(), nonce: cspNonce(), tenant: t, ...(store.getStore()?.actor ? { actor: store.getStore()!.actor! } : {}) }, fn);
 
 const cache = new Map<string, { at: number; t: Tenant | null }>();
 const TTL = 10_000;

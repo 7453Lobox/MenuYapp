@@ -30,12 +30,12 @@ export function ModulesPanel() {
       <div className="grid gap-2 sm:grid-cols-2">
         {MODULE_INFO.map((info) => {
           const on = m[info.key], mp = pr.modules[info.key];
-          // «Planes y precios» decides if the module is coming soon or offered in this plan; an active one can always be turned off.
-          const off = mp.soon || !mp.plans.includes(plan), locked = off && !on;
+          // «Planes y precios» decides if the module is offered in this plan. One that is not on sale yet can still be turned on here for a restaurant that is testing it.
+          const off = !mp.plans.includes(plan), locked = off && !on;
           return (
             <button key={info.key} type="button" disabled={locked} className={`sa-option ${on ? "on" : ""} ${locked ? "opacity-60" : ""}`} aria-pressed={on}
               onClick={() => setM((x) => ({ ...x, [info.key]: !x[info.key], ...(info.key === "caja" && on ? { cocina: false, domicilios: false, mesero: false, facturacion: false } : {}) }))}>
-              <b>{info.name} {locked ? <small className="text-xs font-normal">· {mp.soon ? "Próximamente" : "No incluido en el plan"}</small> : <span className={`pos-pill ${on ? "green" : "muted"}`}>{on ? "Activo" : "Inactivo"}</span>}</b>
+              <b>{info.name} {locked ? <small className="text-xs font-normal">· No incluido en el plan</small> : <span className={`pos-pill ${on ? "green" : "muted"}`}>{on ? "Activo" : "Inactivo"}</span>}{mp.soon && <small className="text-xs font-normal"> · en pruebas</small>}</b>
               <span>{mp.desc || info.desc}</span>
               <span className="font-semibold text-foreground">{info.key === "facturacion" ? `+ ${fmt(mp.price)} / mes de gestión (Factus se paga aparte)` : `+ ${fmt(mp.price)} / mes`}</span>
             </button>

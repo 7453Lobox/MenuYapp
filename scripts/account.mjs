@@ -23,6 +23,6 @@ try{
   const [admins]=await conn.execute("SELECT id FROM accounts WHERE is_superadmin=1 FOR UPDATE");
   if(admins.length)throw new Error('El SuperAdmin ya existe. Crea los demás accesos desde el panel.');
   id=randomUUID();await conn.execute('INSERT INTO accounts(id,email,password_hash,is_superadmin) VALUES (?,?,?,1)',[id,email,hash]);
- }else await conn.execute('UPDATE accounts SET password_hash=?,session_version=session_version+1 WHERE id=?',[hash,id]);
+ }else await conn.execute('UPDATE accounts SET password_hash=?,blocked=0,totp=NULL,totp_next=NULL,totp_codes=NULL,session_version=session_version+1 WHERE id=?',[hash,id]);
  await conn.execute('DELETE FROM sessions WHERE user_id=?',[id]);await conn.execute('DELETE FROM password_resets WHERE user_id=?',[id]);await conn.commit();console.log('Contraseña establecida. Entra en /ingresar.');
 }catch(e){await conn.rollback();throw e;}finally{await conn.end();}

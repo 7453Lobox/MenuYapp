@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, CheckCheck, Minus, Plus, Send } from "lucide-react";
+import { Check, CheckCheck, Minus, Plus, Send, Wifi } from "lucide-react";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { samplePrice } from "@/templates/registry";
 import { money } from "@/lib/money";
@@ -14,8 +14,9 @@ export function HeroOrder() {
   const total = list.reduce((s, d) => s + d.price * d.qty, 0), add = (i: number, k: number) => { setSent(false); setN(n.map((x, j) => (j === i ? Math.max(0, Math.min(9, x + k)) : x))); };
   return (
     <div className="ho">
-      <div className="ho-phone" data-speed="-0.05">
-        <div className="ho-screen">
+      <div className="ho-phone ap-phone" data-speed="-0.05"><i className="ap-btn l1" aria-hidden /><i className="ap-btn l2" aria-hidden /><i className="ap-btn l3" aria-hidden /><i className="ap-btn r1" aria-hidden />
+        <div className="ho-screen ap-screen">
+          <div className="ap-bar" aria-hidden><span>9:41</span><i /><span><Wifi size={15} /></span></div>
           <div className="ho-head"><b>{h.shop}</b><span>{h.table}</span></div>
           <p className="ho-try">{h.try}</p>
           {list.map((d, i) => (

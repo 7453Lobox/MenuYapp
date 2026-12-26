@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, ScanText, X } from "lucide-react";
 import { SocialButtons } from "@/components/admin/LoginForm";
 import { PasswordField } from "@/components/admin/PasswordField";
 import { readPhoto } from "@/components/admin/readImage";
 import { fill } from "@/i18n/sales";
+import { aiTry, MAX_TRY, type ScanDish, type ScanFile } from "@/lib/ai";
+import { money } from "@/lib/money";
 import { appClient } from "@/lib/app-client";
 import { COUNTRIES, country } from "@/lib/country";
 import { createRestaurant } from "@/lib/platform.functions";
@@ -13,7 +15,7 @@ import { useSales } from "./context";
 import { countryName } from "./LeadForm";
 import { MiniMenu } from "./MiniMenu";
 
-type Draft = { step: number; template: TemplateId; name: string; whatsapp: string; city: string; country: string; primary: string; logo: string; sample: boolean };
+type Draft = { step: number; template: TemplateId; name: string; whatsapp: string; city: string; country: string; primary: string; logo: string; sample: boolean; dishes?: ScanDish[] | undefined };
 const KEY = "my:app:draft", COLORS = ["#FF5A1F", "#C8201D", "#E0A100", "#0E9F5B", "#1466D8", "#7A3FD1", "#D6336C", "#161616"];
 /** See the menu first; the account comes at the end, only to save it. The draft stays in this tab while signing in with Google. */
 export function Create({ template: start }: { template?: string | undefined }) {
@@ -36,7 +38,7 @@ export function Create({ template: start }: { template?: string | undefined }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      const { slug } = await make({ data: { restaurant: { name: d.name, country: d.country, lang, template: d.template, whatsapp: d.whatsapp, city: d.city, sample: d.sample, ...(d.primary ? { primary: d.primary } : {}), ...(d.logo ? { logo: d.logo } : {}) }, account: me ? null : person, site } });
+      const { slug } = await make({ data: { restaurant: { name: d.name, country: d.country, lang, template: d.template, whatsapp: d.whatsapp, city: d.city, sample: d.sample && !d.dishes?.length, ...(d.primary ? { primary: d.primary } : {}), ...(d.logo ? { logo: d.logo } : {}) }, account: me ? null : person, ...(d.dishes?.length ? { dishes: d.dishes } : {}), site } });
       try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
       window.location.href = `/r/${slug}/admin`;
     } catch (x) { setError(x instanceof Error ? x.message : "Error"); setBusy(false); }
@@ -53,12 +55,13 @@ export function Create({ template: start }: { template?: string | undefined }) {
         {d.step === 2 ? <form onSubmit={(e) => { e.preventDefault(); if (!okPhone) { setError(`${c.wa}: ${k.phoneHint}`); return; } go(3); }}>
           <h1 ref={title} tabIndex={-1}>{c.s2}</h1>
           <label>{c.name}<input className="adm-field" required minLength={2} maxLength={60} autoComplete="organization" value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
-          <div className="cr-pair"><label>{c.country}<select className="adm-field" value={d.country} onChange={(e) => set({ country: e.target.value })}>{COUNTRIES.map((x) => <option key={x.code} value={x.code}>{countryName(x.code, lang)} · {x.currency}</option>)}</select></label>
+          <div className="cr-pair"><label>{c.country}<select className="adm-field" value={d.country} onChange={(e) => set({ country: e.target.value, dishes: undefined })}>{COUNTRIES.map((x) => <option key={x.code} value={x.code}>{countryName(x.code, lang)} · {x.currency}</option>)}</select></label>
             <label>{c.city}<input className="adm-field" maxLength={60} autoComplete="address-level2" value={d.city} onChange={(e) => set({ city: e.target.value })} /></label></div>
           <label>{c.wa}<span className="cr-tel"><i>+{k.dial}</i><input className="adm-field" type="tel" inputMode="tel" required maxLength={24} autoComplete="tel-national" placeholder={k.phoneHint} value={d.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} /></span></label>
           <fieldset><legend>{c.color}</legend><div className="cr-colors"><button type="button" className={d.primary ? "" : "on"} aria-pressed={!d.primary} aria-label={tpl.name} style={{ background: tpl.vars.primary }} onClick={() => set({ primary: "" })} />{COLORS.filter((x) => x !== tpl.vars.primary).map((x) => <button key={x} type="button" className={d.primary === x ? "on" : ""} aria-pressed={d.primary === x} aria-label={x} style={{ background: x }} onClick={() => set({ primary: x })} />)}<input type="color" aria-label={c.color} value={d.primary || tpl.vars.primary} onChange={(e) => set({ primary: e.target.value })} /></div></fieldset>
           <fieldset><legend>{c.logo}</legend><div className="cr-logo">{d.logo && <><img src={d.logo} alt="" /><button type="button" className="icon-btn" aria-label={t.nav.close} onClick={() => set({ logo: "" })}><X size={17} /></button></>}<label className="btn-ghost sm"><ImagePlus size={17} /> {c.addLogo}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) readPhoto(f, 400).then((logo) => set({ logo })).catch((x: unknown) => setError(x instanceof Error ? x.message : "Error")); }} /></label></div></fieldset>
-          <label className="cr-check"><input type="checkbox" checked={d.sample} onChange={(e) => set({ sample: e.target.checked })} /><span>{c.sample}<small>{c.sampleHelp}</small></span></label>
+          {data.ai && <Scan country={d.country} currency={k.currency} dishes={d.dishes} onDishes={(dishes) => set({ dishes })} />}
+          {!d.dishes?.length && <label className="cr-check"><input type="checkbox" checked={d.sample} onChange={(e) => set({ sample: e.target.checked })} /><span>{c.sample}<small>{c.sampleHelp}</small></span></label>}
           {error && <p className="sl-err" role="alert">{error}</p>}
           <div className="cr-end"><button type="button" className="btn-ghost" onClick={() => go(1)}><ArrowLeft size={17} /> {c.back}</button><button className="btn-fire">{c.next} <ArrowRight size={17} /></button></div>
         </form> : <form onSubmit={submit}>
@@ -80,4 +83,39 @@ export function Create({ template: start }: { template?: string | undefined }) {
       <p className="cr-help"><a className="sl-link" href={to("/llave-en-mano")}>{c.help} <ArrowRight size={16} /></a></p>
     </div></section>
   );
+}
+
+const base64 = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(new Error("File")); r.readAsDataURL(f); });
+/** Reads a photo or PDF of the current menu before there is an account. The person can go on filling the form meanwhile. */
+function Scan({ country: code, currency, dishes, onDishes }: { country: string; currency: Parameters<typeof money>[1]; dishes: ScanDish[] | undefined; onDishes: (d: ScanDish[] | undefined) => void }) {
+  const { t, lang } = useSales(), c = t.crear, call = useServerFn(aiTry), run = useRef(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // Another country means another currency: what was being read no longer applies.
+  useEffect(() => { run.current++; setBusy(false); return () => { run.current++; }; }, [code]);
+  const read = async (list: File[]) => {
+    const mine = ++run.current; setBusy(true); setError("");
+    try {
+      const files: ScanFile[] = [];
+      for (const f of list.slice(0, MAX_TRY)) {
+        if (f.type === "application/pdf") { if (f.size > 5 * 1024 * 1024) throw new Error("PDF: 5 MB"); files.push({ type: "application/pdf", data: await base64(f) }); continue; }
+        const [head, body] = (await readPhoto(f, 2000)).split(",") as [string, string];
+        files.push({ type: head.includes("webp") ? "image/webp" : "image/jpeg", data: body });
+      }
+      const r = await call({ data: { action: "scan", country: code, lang, files } });
+      for (let n = 0; "id" in r && r.id && n < 180; n++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        if (mine !== run.current) return;
+        const s = await call({ data: { action: "job", id: r.id } });
+        if (!("job" in s) || !s.job || s.job.state === "failed") throw new Error((lang === "es" && "job" in s && s.job?.error) || c.scanFail);
+        if (s.job.state === "done") { if (mine === run.current) { onDishes(s.job.dishes ?? undefined); setBusy(false); } return; }
+      }
+      throw new Error(c.scanFail);
+    } catch (e) { if (mine === run.current) { setError(lang === "es" && e instanceof Error ? e.message : c.scanFail); setBusy(false); } }
+  };
+  return <fieldset className="cr-scan"><legend>{c.scan}</legend>
+    {busy ? <p role="status"><Loader2 size={20} className="animate-spin" /> {c.scanning}</p> : dishes?.length ? <>
+      <div className="cr-found"><b><Check size={18} strokeWidth={3} /> {fill(c.scanFound, { n: dishes.length })}</b><button type="button" className="sl-link" onClick={() => onDishes(undefined)}>{c.scanNo}</button></div>
+      <ul tabIndex={0} aria-label={c.scan}>{dishes.map((x, i) => { const p = x.sizes.length ? Math.min(...x.sizes.map((s) => s.price)) : x.price; return <li key={i}><span>{x.name}</span><b>{p ? money(p, currency) : "—"}</b></li>; })}</ul><small>{c.scanCheck}</small></>
+      : <label className="ai-drop"><ScanText size={26} /><b>{c.scanPick}</b><small>{c.scanHelp}</small><input type="file" multiple className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; if (list.length) void read(list); }} /></label>}
+    {error && <p className="sl-err" role="alert">{error}</p>}
+  </fieldset>;
 }

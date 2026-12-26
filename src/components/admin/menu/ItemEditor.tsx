@@ -49,7 +49,7 @@ function ModelField({ value, name, onChange }: { value: Model3d | undefined; nam
 }
 
 /** Dish editor: basics first; sizes, 3D and other languages fold away. */
-export function ItemEditor({ item, isNew, menu, ar, busy, onClose, onSave }: { item: AdminItem; isNew: boolean; menu: AdminMenu; ar: boolean; busy: boolean; onClose: () => void; onSave: (i: AdminItem) => void }) {
+export function ItemEditor({ item, isNew, menu, ar, arMax, busy, onClose, onSave }: { item: AdminItem; isNew: boolean; menu: AdminMenu; ar: boolean; arMax: number; busy: boolean; onClose: () => void; onSave: (i: AdminItem) => void }) {
   const [f, setF] = useState(item);
   const [reading, setReading] = useState(false);
   const hasAi = !!useSignInOptions().data?.ai, writeAi = useServerFn(aiMenu), [writing, setWriting] = useState(false);
@@ -67,6 +67,7 @@ export function ItemEditor({ item, isNew, menu, ar, busy, onClose, onSave }: { i
     const now = { ...p.i18n?.[l], [k]: v || undefined }, all = { ...p.i18n, [l]: now };
     return { ...p, i18n: Object.fromEntries(Object.entries(all).filter(([, x]) => x.name || x.desc)) as AdminItem["i18n"] };
   });
+  const others = menu.items.filter((i) => i.model && i.id !== f.id).length, used = others + (f.model ? 1 : 0), full = !f.model && others >= arMax;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = Object.fromEntries(Object.entries({ ...f, desc: f.desc?.trim() || undefined, tag: f.tag?.trim() || undefined, serves: f.serves?.trim() || undefined, i18n: f.i18n && Object.keys(f.i18n).length ? f.i18n : undefined }).filter(([, v]) => v !== undefined));
@@ -108,7 +109,7 @@ export function ItemEditor({ item, isNew, menu, ar, busy, onClose, onSave }: { i
             <OptionsEditor value={f.options} onChange={(o) => set("options", o)} price={f.price} copyFrom={menu.items.filter((i) => i.options.length && i.id !== f.id)} />
           </Fold>
           <Fold icon={<Box size={19} />} title="Plato en 3D y realidad aumentada" note={f.model ? "Modelo listo" : ar ? "Tu cliente lo ve sobre su mesa" : "Módulo adicional"}>
-            {ar || f.model ? <ModelField value={f.model} name={f.name} onChange={(m) => set("model", m)} /> : <p className="ed-help">Actívalo en Suscripción: tus clientes giran el plato y lo ven sobre su mesa antes de pedir, sin instalar nada.</p>}
+            {ar || f.model ? <>{ar && <p className="ed-help">{used} de {arMax} platos en 3D usados.{full && " Quita el modelo de otro plato o escríbenos para ampliarlo."}</p>}{!full && <ModelField value={f.model} name={f.name} onChange={(m) => set("model", m)} />}</> : <p className="ed-help">Actívalo en Suscripción: tus clientes giran el plato y lo ven sobre su mesa antes de pedir, sin instalar nada.</p>}
           </Fold>
           <Fold icon={<Languages size={19} />} title="Otros idiomas" note={f.i18n && Object.keys(f.i18n).length ? Object.keys(f.i18n).map((l) => l.toUpperCase()).join(" · ") : "Para turistas: inglés, portugués, francés…"}>
             <div className="grid gap-4">

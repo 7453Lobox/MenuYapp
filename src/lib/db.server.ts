@@ -28,7 +28,7 @@ export function database(): Pool {
   raw ??= mysql.createPool({
     uri: url, connectionLimit: Number(process.env['DB_CONNECTIONS']) || 15, maxPreparedStatements: 400,
     multipleStatements: false, timezone: 'Z', supportBigNumbers: true, enableKeepAlive: true,
-  });
+  }).on('connection', (c) => { (c as unknown as { query: (s: string) => void }).query("SET time_zone='+00:00'"); });
   return safe ??= guard(raw);
 }
 export async function rows<T>(conn: Pool | PoolConnection, sql: string, values: Val[] = []): Promise<T[]> {

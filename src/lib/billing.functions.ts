@@ -71,6 +71,7 @@ export const startPayment = createServerFn({method:'POST'})
 const wompiReady=()=>['WOMPI_PUBLIC_KEY','WOMPI_INTEGRITY_SECRET','WOMPI_EVENTS_SECRET','WOMPI_PRIVATE_KEY'].every(k=>!!process.env[k]);
 /** Link to Wompi (PSE, Nequi, Bancolombia, cards) or the notice for a transfer, once the payment is registered. */
 async function finishPayment(d:{method:string;amount:number;reference:string;concept:string}){
+  await (await import('./session.server')).audit('payment.start',`${d.concept} · ${cop(d.amount)} · ${d.method}`,null,undefined,{ref:d.reference});
   const {tenant}=await import('./tenant.server');
   const {database}=await import('./db.server');
   const {sha256Hex}=await import('./billing.server');
@@ -149,7 +150,10 @@ export const dropModule=createServerFn({method:'POST'}).inputValidator((d:unknow
 });
 export const confirmPayment=createServerFn({method:'POST'}).inputValidator((d:unknown)=>referenceSchema.parse(d)).handler(async({data})=>{
   const {requireBillingActor}=await import('./billing-auth.server');await requireBillingActor(true);
-  const {applyPayment}=await import('./billing.server');await applyPayment(data.reference);return {ok:true};
+  const {applyPayment}=await import('./billing.server');await applyPayment(data.reference);
+  const {audit}=await import('./session.server');const {rows,database}=await import('./db.server');
+  const [p]=await rows<{t:number;amount:number;concept:string}>(database(),'/*all-tenants*/ SELECT tenant_id AS t,amount,concept FROM payments WHERE reference=?',[data.reference]);
+  await audit('payment.confirm',p?`${p.concept} · ${cop(Number(p.amount))}`:'',null,undefined,{ref:data.reference,...(p?{tenant:p.t}:{})});return {ok:true};
 });
 export const getPaymentForReview=createServerFn({method:'POST'}).inputValidator((d:unknown)=>referenceSchema.parse(d)).handler(async({data})=>{
   const {requireBillingActor}=await import('./billing-auth.server');await requireBillingActor(true);

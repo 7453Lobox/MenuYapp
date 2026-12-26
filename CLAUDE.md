@@ -27,10 +27,13 @@ Comandos: `npm install --legacy-peer-deps`, `npm run dev`, `npm run test`, `npm 
 La calculadora es una estimación. No inventar testimonios ni cifras. No decir que tiene inventario o recetas, ni que funciona sin internet. Facturación DIAN: «próximamente». Precios extranjeros solo con tasa del día; si no hay, en pesos.
 
 ## Precios de fábrica (`src/lib/billing.ts`; se editan en Súper Admin)
-Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo menú $1.500.000) · Multi-Sedes $2.650.000/año + $90.000/mes (solo menú $2.150.000; sede adicional $650.000 + $90.000/mes) · Caja $43.300, Cocina $36.700, Mesero $32.900, Domicilios $27.100, los cuatro $89.900 · 3D/AR $350.000 + $40.000/mes · DIAN $35.000 · 10 % pagando 6 meses, 15 % pagando 12. Fuente: la propuesta comercial del dueño (24/12/2026); no hay plan mensual sin pago anual.
+Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo menú $1.500.000) · Multi-Sedes $2.650.000/año + $90.000/mes (solo menú $2.150.000; sede adicional $650.000 + $90.000/mes) · Caja $43.300, Cocina $36.700, Mesero $32.900, Domicilios $27.100, los cuatro $89.900 · 3D/AR $350.000 + $40.000/mes (incluye 10 platos, `arDishes`) · DIAN $35.000 · 10 % pagando 6 meses, 15 % pagando 12. Fuente: la propuesta comercial del dueño (24/12/2026); no hay plan mensual sin pago anual.
 
 ## Inteligencia artificial
 `ai.server.ts` y `ai.ts`: leer la carta de una foto o PDF, traducir, describir y recomendar platos. Apagada sin `ANTHROPIC_API_KEY`. Tope mensual `AI_MONTHLY_LIMIT` y 15 % por restaurante.
+
+## Súper Admin, bitácora y visitas
+Las pestañas viven en `src/components/admin/super/`; los datos salen de `src/lib/control.ts` y `control.server.ts`. Los filtros van en la dirección (`useFilter`) y los comparten el mapa y la bitácora. Todo cambio importante llama a `audit(...)` con `changes` (antes y después). Cada registro va sellado con el anterior usando `FE_SECRET_KEY`: si se cambia esa clave, la bitácora aparece como alterada. Las visitas se cuentan sin cookies y sin guardar la IP. El iPhone no dice su modelo exacto: se muestra el grupo por tamaño de pantalla. "Antes y después" solo usa datos anotados o medidos, nunca inventados.
 
 ## Publicación
 Ver `deploy/LEEME.md`. `bash deploy/empaquetar.sh <carpeta>` arma el ZIP ya compilado; en el VPS, `instalar.sh`, `actualizar.sh`, `dominio.sh` y `respaldo.sh`.

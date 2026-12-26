@@ -42,7 +42,9 @@ Escríbenos a [hola@menuyapp.com](mailto:hola@menuyapp.com).` },
 - **De quien crea una cuenta:** nombre, correo, contraseña cifrada, país, WhatsApp y datos del restaurante.
 - **De quien nos escribe:** nombre, forma de contacto y mensaje.
 - **De quien pide en un restaurante:** nombre, teléfono, dirección y pedido. En ese caso el responsable es el restaurante y nosotros los tratamos por encargo suyo.
-- **Técnicos:** dirección de internet, para frenar abusos y proteger las cuentas.
+- **De seguridad:** cuando entras a un panel o cambias algo, guardamos la fecha, la dirección de internet, el país y el tipo de equipo, para proteger las cuentas y saber quién hizo cada cambio.
+- **De visitas:** contamos las visitas sin cookies y sin guardar la dirección de internet. Anotamos la página, el país, la ciudad aproximada, el tipo de equipo y el sitio desde el que llegaste. El código que evita contar dos veces a la misma persona cambia cada día. Si tu navegador pide no ser rastreado, no contamos tu visita.
+- **Cartas que subes:** si usas la lectura de cartas, la foto o el PDF se envía a un proveedor de inteligencia artificial solo para extraer los platos. No guardamos el archivo.
 
 ## Para qué
 - Prestar el servicio, dar soporte y cobrar el plan.
@@ -50,7 +52,7 @@ Escríbenos a [hola@menuyapp.com](mailto:hola@menuyapp.com).` },
 - Responder tus mensajes. No vendemos tus datos ni los usamos para publicidad de terceros.
 
 ## Con quién se comparten
-Solo con quienes hacen falta para prestar el servicio: el proveedor del servidor, el del correo, la red que protege el sitio y Wompi cuando pagas. Si entras con Google, Facebook o Apple, recibimos de ellos tu nombre y tu correo.
+Solo con quienes hacen falta para prestar el servicio: el proveedor del servidor, el del correo, la red que protege el sitio, el de inteligencia artificial cuando usas esas funciones y Wompi cuando pagas. Si entras con Google, Facebook o Apple, recibimos de ellos tu nombre y tu correo.
 
 ## Cuánto tiempo
 Mientras tengas tu cuenta y después el tiempo que exijan las normas contables. Puedes pedir que los borremos antes cuando la ley lo permita.

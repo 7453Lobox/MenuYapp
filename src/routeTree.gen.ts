@@ -18,6 +18,7 @@ import { Route as SuperadminRouteImport } from './routes/superadmin'
 import { Route as Char123LangChar125RouteRouteImport } from './routes/{-$lang}/route'
 import { Route as ApiLiveRouteImport } from './routes/api/live'
 import { Route as ApiModelRouteImport } from './routes/api/model'
+import { Route as ApiPingRouteImport } from './routes/api/ping'
 import { Route as DemoPlantillaRouteImport } from './routes/demo.$plantilla'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
@@ -83,6 +84,11 @@ const ApiLiveRoute = ApiLiveRouteImport.update({
 const ApiModelRoute = ApiModelRouteImport.update({
   id: '/api/model',
   path: '/api/model',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPingRoute = ApiPingRouteImport.update({
+  id: '/api/ping',
+  path: '/api/ping',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoPlantillaRoute = DemoPlantillaRouteImport.update({
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
+  '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/r/$slug': typeof RSlugRouteWithChildren
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
+  '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/superadmin': typeof SuperadminRoute
   '/api/live': typeof ApiLiveRoute
   '/api/model': typeof ApiModelRoute
+  '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/r/$slug': typeof RSlugRouteWithChildren
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/superadmin'
     | '/api/live'
     | '/api/model'
+    | '/api/ping'
     | '/demo/$plantilla'
     | '/r/$slug'
     | '/{-$lang}/crear'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/superadmin'
     | '/api/live'
     | '/api/model'
+    | '/api/ping'
     | '/demo/$plantilla'
     | '/{-$lang}/crear'
     | '/{-$lang}/llave-en-mano'
@@ -370,6 +381,7 @@ export interface FileRouteTypes {
     | '/superadmin'
     | '/api/live'
     | '/api/model'
+    | '/api/ping'
     | '/demo/$plantilla'
     | '/r/$slug'
     | '/{-$lang}/crear'
@@ -403,6 +415,7 @@ export interface RootRouteChildren {
   SuperadminRoute: typeof SuperadminRoute
   ApiLiveRoute: typeof ApiLiveRoute
   ApiModelRoute: typeof ApiModelRoute
+  ApiPingRoute: typeof ApiPingRoute
   DemoPlantillaRoute: typeof DemoPlantillaRoute
   RSlugRoute: typeof RSlugRouteWithChildren
   ApiAuthProviderRoute: typeof ApiAuthProviderRoute
@@ -473,6 +486,13 @@ declare module '@tanstack/react-router' {
       path: '/api/model'
       fullPath: '/api/model'
       preLoaderRoute: typeof ApiModelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ping': {
+      id: '/api/ping'
+      path: '/api/ping'
+      fullPath: '/api/ping'
+      preLoaderRoute: typeof ApiPingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo/$plantilla': {
@@ -689,6 +709,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuperadminRoute: SuperadminRoute,
   ApiLiveRoute: ApiLiveRoute,
   ApiModelRoute: ApiModelRoute,
+  ApiPingRoute: ApiPingRoute,
   DemoPlantillaRoute: DemoPlantillaRoute,
   RSlugRoute: RSlugRouteWithChildren,
   ApiAuthProviderRoute: ApiAuthProviderRoute,

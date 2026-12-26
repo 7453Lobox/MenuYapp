@@ -11,6 +11,7 @@ import { ROLE_LABEL } from "@/lib/team-rules";
 const NOTE: Record<string, string> = {
   cancelado: "No se completó el ingreso. Puedes intentarlo de nuevo.", vencido: "El ingreso tardó demasiado. Intenta de nuevo.", espera: "Demasiados intentos. Espera unos minutos.",
   "sin-correo": "Ese proveedor no compartió tu correo. Entra con tu correo y contraseña.", "sin-datos": "El proveedor no envió tus datos. Intenta de nuevo.",
+  bloqueada: "Esta cuenta está bloqueada. Escríbenos y te ayudamos.",
   "usa-clave": "Ya tienes una cuenta con ese correo. Entra con tu contraseña.", fallo: "No se pudo completar el ingreso. Intenta de nuevo o usa tu contraseña.",
 };
 export const Route = createFileRoute("/ingresar")({

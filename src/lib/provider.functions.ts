@@ -23,9 +23,14 @@ export const providerAdmin = createServerFn({ method: 'POST' })
     const { readProvider } = await import('./provider.server');
     const { normalizeProvider } = await import('./provider');
     const db = database();
+    const was = await readProvider(db);
     if (data.action === 'reset') await db.execute("DELETE FROM platform_settings WHERE `key`='provider'");
     if (data.action === 'save') await db.execute("INSERT INTO platform_settings(`key`,value) VALUES ('provider',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(normalizeProvider(data.provider))]);
     if (data.action !== 'get') (await import('./memo.server')).forgetMemo('sales:provider');
+    if (data.action !== 'get') {
+      const { diff } = await import('./audit'), flat = (p: typeof was) => ({ name: p.name, wa: p.whatsapp, ...Object.fromEntries(Object.entries(p.accounts).map(([k, a]) => [k, `${a.on ? 'Activa' : 'Apagada'} · ${a.number ? `…${a.number.slice(-4)}` : 'sin número'}`])) });
+      await (await import('./session.server')).audit('provider', '', null, db, { changes: diff(flat(was), flat(await readProvider(db)), { name: 'Nombre', wa: 'WhatsApp', nequi: 'Nequi', bancolombia: 'Bancolombia', daviplata: 'Daviplata' }) });
+    }
     const [saved] = await rows<{ n: number }>(db, "SELECT COUNT(*) AS n FROM platform_settings WHERE `key`='provider'");
     return { provider: await readProvider(db), custom: Number(saved?.n ?? 0) > 0 };
   });

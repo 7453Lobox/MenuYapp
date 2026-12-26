@@ -104,6 +104,10 @@ export async function finish(p: Provider, q: URLSearchParams): Promise<string> {
       await conn.commit();
     } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
   }
+  const [guard] = await rows<{ blocked: number; totp: string | null }>(db, 'SELECT blocked,totp FROM accounts WHERE id=?', [acc.id]);
+  if (guard?.blocked) { await audit('login.denied', p, acc.id); throw new SocialError('bloqueada'); }
+  // With the second step on, only the password plus the code open the panel.
+  if (guard?.totp) throw new SocialError('usa-clave');
   await db.execute('UPDATE accounts SET last_sign_in=UTC_TIMESTAMP() WHERE id=?', [acc.id]);
   await issueSession(acc); await audit('login.social', p, acc.id);
   // Someone without a restaurant came to create one.

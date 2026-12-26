@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Armchair, Bike, ChefHat, CircleUserRound, CookingPot, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, List, LogOut, Menu as MenuIcon, Moon, Palette, QrCode, Settings2, Store, Sun, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { Armchair, Bike, ChefHat, CircleUserRound, CookingPot, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, List, LogOut, Menu as MenuIcon, Moon, Palette, QrCode, Settings2, Store, Sun, Users, UtensilsCrossed, Wallet, type LucideIcon, FileCheck2 } from "lucide-react";
 import { z } from "zod";
 import { BranchesPanel } from "@/components/admin/BranchesPanel";
 import { BrandPanel } from "@/components/admin/BrandPanel";
@@ -17,8 +17,9 @@ import { CajaPanel } from "@/components/admin/pos/CajaPanel";
 import { CourierPanel } from "@/components/admin/pos/CourierPanel";
 import { KitchenPanel } from "@/components/admin/pos/KitchenPanel";
 import { MeseroPanel } from "@/components/admin/pos/MeseroPanel";
+import { EInvoiceSetup } from "@/components/admin/pos/EInvoiceSetup";
 import { PosSettingsPanel } from "@/components/admin/pos/PosSettingsPanel";
-import { usePosSettings } from "@/components/admin/pos/shared";
+import { POS_SETTINGS_KEY, usePosSettings } from "@/components/admin/pos/shared";
 import { QrPanel } from "@/components/admin/QrPanel";
 import { SuperAdminMenu, SuperAdminPanel, useSaSection } from "@/components/admin/SuperAdminPanel";
 import { TeamPanel } from "@/components/admin/TeamPanel";
@@ -33,7 +34,7 @@ import { getMyRole } from "@/lib/team.functions";
 import { ScopeBar } from "@/components/admin/ScopeBar";
 import { canDeliver, canEditMenu, canSeeAllPeriods, canSeeDashboard, canSeeQr, canSeeTeam, canSetStock, canUseCaja, canUseKitchen, canWait, ROLE_LABEL, type TeamRole } from "@/lib/team-rules";
 
-const TABS = ["dashboard", "caja", "mesas", "cocina", "entregas", "menu", "pagina", "qr", "equipo", "sedes", "ajustes", "cuenta", "suscripcion", "pagos", "super"] as const;
+const TABS = ["dashboard", "caja", "mesas", "cocina", "entregas", "menu", "pagina", "qr", "equipo", "sedes", "ajustes", "cuenta", "factura", "suscripcion", "pagos", "super"] as const;
 type Tab = (typeof TABS)[number];
 export const Route = createFileRoute("/r/$slug/admin")({
   ssr: false, validateSearch: z.object({ tab: z.enum(TABS).optional().catch(undefined) }),
@@ -69,7 +70,7 @@ type Theme = "panel" | "dark" | "light";
 type Mode = "tarjetas" | "clasico";
 const read = <T extends string>(k: string, ok: readonly T[], d: T): T => { try { const v = localStorage.getItem(k) as T; return ok.includes(v) ? v : d; } catch { return d; } };
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
-const ICON: Record<Tab, LucideIcon> = { dashboard: LayoutDashboard, caja: Wallet, mesas: Armchair, cocina: ChefHat, entregas: Bike, menu: UtensilsCrossed, pagina: Palette, qr: QrCode, equipo: Users, sedes: Store, ajustes: Settings2, cuenta: CircleUserRound, suscripcion: CreditCard, pagos: Wallet, super: Settings2 };
+const ICON: Record<Tab, LucideIcon> = { dashboard: LayoutDashboard, caja: Wallet, mesas: Armchair, cocina: ChefHat, entregas: Bike, menu: UtensilsCrossed, pagina: Palette, qr: QrCode, equipo: Users, sedes: Store, ajustes: Settings2, cuenta: CircleUserRound, factura: FileCheck2, suscripcion: CreditCard, pagos: Wallet, super: Settings2 };
 const PAGE = [["marca", "Marca"], ["pagina", "Página"], ["legal", "Legal"]] as const;
 
 function Admin() {
@@ -91,7 +92,7 @@ function Admin() {
   }, [role.data]);
   const r = role.data?.role, editor = canEditMenu(r), isSa = r === "superadmin";
   // Brand, texts and prices edited from another device.
-  useLive((e) => { if (e.type === "menu") { void qc.invalidateQueries({ queryKey: siteQuery.queryKey }); void qc.invalidateQueries({ queryKey: MENU_KEY }); } }, { staff: true, on: !!r });
+  useLive((e) => { if (e.type === "menu") { void qc.invalidateQueries({ queryKey: siteQuery.queryKey }); void qc.invalidateQueries({ queryKey: MENU_KEY }); void qc.invalidateQueries({ queryKey: POS_SETTINGS_KEY }); } }, { staff: true, on: !!r });
   const [saAt, setSaAt] = useSaSection(), [saFolded, setSaFolded] = useState(() => read("my:sa-folded", ["0", "1"], "0") === "1");
   const posQ = usePosSettings(!!r), mods = posQ.data?.modules, billing = useBillingIf(editor);
   const screenOn = !!mods?.cocina && !!posQ.data?.pos.kitchenScreen, multi = billing?.sub?.plan === "multi";
@@ -102,7 +103,7 @@ function Admin() {
     canSeeDashboard(r) && ["dashboard", "Resumen"], mods?.caja && canUseCaja(r) && ["caja", "Caja"], mods?.caja && mods.mesero && canWait(r) && ["mesas", "Mesas"],
     mods?.caja && screenOn && canUseKitchen(r) && ["cocina", "Cocina"], mods?.domicilios && canDeliver(r) && ["entregas", "Mis entregas"],
     canSetStock(r) && ["menu", editor ? "Carta" : "Disponibilidad"], editor && ["pagina", "Mi página"], canSeeQr(r) && ["qr", "QR"], canSeeTeam(r) && ["equipo", "Equipo"], editor && multi && ["sedes", "Sedes"],
-    mods?.caja && editor && ["ajustes", "Ajustes"], ["cuenta", "Mi cuenta"], editor && ["suscripcion", "Suscripción"], editor && ["pagos", "Pagos"],
+    mods?.caja && editor && ["ajustes", "Ajustes"], mods?.facturacion && editor && ["factura", "Facturación"], ["cuenta", "Mi cuenta"], editor && ["suscripcion", "Suscripción"], editor && ["pagos", "Pagos"],
     ];
     return list.filter((x): x is [Tab, string] => !!x);
   }, [r, mods, screenOn, editor, multi]);
@@ -156,13 +157,14 @@ function Admin() {
         {tab === "mesas" && mods?.caja && mods.mesero && canWait(r) && <MeseroPanel role={r} me="" view={mode} />}
         {tab === "cocina" && screenOn && canUseKitchen(r) && <KitchenPanel />}
         {tab === "entregas" && mods?.domicilios && canDeliver(r) && <CourierPanel />}
-        {tab === "menu" && canSetStock(r) && <MenuPanel editor={editor} ar={!!mods?.ar} view={mode} editId={editId} onEdited={() => setEditId(null)} />}
+        {tab === "menu" && canSetStock(r) && <MenuPanel editor={editor} ar={!!mods?.ar} arMax={billing?.pricing.arDishes ?? 10} view={mode} editId={editId} onEdited={() => setEditId(null)} />}
         {tab === "pagina" && editor && <section className="adm-sa adm-box"><div className="flex flex-wrap gap-2">{PAGE.map(([k, label]) => <button key={k} type="button" className={`qr-seg ${page === k ? "on" : ""}`} aria-pressed={page === k} onClick={() => setPage(k)}>{label}</button>)}</div>
           <div className="grid min-w-0 gap-5" hidden={page !== "marca"}><BrandPanel /></div><div className="grid min-w-0 gap-5" hidden={page !== "pagina"}><ContentPanel /></div><div className="grid min-w-0 gap-5" hidden={page !== "legal"}><LegalPanel onBrand={() => setPage("marca")} /></div></section>}
         {tab === "qr" && canSeeQr(r) && <QrPanel />}
         {tab === "equipo" && canSeeTeam(r) && <TeamPanel me={r} />}
         {tab === "sedes" && editor && <BranchesPanel />}
         {tab === "ajustes" && editor && mods?.caja && <PosSettingsPanel />}
+        {tab === "factura" && editor && mods?.facturacion && <section className="adm-sa adm-box"><EInvoiceSetup /></section>}
         {tab === "cuenta" && <MyPassword email={role.data.email} name={role.data.name} />}
         {tab === "suscripcion" && editor && <SubscriptionPanel onRenew={() => setTab("pagos")} />}
         {tab === "pagos" && editor && <PaymentsPanel />}

@@ -100,18 +100,24 @@ export const pos = createServerFn({ method: 'POST' })
     const s = await import('./pos.server');
     const { canUseCaja, canUseKitchen, canDeliver, canVoid, canEditMenu, canWait } = s.roles;
     const { publish } = await import('./realtime.server');
+    const { audit } = await import('./session.server');
+    const { diff } = await import('./audit');
     const out = await (async () => {
     try {
       switch (data.action) {
         case 'settings': return { kind: 'settings' as const, ...(await s.settingsFor(await s.requireActor(() => true))) };
         case 'setModules': {
           await s.requireActor((r) => r === 'superadmin');
+          const was = await s.getModules();
           await s.setModules(data.modules);
+          await audit('modules', '', null, undefined, { changes: diff(was, await s.getModules(), Object.fromEntries((await import('./pos')).MODULE_INFO.map((m) => [m.key, m.name]))) });
           return { kind: 'ok' as const };
         }
         case 'setPos': {
           await s.requireActor(canEditMenu);
+          const was = await s.getPos();
           await s.setPos(data.pos);
+          await audit('pos.settings', '', null, undefined, { changes: diff(was, data.pos) });
           return { kind: 'ok' as const };
         }
         case 'queue': await s.requireActor(canUseCaja); return { kind: 'queue' as const, ...(await s.queue()) };
@@ -130,9 +136,10 @@ export const pos = createServerFn({ method: 'POST' })
           const a = await s.requireActor(canVoid);
           const out = await s.voidReceipt(a, data.id, data.reason);
           await (await import('./einvoice.server')).settleVoidNow(out.voided.id);
+          await audit('receipt.void', data.reason);
           return { kind: 'void' as const, ...out };
         }
-        case 'cancel': await s.requireActor(canUseCaja); return { kind: 'order' as const, order: await s.cancelOrder(data.id, data.reason) };
+        case 'cancel': { await s.requireActor(canUseCaja); const order = await s.cancelOrder(data.id, data.reason); await audit('order.cancel', data.reason, null, undefined, { ref: order.code ?? '' }); return { kind: 'order' as const, order }; }
         case 'assign': await s.requireActor(canUseCaja); return { kind: 'order' as const, order: await s.assignCourier(data.id, data.courierId) };
         case 'deliver': { const a = await s.requireActor((r) => canUseCaja(r) || canDeliver(r)); return { kind: 'order' as const, order: await s.markDelivered(a, data.id, data.payments ?? null) }; }
         case 'courierMine': { const a = await s.requireActor(canDeliver); return { kind: 'courier' as const, ...(await s.courierMine(a)) }; }
@@ -143,8 +150,8 @@ export const pos = createServerFn({ method: 'POST' })
         case 'kitchenAlert': { const a = await s.requireActor(canUseKitchen); return { kind: 'ok' as const, ...(await s.raiseAlert(a, data.itemId, data.label, data.note)) }; }
         case 'kitchenAlerts': await s.requireActor((r) => canUseKitchen(r) || canWait(r)); return { kind: 'alerts' as const, alerts: await s.openAlerts() };
         case 'seeAlert': { const a = await s.requireActor(canUseCaja); return { kind: 'ok' as const, ...(await s.seeAlert(a, data.id, data.soldOut)) }; }
-        case 'openSession': { const a = await s.requireActor(canUseCaja); return { kind: 'session' as const, session: await s.startSession(a, data.openingCash) }; }
-        case 'closeSession': { const a = await s.requireActor(canUseCaja); return { kind: 'closed' as const, ...(await s.closeSession(a, data.counted, data.notes)) }; }
+        case 'openSession': { const a = await s.requireActor(canUseCaja); const session = await s.startSession(a, data.openingCash); await audit('cash.open', `Base: ${data.openingCash}`); return { kind: 'session' as const, session }; }
+        case 'closeSession': { const a = await s.requireActor(canUseCaja); const closed = await s.closeSession(a, data.counted, data.notes); await audit('cash.close', `Contado: ${data.counted}`); return { kind: 'closed' as const, ...closed }; }
         default: {
           const m = await import('./mesas.server');
           switch (data.action) {
@@ -170,6 +177,7 @@ export const pos = createServerFn({ method: 'POST' })
               const a = await s.requireActor(canVoid);
               const tab = await m.voidTabReceipt(a, data.receiptId, data.reason);
               await (await import('./einvoice.server')).settleVoidNow(data.receiptId);
+              await audit('receipt.void', data.reason);
               return { kind: 'tab' as const, tab };
             }
             case 'einvoiceRetry': {
@@ -179,13 +187,14 @@ export const pos = createServerFn({ method: 'POST' })
               return { kind: 'einvoices' as const, einvoices: await e.attention() };
             }
             default: {
-              // Facturación electrónica settings: developer only (Super Admin).
-              await s.requireActor((r) => r === 'superadmin');
+              // The owner fills in the data once the Super Admin has turned the module on.
+              const a = await s.requireActor(canEditMenu);
+              if (a.role !== 'superadmin' && !(await s.getModules()).facturacion) s.fail('La facturación electrónica no está activa en tu cuenta. Escríbenos y la activamos.');
               const e = await import('./einvoice.server');
               switch (data.action) {
-                case 'setEinvoiceConfig': await e.writeConfig(data.config); break;
-                case 'setEinvoiceSecrets': await e.writeSecrets(data); break;
-                case 'einvoiceTest': return { kind: 'ranges' as const, ranges: await e.testConnection() };
+                case 'setEinvoiceConfig': { const was = await e.readConfig(), flat = (c: typeof was) => ({ env: c.environment, ...Object.fromEntries(Object.entries(c.resolution).map(([k, v]) => [`r_${k}`, v])), ...c.issuer, rate: c.tax.kind === 'none' ? 'Sin impuesto' : c.tax.rate }); await e.writeConfig(data.config); await audit('einvoice.data', '', null, undefined, { changes: diff(flat(was), flat(data.config), { env: 'Ambiente', name: 'Razón social', nit: 'NIT', address: 'Dirección', regime: 'Régimen', rate: 'Impuesto', r_number: 'Resolución', r_prefix: 'Prefijo', r_from: 'Desde', r_to: 'Hasta', r_startDate: 'Vigente desde', r_endDate: 'Vence' }) }); break; }
+                case 'setEinvoiceSecrets': await e.writeSecrets(data); await audit('einvoice.keys'); break;
+                case 'einvoiceTest': await audit('einvoice.test'); return { kind: 'ranges' as const, ranges: await e.testConnection() };
               }
               const config = await e.readConfig();
               return { kind: 'einvoiceSetup' as const, config, secrets: await e.secretsStatus(), keyReady: e.secretKeyReady(), lastNumber: await e.lastNumberUsed() };

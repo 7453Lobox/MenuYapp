@@ -1403,8 +1403,8 @@ button.mesa.ready i { background: var(--wa); }
 .pf-state { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; background: color-mix(in oklab, var(--green) 14%, transparent); } .pf-state.trial { background: color-mix(in oklab, var(--gold) 26%, transparent); } .pf-state.suspended, .pf-state.closed { background: color-mix(in oklab, var(--brand-red) 14%, transparent); }
 .pf-log { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 9px 4px; border-bottom: 1px solid var(--border); font-size: 14.5px; } .pf-log time { min-width: 170px; color: var(--muted-foreground); }
 @media (max-width: 860px) { .pf { grid-template-columns: 1fr; } .pf-open { display: grid !important; position: fixed; right: 14px; top: 14px; z-index: 50; background: var(--ink); color: var(--ink-fg); } .pf-side { position: fixed; inset: 0 auto 0 0; width: 268px; z-index: 45; transform: translateX(-102%); transition: transform .25s; } .pf-side.open { transform: none; box-shadow: var(--shadow); } .pf-row { grid-template-columns: 1fr 1fr; } .pf-row > :first-child { grid-column: 1 / -1; } .pf-row > :last-child { grid-column: 1 / -1; } }
-/* The twelve tabs of an owner fit in one row on a laptop. */
-@media (min-width: 1200px) { .adm-tabs { flex-wrap: nowrap; gap: 3px; } .adm-tabs button { padding: 10px 8px; gap: 5px; font-size: 13px; white-space: nowrap; } .adm-tabs button svg { width: 14px; height: 14px; flex: none; } }
+/* Twelve tabs fit in one row on a laptop; from thirteen on they wrap. */
+@media (min-width: 1200px) { .adm-tabs { flex-wrap: nowrap; gap: 3px; } .adm-tabs button { padding: 10px 8px; gap: 5px; font-size: 13px; white-space: nowrap; } .adm-tabs button svg { width: 14px; height: 14px; flex: none; } .adm-tabs:has(> button:nth-child(13)) { flex-wrap: wrap; } .adm-tabs:has(> button:nth-child(13)) button { flex: 1 1 auto; justify-content: center; border-radius: 10px; border-bottom: 1px solid var(--border); } }
 .adm-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
 .adm-scope > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 

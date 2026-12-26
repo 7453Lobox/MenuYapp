@@ -9,7 +9,7 @@ type Range = { id: number; document: string; prefix: string; resolution: string;
 const KEY = ["einvoice-setup"] as const;
 const day = (s: string) => (s ? s.slice(0, 10) : "");
 
-/** SuperAdmin: provider, credentials (kept encrypted), numbering resolution, issuer and tax of the electronic invoice. */
+/** SuperAdmin, and the owner once the Super Admin turns the module on: provider, credentials (kept encrypted), numbering resolution, issuer and tax of the electronic invoice. */
 export function EInvoiceSetup() {
   const call = usePosCall();
   const qc = useQueryClient();
@@ -54,7 +54,7 @@ export function EInvoiceSetup() {
       <h3><FileCheck2 size={19} /> Facturación electrónica</h3>
       <p>
         El sistema envía cada comprobante al proveedor tecnológico, que numera, firma y lo reporta a la DIAN. Si el proveedor no responde, la venta sigue y la factura queda pendiente para reintentar.
-        {!on && <b> El módulo está inactivo: actívalo en «Módulos contratados» cuando esté configurado.</b>}
+        {!on && <b> El módulo está inactivo: se activa en «Módulos contratados».</b>}
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">

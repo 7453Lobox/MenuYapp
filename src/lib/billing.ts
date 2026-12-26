@@ -42,6 +42,8 @@ export type Pricing = {
   discounts: { semester: number; year: number };
   extraBranch: { setup: number; monthly: number };
   arSetup: number;
+  /** Dishes in 3D included in the module. */
+  arDishes: number;
   reminderDays: number;
 };
 export const DEFAULT_PRICING: Pricing = {
@@ -58,6 +60,7 @@ export const DEFAULT_PRICING: Pricing = {
   discounts: { semester: 10, year: 15 },
   extraBranch: { setup: EXTRA_BRANCH_SETUP, monthly: EXTRA_BRANCH_MONTHLY },
   arSetup: AR_SETUP,
+  arDishes: 10,
   reminderDays: REMINDER_DAYS,
 };
 const PLAN_IDS: PlanId[] = ["esencial", "pro", "multi"];
@@ -93,6 +96,7 @@ export function normalizePricing(v: unknown): Pricing {
     discounts: { semester: int(ds.semester, DEFAULT_PRICING.discounts.semester, 90), year: int(ds.year, DEFAULT_PRICING.discounts.year, 90) },
     extraBranch: { setup: int(eb.setup, DEFAULT_PRICING.extraBranch.setup), monthly: int(eb.monthly, DEFAULT_PRICING.extraBranch.monthly) },
     arSetup: int(o.arSetup, DEFAULT_PRICING.arSetup),
+    arDishes: Math.max(1, int(o.arDishes, DEFAULT_PRICING.arDishes, 1000)),
     reminderDays: int(o.reminderDays, DEFAULT_PRICING.reminderDays, 60),
   };
 }
@@ -135,6 +139,7 @@ export function pricingDiff(a: Pricing, b: Pricing): string[] {
   cmp("Sede adicional · anual", a.extraBranch.setup, b.extraBranch.setup, money);
   cmp("Sede adicional · mensual", a.extraBranch.monthly, b.extraBranch.monthly, money);
   cmp("3D/AR · preparación inicial", a.arSetup, b.arSetup, money);
+  cmp("3D/AR · platos incluidos", a.arDishes, b.arDishes);
   cmp("Días de aviso", a.reminderDays, b.reminderDays);
   return out;
 }

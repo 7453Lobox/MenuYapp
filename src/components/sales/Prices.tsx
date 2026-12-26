@@ -24,7 +24,7 @@ export function Prices({ builder = false, h1 = false }: { builder?: boolean; h1?
           </article>
         );
       })}</div>
-      <div className="sl-addon"><div><h3>{p.arName}</h3><p>{p.arText}</p></div><b>{price(pr.arSetup)} <small>{p.once}</small> + {price(pr.modules.ar.price)} <small>/ {p.month}</small></b><a className="sl-link" href={to("/menu-3d")}>{t.ar.cta} <ArrowRight size={16} /></a></div>
+      <div className="sl-addon"><div><h3>{p.arName}</h3><p>{fill(p.arText, { n: pr.arDishes })}</p></div><b>{price(pr.arSetup)} <small>{p.once}</small> + {price(pr.modules.ar.price)} <small>/ {p.month}</small></b><a className="sl-link" href={to("/menu-3d")}>{t.ar.cta} <ArrowRight size={16} /></a></div>
       <p className="sl-fine">{p.pay} {p.abroad} {fill(p.prepaid, { a: pr.discounts.semester, b: pr.discounts.year })} {converted && fill(p.approx, { x: currency })}{converted && <> <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer nofollow">Rates By Exchange Rate API</a></>}</p>
       {builder ? <Builder /> : <p className="sl-center"><a className="btn-ghost" href={`${to("/precios")}#arma-tu-plan`}>{p.build} <ArrowRight size={17} /></a></p>}
     </div></section>

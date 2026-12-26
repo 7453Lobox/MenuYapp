@@ -46,6 +46,15 @@ export async function saveItem(conn: Conn, d: z.infer<typeof itemSchema>) {
   if (!cat) throw new Error('Elige una categoría');
   const [n] = await rows<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM menu_items WHERE tenant_id={T} AND id<>?', [d.id]);
   if (Number(n?.n ?? 0) >= 1000) throw new Error('La carta llegó al máximo de 1.000 platos');
+  if (d.model) {
+    // A dish that already had its model can always be saved, even when the allowance was lowered.
+    const [had] = await rows(conn, 'SELECT id FROM menu_items WHERE tenant_id={T} AND id=? AND model IS NOT NULL', [d.id]);
+    if (!had) {
+      const [m] = await rows<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM menu_items WHERE tenant_id={T} AND model IS NOT NULL');
+      const { arDishes } = await (await import('./billing.server')).readPricing(conn);
+      if (Number(m?.n ?? 0) >= arDishes) throw new Error(`Tu plan incluye ${arDishes} platos en 3D y ya los usaste. Quita el modelo de otro plato o escríbenos para ampliarlo.`);
+    }
+  }
   const img = d.img ? await storeImage(conn, d.img) : null;
   await conn.execute(`INSERT INTO menu_items(tenant_id,id,category_id,name,price,cost,description,tag,serves,img,options,model,i18n,visible,sold_out,sort) VALUES ({T},?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON DUPLICATE KEY UPDATE category_id=VALUES(category_id),name=VALUES(name),price=VALUES(price),cost=VALUES(cost),description=VALUES(description),tag=VALUES(tag),serves=VALUES(serves),img=VALUES(img),options=VALUES(options),model=VALUES(model),i18n=VALUES(i18n),visible=VALUES(visible),sold_out=VALUES(sold_out),sort=VALUES(sort)`,

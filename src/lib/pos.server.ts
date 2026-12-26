@@ -89,7 +89,7 @@ export async function getPos(conn: Conn = database()): Promise<PosSettings> {
 }
 export async function setModules(m: Modules) {
   const db = database();
-  // «Planes y precios»: a module marked "Próximamente", or not offered in the current plan, cannot be turned on.
+  // «Próximamente» hides a module from the shop, but the Super Admin can still turn it on for one restaurant. The plan has to offer it.
   const { readPricing } = await import('./billing.server');
   const pricing = await readPricing(db);
   const [sub] = await q<{ plan: string }>(db, 'SELECT plan FROM subscriptions WHERE tenant_id={T}');
@@ -98,7 +98,7 @@ export async function setModules(m: Modules) {
   for (const k of Object.keys(pricing.modules) as (keyof Modules)[]) {
     const mp = pricing.modules[k];
     // Only turning a module ON is checked: one already active keeps working until it is turned off.
-    if (m[k] && !before[k] && (mp.soon || !mp.plans.includes(plan as (typeof mp.plans)[number]))) fail(`El módulo ${MODULE_INFO.find((i) => i.key === k)?.name ?? k} no está disponible en el plan actual`);
+    if (m[k] && !before[k] && (!mp.plans.includes(plan as (typeof mp.plans)[number]))) fail(`El módulo ${MODULE_INFO.find((i) => i.key === k)?.name ?? k} no está disponible en el plan actual`);
   }
   // Mesero and electronic invoicing need Caja (both are charged at the till).
   await writeJson(db, 'modules', { ...m, mesero: m.mesero && m.caja, facturacion: m.facturacion && m.caja, cocina: m.cocina && m.caja, domicilios: m.domicilios && m.caja });
