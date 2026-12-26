@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronRight, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, QrCode, CreditCard, FileText, ChevronsUpDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import { monthName } from "@/lib/commission";
@@ -14,6 +14,7 @@ import { getBilling, startPayment, confirmPayment } from "@/lib/billing.function
 import { useBrand } from "@/lib/brand-context";
 import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, providerWa, type AccountKey } from "@/lib/provider";
 import { PlanBuilder } from "@/components/admin/PlanBuilder";
+import { BrebPay } from "@/components/admin/BrebPay";
 import nequiLogo from "@/assets/pay-nequi.png";
 import bancoLogo from "@/assets/pay-bancolombia.png";
 import daviLogo from "@/assets/pay-daviplata.png";
@@ -25,7 +26,7 @@ const box = "rounded-b-2xl rounded-tr-2xl border bg-card p-5 space-y-5";
 const card = "rounded-2xl border bg-[var(--card2)] p-5";
 const head = { fontFamily: "var(--font-head)" } as const;
 const dateEs = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
-const METHOD: Record<string, string> = { wompi: "Wompi", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata", efectivo: "Efectivo", transferencia: "Transferencia", promocion: "Promoción" };
+const METHOD: Record<string, string> = { wompi: "Wompi", breb: "Bre-B", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata", efectivo: "Efectivo", transferencia: "Transferencia", promocion: "Promoción" };
 const STATUS: Record<string, string> = { paid: "Pagado", pending: "Pendiente", failed: "Rechazado" };
 
 export function useBilling(enabled = true) {
@@ -114,7 +115,7 @@ export function PaymentsPanel() {
   const val = (p: any, k: SortKey) => k === "date" ? (p.paid_at ?? p.created_at) : k === "period" ? (p.period_start ?? "") : k === "amount" ? p.amount : String(p[k] ?? "");
   const list = [...(q.data?.payments ?? [])].sort((a: any, b: any) => { const x = val(a, sort.k), y = val(b, sort.k); return (x < y ? -1 : x > y ? 1 : 0) * (sort.asc ? 1 : -1); });
   const methods: { id: string; label: string; desc: string; info?: string }[] = [
-    ...ACCOUNT_KEYS.filter((k) => provider.accounts[k].on).map((k) => ({ id: k, label: ACCOUNT_LABEL[k], desc: k === "bancolombia" ? "Transferencia o app" : `Desde la app de ${ACCOUNT_LABEL[k]}`, info: accountText(provider.accounts[k]) })),
+    ...ACCOUNT_KEYS.filter((k) => provider.accounts[k].on).map((k) => ({ id: k, label: ACCOUNT_LABEL[k], desc: k === "breb" ? "Desde cualquier banco" : k === "bancolombia" ? "Transferencia o app" : `Desde la app de ${ACCOUNT_LABEL[k]}`, info: accountText(provider.accounts[k]) })),
     { id: "pse", label: "PSE", desc: "Débito desde tu banco" },
     { id: "card", label: "Tarjeta", desc: "Crédito o débito" },
   ];
@@ -176,13 +177,14 @@ export function PaymentsPanel() {
             {methods.map((m) => (
               <button key={m.id} disabled={pay.isPending || ((m.id === "pse" || m.id === "card") && !q.data?.wompiReady)} onClick={() => (m.id === "pse" || m.id === "card") ? pay.mutate("wompi") : setOpen(open === m.id ? null : m.id)}
                 className={`tile flex flex-col items-center px-2 pb-4 pt-4 text-center transition hover:border-primary ${open === m.id ? "border-primary" : ""}`}>
-                <img src={LOGO[m.id]!.url} alt={m.label} className="h-12 w-auto rounded-lg object-contain" />
+                {LOGO[m.id] ? <img src={LOGO[m.id]!.url} alt={m.label} className="h-12 w-auto rounded-lg object-contain" /> : <span className="breb-mark" aria-hidden><QrCode size={26} /></span>}
                 <span className="mt-2 text-base font-semibold">{m.label}</span>
                 <span className="text-xs leading-snug text-muted-foreground">{m.desc}</span>
                 {m.id === "card" && <img src={visaMc} alt="Visa y Mastercard" className="mt-1 h-5 w-auto" />}
               </button>
             ))}
           </div>
+          {chosen?.id === "breb" && <BrebPay a={provider.accounts.breb} />}
           {chosen && chosen.info !== undefined && (
             <div className="tile flex flex-wrap items-center justify-between gap-3 p-3">
               <a className="underline" href={providerWa(provider)} target="_blank" rel="noopener noreferrer">{chosen.info ? "Ayuda por WhatsApp" : "Solicitar datos de pago"}</a><span className="min-w-0 [overflow-wrap:anywhere]"><b>{chosen.label}</b> · {chosen.info || "Solicita los datos por WhatsApp"} · Valor: <b>{fmt(amountFor(kind))}</b></span>

@@ -5,15 +5,19 @@
  */
 import { phoneLabel, waDigits } from "./brand";
 
-export const ACCOUNT_KEYS = ["nequi", "bancolombia", "daviplata"] as const;
+export const ACCOUNT_KEYS = ["breb", "nequi", "bancolombia", "daviplata"] as const;
 export type AccountKey = (typeof ACCOUNT_KEYS)[number];
-export const ACCOUNT_LABEL: Record<AccountKey, string> = { nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata" };
+export const ACCOUNT_LABEL: Record<AccountKey, string> = { breb: "Bre-B", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata" };
 /** `on`: offered in Pagos. Without a number the client is told to ask for it by WhatsApp. */
-export type ProviderAccount = { on: boolean; number: string; holder: string };
+export type ProviderAccount = { on: boolean; number: string; holder: string; /** Bre-B only: picture of the QR of the key. */ qr?: string };
 export type Provider = { name: string; whatsapp: string; accounts: Record<AccountKey, ProviderAccount> };
 
 const empty = (): ProviderAccount => ({ on: true, number: "", holder: "" });
-export const DEFAULT_PROVIDER: Provider = { name: "MenuyApp", whatsapp: "573022525442", accounts: { nequi: empty(), bancolombia: empty(), daviplata: empty() } };
+/** Factory key of the platform and its QR. They go together: another key never shows this picture. */
+const BREB: ProviderAccount = { on: true, number: "5425537", holder: "", qr: "/pay/breb-5425537.png" };
+/** An uploaded picture or one of the files of the site. */
+export const QR_OK = /^(\/pay\/[\w-]+\.png|data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+)$/, QR_MAX = 400_000;
+export const DEFAULT_PROVIDER: Provider = { name: "MenuyApp", whatsapp: "573022525442", accounts: { breb: { ...BREB }, nequi: empty(), bancolombia: empty(), daviplata: empty() } };
 
 /** Saved data over the factory values. `env` (PAY_NEQUI…) only counts while nothing has been saved. */
 export function normalizeProvider(v: unknown, env: Partial<Record<AccountKey, string | undefined>> = {}): Provider {
@@ -22,10 +26,11 @@ export function normalizeProvider(v: unknown, env: Partial<Record<AccountKey, st
   const text = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
   const wa = waDigits(text(o.whatsapp, 30), "CO");
   const acc = (o.accounts && typeof o.accounts === "object" ? o.accounts : {}) as Partial<Record<AccountKey, Partial<ProviderAccount>>>;
+  const qr = typeof acc.breb?.qr === "string" && acc.breb.qr.length <= QR_MAX && QR_OK.test(acc.breb.qr) ? acc.breb.qr : "";
   return {
     name: text(o.name, 40) || DEFAULT_PROVIDER.name,
     whatsapp: /^\d{10,15}$/.test(wa) ? wa : DEFAULT_PROVIDER.whatsapp,
-    accounts: Object.fromEntries(ACCOUNT_KEYS.map((k) => [k, saved
+    accounts: Object.fromEntries(ACCOUNT_KEYS.map((k) => [k, k === "breb" ? (acc.breb ? { on: acc.breb.on !== false, number: text(acc.breb.number, 80), holder: text(acc.breb.holder, 80), qr: qr === BREB.qr && text(acc.breb.number, 80) !== BREB.number ? "" : qr } : { ...BREB }) : saved
       ? { on: acc[k]?.on !== false, number: text(acc[k]?.number, 80), holder: text(acc[k]?.holder, 80) }
       : { ...empty(), number: text(env[k], 80) }])) as Provider["accounts"],
   };
@@ -46,6 +51,7 @@ export function providerDiff(a: Provider, b: Provider): string[] {
     if (x.on !== y.on) out.push(`${n}: ${y.on ? "se ofrece" : "se oculta"}`);
     cmp(`${n} · cuenta`, x.number, y.number);
     cmp(`${n} · titular`, x.holder, y.holder);
+    if ((x.qr ?? "") !== (y.qr ?? "")) out.push(`${n} · QR: ${!y.qr ? "se quita" : x.qr ? "se cambia" : "se agrega"}`);
   }
   return out;
 }
@@ -56,7 +62,8 @@ export function providerWarnings(p: Provider): string[] {
   if (!on.length) out.push("No queda ningún método por transferencia: solo se podrá pagar con Wompi, si está activado.");
   for (const k of on) {
     if (!p.accounts[k].number) out.push(`${ACCOUNT_LABEL[k]} no tiene cuenta: el cliente tendrá que pedirla por WhatsApp.`);
-    else if (!p.accounts[k].holder) out.push(`${ACCOUNT_LABEL[k]} no tiene titular: conviene mostrarlo para que el cliente verifique a quién le paga.`);
+    else if (k === "breb" && !p.accounts[k].qr) out.push("Bre-B no tiene QR: el cliente solo podrá pagar copiando la llave.");
+    if (p.accounts[k].number && !p.accounts[k].holder) out.push(`${ACCOUNT_LABEL[k]} no tiene titular: conviene mostrarlo para que el cliente verifique a quién le paga.`);
   }
   return out;
 }

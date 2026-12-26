@@ -9,7 +9,7 @@ import type { Cell, Col, Report, ReportId } from './reports';
 import { inForce, normalizeService, STATE_LABEL } from './service';
 
 const c = (label: string, type: Col['type'] = 'text'): Col => ({ label, type });
-const METHOD: Record<string, string> = { wompi: 'Wompi', nequi: 'Nequi', bancolombia: 'Bancolombia', daviplata: 'Daviplata', efectivo: 'Efectivo', transferencia: 'Transferencia' };
+const METHOD: Record<string, string> = { wompi: 'Wompi', breb: 'Bre-B', nequi: 'Nequi', bancolombia: 'Bancolombia', daviplata: 'Daviplata', efectivo: 'Efectivo', transferencia: 'Transferencia' };
 const PLAN: Record<string, string> = { esencial: 'Esencial', pro: 'Pro', multi: 'Multi-Sedes' };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
 const gap = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

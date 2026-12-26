@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { MessageCircle, RotateCcw, WalletCards } from "lucide-react";
+import { MessageCircle, ImageUp, RotateCcw, WalletCards } from "lucide-react";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { readPhoto } from "@/components/admin/readImage";
 import { phoneLabel, waDigits } from "@/lib/brand";
 import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, providerDiff, providerWarnings, type AccountKey, type Provider, type ProviderAccount } from "@/lib/provider";
 import { providerAdmin } from "@/lib/provider.functions";
 
 const KEY = ["provider-admin"] as const;
-const HINT: Record<AccountKey, string> = { nequi: "300 000 0000", bancolombia: "Ahorros 000-000000-00", daviplata: "300 000 0000" };
+const HINT: Record<AccountKey, string> = { breb: "Tu llave: número, @alias, celular o correo", nequi: "300 000 0000", bancolombia: "Ahorros 000-000000-00", daviplata: "300 000 0000" };
 
 /** SuperAdmin: who charges the subscription, the WhatsApp for clients and the accounts shown in Pagos. */
 export function ProviderPanel() {
@@ -61,9 +62,12 @@ export function ProviderPanel() {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={a.on} onChange={(e) => setAcc(k, { on: e.target.checked })} /> Ofrecer {ACCOUNT_LABEL[k]} en Pagos</label>
               {a.on && <>
                 <div className="sa-grid">
-                  <label className="sa-field"><span>Número o cuenta</span><input className="adm-field" maxLength={80} placeholder={HINT[k]} autoComplete="off" value={a.number} onChange={(e) => setAcc(k, { number: e.target.value })} /></label>
+                  <label className="sa-field"><span>{k === "breb" ? "Llave" : "Número o cuenta"}</span><input className="adm-field" maxLength={80} placeholder={HINT[k]} autoComplete="off" value={a.number} onChange={(e) => setAcc(k, { number: e.target.value, ...(k === "breb" ? { qr: "" } : {}) })} /></label>
                   <label className="sa-field"><span>Titular</span><input className="adm-field" maxLength={80} autoComplete="off" value={a.holder} onChange={(e) => setAcc(k, { holder: e.target.value })} /></label>
                 </div>
+                {k === "breb" && <div className="flex flex-wrap items-center gap-3">{a.qr && <img src={a.qr} alt="QR de tu llave" width={120} height={120} className="rounded-lg border bg-white object-contain p-1" />}
+                  <label className="btn-ghost sm cursor-pointer"><ImageUp size={15} /> {a.qr ? "Cambiar QR" : "Subir el QR de esta llave"}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) readPhoto(f, 900).then((qr) => setAcc(k, { qr })).catch(fail); }} /></label>
+                  {a.qr && <button type="button" className="btn-ghost sm" onClick={() => setAcc(k, { qr: "" })}>Quitar</button>}<small className="text-muted-foreground">Al cambiar la llave se quita el QR, para que nadie pague a la anterior.</small></div>}
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">El cliente ve: <b>{ACCOUNT_LABEL[k]}</b> · {accountText(a) || "Solicita los datos por WhatsApp"}</p>
               </>}
             </fieldset>

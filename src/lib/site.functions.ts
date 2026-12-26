@@ -79,7 +79,7 @@ const serviceInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('get') }),
   z.object({ action: z.literal('dates'), startedAt: day, paidUntil: day, cycleEnd: day }),
   z.object({ action: z.literal('trial'), days: z.number().int().min(1, 'Escribe entre 1 y 365 días').max(365, 'Escribe entre 1 y 365 días') }),
-  z.object({ action: z.literal('pay'), kind: z.enum(['month', 'semester', 'year', 'annual']), method: z.enum(['efectivo', 'transferencia', 'nequi', 'bancolombia', 'daviplata']), amount: z.number().int().positive(), token: z.string().uuid(), promo: z.string().max(36) }),
+  z.object({ action: z.literal('pay'), kind: z.enum(['month', 'semester', 'year', 'annual']), method: z.enum(['efectivo', 'transferencia', 'breb', 'nequi', 'bancolombia', 'daviplata']), amount: z.number().int().positive(), token: z.string().uuid(), promo: z.string().max(36) }),
   z.object({ action: z.literal('promo'), id: z.string().min(1).max(36), to: day, token: z.string().uuid() }),
   z.object({ action: z.literal('suspend'), reason: z.string().trim().min(3, 'Escribe el motivo').max(200), todo: z.string().trim().min(3, 'Escribe qué debe hacer el restaurante').max(300), until: optionalDay }),
   z.object({ action: z.literal('reactivate') }),

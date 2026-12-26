@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { waDigits } from './brand';
+import { QR_MAX, QR_OK } from './provider';
 
 const account = z.object({ on: z.boolean(), number: z.string().trim().max(80, 'El número de cuenta es muy largo'), holder: z.string().trim().max(80, 'El titular es muy largo') });
 const input = z.discriminatedUnion('action', [
@@ -8,7 +9,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('save'), provider: z.object({
     name: z.string().trim().min(2, 'Escribe tu nombre o el de tu empresa').max(40),
     whatsapp: z.string().max(30).transform((v) => waDigits(v, 'CO')).refine((v) => /^\d{10,15}$/.test(v), 'El WhatsApp no es válido: usa el celular o el número con indicativo'),
-    accounts: z.object({ nequi: account, bancolombia: account, daviplata: account }),
+    accounts: z.object({ breb: account.extend({ qr: z.string().max(QR_MAX, 'La imagen del QR pesa demasiado').refine((v) => !v || QR_OK.test(v), 'La imagen del QR no es válida').optional() }), nequi: account, bancolombia: account, daviplata: account }),
   }) }),
   z.object({ action: z.literal('reset') }),
 ]);
@@ -28,8 +29,8 @@ export const providerAdmin = createServerFn({ method: 'POST' })
     if (data.action === 'save') await db.execute("INSERT INTO platform_settings(`key`,value) VALUES ('provider',?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [JSON.stringify(normalizeProvider(data.provider))]);
     if (data.action !== 'get') (await import('./memo.server')).forgetMemo('sales:provider');
     if (data.action !== 'get') {
-      const { diff } = await import('./audit'), flat = (p: typeof was) => ({ name: p.name, wa: p.whatsapp, ...Object.fromEntries(Object.entries(p.accounts).map(([k, a]) => [k, `${a.on ? 'Activa' : 'Apagada'} · ${a.number ? `…${a.number.slice(-4)}` : 'sin número'}`])) });
-      await (await import('./session.server')).audit('provider', '', null, db, { changes: diff(flat(was), flat(await readProvider(db)), { name: 'Nombre', wa: 'WhatsApp', nequi: 'Nequi', bancolombia: 'Bancolombia', daviplata: 'Daviplata' }) });
+      const { diff } = await import('./audit'), flat = (p: typeof was) => ({ name: p.name, wa: p.whatsapp, ...Object.fromEntries(Object.entries(p.accounts).map(([k, a]) => [k, `${a.on ? 'Activa' : 'Apagada'} · ${a.number ? `…${a.number.slice(-4)}` : 'sin número'}`])), qr: p.accounts.breb.qr ? `Con QR (${p.accounts.breb.qr.length})` : 'Sin QR' });
+      await (await import('./session.server')).audit('provider', '', null, db, { changes: diff(flat(was), flat(await readProvider(db)), { name: 'Nombre', wa: 'WhatsApp', breb: 'Bre-B', qr: 'QR de Bre-B', nequi: 'Nequi', bancolombia: 'Bancolombia', daviplata: 'Daviplata' }) });
     }
     const [saved] = await rows<{ n: number }>(db, "SELECT COUNT(*) AS n FROM platform_settings WHERE `key`='provider'");
     return { provider: await readProvider(db), custom: Number(saved?.n ?? 0) > 0 };

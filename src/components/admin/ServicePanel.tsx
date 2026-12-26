@@ -14,7 +14,7 @@ import type { Manage } from "@/lib/service.server";
 import { uid } from "@/lib/uid";
 
 type Input = Manage;
-const METHODS = { transferencia: "Transferencia", efectivo: "Efectivo", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata" } as const;
+const METHODS = { transferencia: "Transferencia", efectivo: "Efectivo", breb: "Bre-B", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata" } as const;
 type Method = keyof typeof METHODS;
 type Kind = "month" | "semester" | "year" | "annual";
 const PAY_STATUS: Record<string, string> = { paid: "Pagado", pending: "Pendiente", failed: "Rechazado" };

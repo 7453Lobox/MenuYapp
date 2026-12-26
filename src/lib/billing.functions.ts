@@ -32,7 +32,7 @@ export const getBilling = createServerFn({method:'POST'}).handler(async () => {
 });
 
 export const startPayment = createServerFn({method:'POST'})
-  .inputValidator((d:unknown)=>z.object({kind:z.enum(['month','semester','year']),method:z.enum(['wompi','nequi','bancolombia','daviplata']),amount:z.number().int().positive()}).parse(d))
+  .inputValidator((d:unknown)=>z.object({kind:z.enum(['month','semester','year']),method:z.enum(['wompi','breb','nequi','bancolombia','daviplata']),amount:z.number().int().positive()}).parse(d))
   .handler(async ({data})=>{
     const {requireBillingActor} = await import('./billing-auth.server');
     const actor=await requireBillingActor();
@@ -72,7 +72,7 @@ export const startPayment = createServerFn({method:'POST'})
 const wompiReady=()=>['WOMPI_PUBLIC_KEY','WOMPI_INTEGRITY_SECRET','WOMPI_EVENTS_SECRET','WOMPI_PRIVATE_KEY'].every(k=>!!process.env[k]);
 /** Link to Wompi (PSE, Nequi, Bancolombia, cards) or the notice for a transfer, once the payment is registered. */
 async function finishPayment(d:{method:string;amount:number;reference:string;concept:string}){
-  await (await import('./session.server')).audit('payment.start',`${d.concept} · ${cop(d.amount)} · ${d.method}`,null,undefined,{ref:d.reference});
+  await (await import('./session.server')).audit('payment.start',`${d.concept} · ${cop(d.amount)} · ${d.method==='breb'?'Bre-B':d.method}`,null,undefined,{ref:d.reference});
   const {tenant}=await import('./tenant.server');
   const {database}=await import('./db.server');
   const {sha256Hex}=await import('./billing.server');
@@ -84,12 +84,12 @@ async function finishPayment(d:{method:string;amount:number;reference:string;con
   }
   const {providerWa}=await import('./provider');
   const {readProvider}=await import('./provider.server');
-  const message=`Nuevo pago por confirmar · ${t.name}\nConcepto: ${d.concept}\nMonto: ${cop(d.amount)} COP\nMétodo: ${d.method}\nReferencia: ${d.reference}\nConfirmar: ${origin}/superadmin?ref=${encodeURIComponent(d.reference)}`;
+  const message=`Nuevo pago por confirmar · ${t.name}\nConcepto: ${d.concept}\nMonto: ${cop(d.amount)} COP\nMétodo: ${d.method==='breb'?'Bre-B':d.method}\nReferencia: ${d.reference}\nConfirmar: ${origin}/superadmin?ref=${encodeURIComponent(d.reference)}`;
   return {ok:true as const,url,reference:d.reference,amount:d.amount,noticeUrl:providerWa(await readProvider(database()),message)};
 }
 const modulesIn=z.object({caja:z.boolean(),cocina:z.boolean(),mesero:z.boolean(),domicilios:z.boolean(),facturacion:z.boolean(),ar:z.boolean()});
-export type PayWith='wompi'|'nequi'|'bancolombia'|'daviplata';
-const payMethod=z.enum(['wompi','nequi','bancolombia','daviplata']);
+export type PayWith='wompi'|'breb'|'nequi'|'bancolombia'|'daviplata';
+const payMethod=z.enum(['wompi','breb','nequi','bancolombia','daviplata']);
 /**
  * «Arma tu plan»: buy a plan with its modules, or add modules to the one in use. The price is always calculated here,
  * and nothing is activated until the payment is confirmed.

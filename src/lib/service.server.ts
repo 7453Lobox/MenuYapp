@@ -12,7 +12,7 @@ import { readService } from './site.server';
 
 const SUB = 'SELECT plan,started_at,paid_until,cycle_end,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}';
 export type PayKind = PeriodKind | 'annual';
-type PayMethodIn = 'efectivo' | 'transferencia' | 'nequi' | 'bancolombia' | 'daviplata';
+type PayMethodIn = 'efectivo' | 'transferencia' | 'breb' | 'nequi' | 'bancolombia' | 'daviplata';
 export type Manage =
   | { action: 'dates'; startedAt: string; paidUntil: string; cycleEnd: string }
   | { action: 'trial'; days: number }

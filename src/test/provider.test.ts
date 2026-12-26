@@ -26,7 +26,12 @@ describe("Cobros y contacto", () => {
     const b = normalizeProvider({ name: "MenuyApp", whatsapp: "3112223344", accounts: { nequi: { on: true, number: "300", holder: "" }, bancolombia: { on: false }, daviplata: { on: false } } });
     expect(providerDiff(DEFAULT_PROVIDER, DEFAULT_PROVIDER)).toEqual([]);
     expect(providerDiff(DEFAULT_PROVIDER, b)).toEqual(["WhatsApp: 302 252 5442 → 311 222 3344", "Nequi · cuenta: vacío → 300", "Bancolombia: se oculta", "Daviplata: se oculta"]);
-    expect(providerWarnings(b)).toEqual([expect.stringMatching(/Nequi no tiene titular/)]);
+    expect(providerWarnings(b)).toEqual([expect.stringMatching(/Bre-B no tiene titular/), expect.stringMatching(/Nequi no tiene titular/)]);
+  });
+  it("Bre-B: aparece aunque lo guardado sea anterior, y otra llave nunca muestra el QR de fábrica", () => {
+    expect(normalizeProvider({ accounts: { nequi: { on: true } } }).accounts.breb).toMatchObject({ on: true, number: "5425537", qr: "/pay/breb-5425537.png" });
+    expect(normalizeProvider({ accounts: { breb: { on: true, number: "@otra", qr: "/pay/breb-5425537.png" } } }).accounts.breb.qr).toBe("");
+    expect(normalizeProvider({ accounts: { breb: { on: true, number: "@otra", qr: "javascript:alert(1)" } } }).accounts.breb.qr).toBe("");
   });
   it("frase corta de cada plan: editable, y los precios ya guardados conservan la de fábrica", () => {
     for (const p of DEFAULT_PRICING.plans) expect(p.desc.length).toBeGreaterThan(0);

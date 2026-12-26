@@ -8,7 +8,7 @@ import { usePricingAdmin } from "@/components/admin/PricingPanel";
 import { cop } from "@/lib/money";
 import { Card, fail, Loading, num, Stats, useAsk, useControl, when } from "./shared";
 
-const METHOD: Record<string, string> = { wompi: "Wompi", promocion: "Promoción" }, STATE: Record<string, [string, string]> = { paid: ["Pagado", "add"], pending: ["Por confirmar", "edit"], failed: ["Rechazado", "alert"], cancelled: ["Cancelado", "info"] };
+const METHOD: Record<string, string> = { breb: "Bre-B", wompi: "Wompi", promocion: "Promoción" }, STATE: Record<string, [string, string]> = { paid: ["Pagado", "add"], pending: ["Por confirmar", "edit"], failed: ["Rechazado", "alert"], cancelled: ["Cancelado", "info"] };
 export function Payments() {
   const q = useAsk("payments", { action: "payments" }), [text, setText] = useState(""), [state, setState] = useState("");
   if (!q.data) return <Loading error={q.isError} />;

@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS payments (
   concept VARCHAR(255) NOT NULL,
   months INT UNSIGNED NOT NULL DEFAULT 1,
   amount INT UNSIGNED NOT NULL,
-  method ENUM('wompi','nequi','bancolombia','daviplata','efectivo','transferencia','promocion') NOT NULL,
+  method ENUM('wompi','nequi','bancolombia','daviplata','efectivo','transferencia','promocion','breb') NOT NULL,
   status ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending',
   created_by CHAR(36) NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -308,3 +308,5 @@ CREATE TABLE IF NOT EXISTS commissions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- Perfil de cada persona en «Mi cuenta» (la foto es pequeña y va dentro del registro).
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS phone VARCHAR(24) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS photo MEDIUMTEXT NULL;
+-- Bre-B as a payment method of the subscription.
+ALTER TABLE payments MODIFY method ENUM('wompi','nequi','bancolombia','daviplata','efectivo','transferencia','promocion','breb') NOT NULL;

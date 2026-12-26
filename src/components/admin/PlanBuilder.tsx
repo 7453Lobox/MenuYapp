@@ -1,3 +1,4 @@
+import { BrebPay } from "@/components/admin/BrebPay";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,7 +59,7 @@ function Pay({ data, amount, onPay, busy, label }: { data: Data; amount: number;
       {data.wompiReady && <button type="button" className="btn-fire justify-center" disabled={busy} onClick={() => onPay("wompi")}>{busy ? "Un momento…" : `${label} · ${cop(amount)}`}</button>}
       {data.wompiReady && <small>PSE, Nequi, Bancolombia o tarjeta, con Wompi.</small>}
       {accounts.length > 0 && <div className="plan-acc"><span>{data.wompiReady ? "O paga por transferencia:" : "Paga por transferencia:"}</span>{accounts.map((k) => <button key={k} type="button" className={m === k ? "on" : ""} aria-pressed={m === k} onClick={() => setM(k)}>{ACCOUNT_LABEL[k]}</button>)}</div>}
-      {m && m !== "wompi" && <div className="plan-acc-info"><p>{accountText(data.provider.accounts[m]) || "Pídenos los datos por WhatsApp."}</p><p>Valor: <b>{cop(amount)}</b></p><button type="button" className="btn-fire sm" disabled={busy} onClick={() => onPay(m)}>Ya pagué</button></div>}
+      {m && m !== "wompi" && <div className="plan-acc-info">{m === "breb" && <BrebPay a={data.provider.accounts.breb} />}{!(m === "breb" && data.provider.accounts.breb.number) && <p>{accountText(data.provider.accounts[m]) || "Pídenos los datos por WhatsApp."}</p>}<p>Valor: <b>{cop(amount)}</b></p><button type="button" className="btn-fire sm" disabled={busy} onClick={() => onPay(m)}>Ya pagué</button></div>}
       {!data.wompiReady && !accounts.length && <a className="btn-wa justify-center" target="_blank" rel="noopener noreferrer" href={providerWa(data.provider, `Hola, quiero activar el plan de ${name} por ${cop(amount)}.`)}>Activar por WhatsApp</a>}
     </div>
   );
