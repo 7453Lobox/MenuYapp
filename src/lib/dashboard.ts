@@ -1,3 +1,4 @@
+import { HUES, type Hue } from "./hues";
 import { sizeGroup, type MenuItem, type Picked } from "@/lib/menu";
 import { dayIn, zoneParts, zoneTime } from "./zone";
 
@@ -271,9 +272,9 @@ export function previousRange(period: Period, today = dayIn()): { from: string; 
 }
 
 /** Colours of the charts in their fixed order. Each dish keeps its own while the panel is open; from the seventh on, neutral. */
-export const CHART = ["#2F8FE0", "#EE5A24", "#8B68E8", "#1BA36B", "#D0479A", "#B58A00"];
-export const NEUTRAL = "#7C8798";
-export function keepColors(prev: ReadonlyMap<string, string>, ids: string[]): Map<string, string> {
+export const CHART: readonly Hue[] = HUES;
+export const NEUTRAL: Hue = "gray";
+export function keepColors(prev: ReadonlyMap<string, Hue>, ids: string[]): Map<string, Hue> {
   const m = new Map(prev);
   for (const id of ids) { if (m.has(id)) continue; const free = CHART.find((c) => ![...m.values()].includes(c)); if (!free) break; m.set(id, free); }
   return m;

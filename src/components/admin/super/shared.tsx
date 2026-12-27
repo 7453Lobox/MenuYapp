@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { getRouteApi } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { toast } from "sonner";
+import { Bars } from "@/components/admin/charts";
+import type { Hue } from "@/lib/hues";
 import { control, filterSchema, type ControlInput, type Filter } from "@/lib/control";
 import { platformAdmin } from "@/lib/platform.functions";
 import { countryName } from "@/lib/visits";
@@ -70,18 +72,9 @@ export const Stats = ({ list }: { list: { n: ReactNode; label: string; note?: Re
   ? <button key={x.label} type="button" className={x.tone ?? ""} onClick={x.onClick}><b>{x.n}</b><span>{x.label}</span>{x.note && <small>{x.note}</small>}</button> : <div key={x.label} className={x.tone ?? ""}><b>{x.n}</b><span>{x.label}</span>{x.note && <small>{x.note}</small>}</div>)}</div>;
 export const Change = ({ now, was }: { now: number; was: number }) => { if (!was) return <>Sin datos anteriores</>; const p = Math.round(((now - was) / was) * 100); return <span className={p < 0 ? "su-down" : p > 0 ? "su-up" : ""}>{p > 0 ? "▲" : p < 0 ? "▼" : "="} {Math.abs(p)} % frente al periodo anterior</span>; };
 /** Ranking with a bar per row. */
-export function Rank({ list, empty = "Todavía no hay datos en este periodo.", onPick, show = num }: { show?: (n: number) => string; list: { name: string; n: number; key?: string }[]; empty?: string; onPick?: (key: string) => void }) {
-  const max = Math.max(1, ...list.map((x) => x.n)), all = list.reduce((s, x) => s + x.n, 0);
+export function Rank({ list, empty = "Todavía no hay datos en este periodo.", onPick, show = num }: { show?: (n: number) => string; list: { name: string; n: number; key?: string; hue?: Hue }[]; empty?: string; onPick?: (key: string) => void }) {
   if (!list.length) return <p className="su-none">{empty}</p>;
-  return <ul className="su-rank">{list.map((x) => { const body = <><span>{x.name || "Sin dato"}</span><b>{show(x.n)}</b><i aria-hidden><u style={{ width: `${(x.n / max) * 100}%` }} /></i><em>{Math.round((x.n / all) * 100)} %</em></>; return <li key={x.key ?? x.name}>{onPick ? <button type="button" onClick={() => onPick(x.key ?? x.name)}>{body}</button> : <div>{body}</div>}</li>; })}</ul>;
-}
-/** Columns over time, with the exact value on top when pointing at one and the same data as a table. */
-export function Columns({ data, unit, height = 150, show = num }: { data: { label: string; n: number; tip?: string }[]; unit: string; height?: number; show?: (n: number) => string }) {
-  const [at, setAt] = useState<number | null>(null), max = Math.max(1, ...data.map((d) => d.n)), total = data.reduce((s, d) => s + d.n, 0), d = at == null ? null : data[at];
-  return <div className="su-cols"><p aria-live="polite">{d ? <><b>{d.label}: {show(d.n)}</b> {d.tip ?? unit}</> : <><b>{show(total)}</b> {unit} en total · máximo {show(max === 1 && !total ? 0 : max)}</>}</p>
-    <div className="plot" style={{ height }} onPointerLeave={() => setAt(null)} role="img" aria-label={`${unit}: ${show(total)} en total`}>{data.map((x, i) => <span key={x.label} className={at === i ? "on" : ""} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)}><i style={{ height: `${x.n ? Math.max(2, (x.n / max) * 100) : 0}%` }} /></span>)}</div>
-    <div className="axis" aria-hidden><span>{data[0]?.label}</span><span>{data[Math.floor(data.length / 2)]?.label}</span><span>{data[data.length - 1]?.label}</span></div>
-    <details><summary>Ver como tabla</summary><div className="su-scroll"><table className="su-table small"><tbody>{data.map((x) => <tr key={x.label}><td>{x.label}</td><td>{show(x.n)}</td>{x.tip && <td>{x.tip}</td>}</tr>)}</tbody></table></div></details></div>;
+  return <Bars share show={show} onPick={onPick} list={list.map((x) => ({ ...x, key: x.key ?? x.name, name: x.name || "Sin dato" }))} />;
 }
 export function Pager({ total, size, page, onPage }: { total: number; size: number; page: number; onPage: (n: number) => void }) {
   const pages = Math.ceil(total / size); if (pages < 2) return null;

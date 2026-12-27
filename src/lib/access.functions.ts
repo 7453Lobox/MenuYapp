@@ -55,13 +55,13 @@ export const access = createServerFn({ method: 'POST' })
       };
     }
     if (data.action === 'login') {
-      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional(), robot: z.string().max(2048).optional() }).parse(p);
+      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional(), robot: z.string().max(2048).optional(), next: z.string().max(72).optional() }).parse(p);
       const who = `login:${d.email}`;
       const door = hit(`login-ip:${clientIp()}`, 30, 10 * 60_000);
       // Before counting tries on the account, so a robot cannot lock its owner out.
       if (door) await (await import('./robot.server')).person(d.robot);
       const spare = door && hit(who, 8, 15 * 60_000);
-      const [u] = await rows<{ id: string; password_hash: string | null; session_version: number; is_superadmin: boolean; blocked: number; totp: string | null; totp_codes: string | null }>(db, 'SELECT id,password_hash,session_version,is_superadmin,blocked,totp,totp_codes FROM accounts WHERE email=?', [d.email]);
+      const [u] = await rows<{ id: string; password_hash: string | null; session_version: number; is_superadmin: boolean; blocked: number; totp: string | null; totp_codes: string | null; temp: number | null }>(db, 'SELECT id,password_hash,session_version,is_superadmin,blocked,totp,totp_codes,IF(temp_until IS NULL,NULL,temp_until>UTC_TIMESTAMP()) AS temp FROM accounts WHERE email=?', [d.email]);
       if (!spare) {
         // One note per window: a robot must not fill the log.
         if (hit(`login-note:${clientIp()}`, 1, 10 * 60_000)) await s.audit('login.block', '', u?.id ?? null);
@@ -71,6 +71,13 @@ export const access = createServerFn({ method: 'POST' })
       const valid = await bcrypt.compare(d.password, u?.password_hash ?? '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9W9V7jqO4XJQ/bYLJuSyPo1cUjeWSGS');
       if (!u || !u.password_hash || !valid) { await s.audit('login.fail', '', u?.id ?? null); throw new Error('Correo o contraseña incorrectos'); }
       if (u.blocked) { await s.audit('login.denied', '', u.id); throw new Error('Esta cuenta está bloqueada. Escríbenos y te ayudamos.'); }
+      // A temporary password opens nothing by itself: first the person chooses their own.
+      const temp = u.temp != null;
+      if (temp) {
+        if (!Number(u.temp)) { await s.audit('login.denied', 'Clave temporal vencida', u.id); throw new Error('Tu clave temporal ya venció. Pide otra.'); }
+        if (d.next === undefined) return { ok: false as const, temp: true as const };
+        if (strongPassword.parse(d.next) === d.password) throw new Error('Elige una contraseña distinta de la temporal');
+      }
       if (u.totp) {
         if (!d.code?.trim()) return { ok: false as const, code: true as const };
         const { checkCode, findBackup } = await import('./totp.server'), backup = findBackup(u.totp_codes, d.code);
@@ -91,6 +98,12 @@ export const access = createServerFn({ method: 'POST' })
       }
       clearHits(who);
       await db.execute('UPDATE accounts SET last_sign_in=UTC_TIMESTAMP() WHERE id=?', [u.id]);
+      if (temp) {
+        // Only the first one to arrive changes it: two tabs cannot both use the same temporary password.
+        const [r] = await db.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=? AND password_hash=?', [await bcrypt.hash(d.next!, 12), u.id, u.password_hash]) as unknown as [{ affectedRows: number }];
+        if (!r.affectedRows) throw new Error('Esa clave temporal ya se usó. Entra con tu contraseña nueva.');
+        await s.invalidate(db, u.id); u.session_version += 1; await s.audit('password.temp', '', u.id);
+      }
       await s.issueSession(u); await s.audit('login', '', u.id);
       return { ok: true as const, superadmin: !!u.is_superadmin, restaurants };
     }
@@ -122,7 +135,7 @@ export const access = createServerFn({ method: 'POST' })
         await conn.beginTransaction();
         const [r] = await rows<{ user_id: string }>(conn, 'SELECT user_id FROM password_resets WHERE token_hash=? AND expires_at>UTC_TIMESTAMP() FOR UPDATE', [s.sha(d.token)]);
         if (!r) throw new Error('El enlace venció. Pide uno nuevo.');
-        await conn.execute('UPDATE accounts SET password_hash=? WHERE id=?', [hash, r.user_id]);
+        await conn.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=?', [hash, r.user_id]);
         await s.invalidate(conn, r.user_id);
         await conn.execute('DELETE FROM password_resets WHERE user_id=?', [r.user_id]);
         await conn.commit();
@@ -142,7 +155,7 @@ export const access = createServerFn({ method: 'POST' })
       const d = z.object({ current: z.string().max(72), password: strongPassword }).parse(p);
       must(`change:${actor.id}`, 8, 15 * 60_000);
       if (actor.password_hash && !await bcrypt.compare(d.current, actor.password_hash)) throw new Error('La contraseña actual no es correcta');
-      await db.execute('UPDATE accounts SET password_hash=? WHERE id=?', [await bcrypt.hash(d.password, 12), actor.id]);
+      await db.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=?', [await bcrypt.hash(d.password, 12), actor.id]);
       await s.invalidate(db, actor.id);
       await s.issueSession({ ...actor, session_version: actor.session_version + 1 });
       await s.audit('password.change', '', actor.id);
@@ -251,7 +264,7 @@ export const access = createServerFn({ method: 'POST' })
           if (own) await conn.execute('DELETE FROM accounts WHERE id=?', [d.id]);
         }
         if (data.action === 'setMemberPassword') {
-          await conn.execute('UPDATE accounts SET password_hash=? WHERE id=?', [await bcrypt.hash(strongPassword.parse(d.password), 12), d.id]);
+          await conn.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=?', [await bcrypt.hash(strongPassword.parse(d.password), 12), d.id]);
           await s.invalidate(conn, d.id); await conn.execute('DELETE FROM password_resets WHERE user_id=?', [d.id]);
         }
         if (data.action === 'setMemberRole') {

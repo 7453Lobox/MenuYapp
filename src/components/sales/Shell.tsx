@@ -67,13 +67,21 @@ function Footer() {
     </footer>
   );
 }
+/** It steps aside while the three promises of the first screen pass behind it: on a phone it covered the last one. */
+function FloatingWa() {
+  const { t, wa } = useSales(), ref = useRef<HTMLAnchorElement>(null), [away, setAway] = useState(false);
+  useEffect(() => {
+    const f = () => { const a = ref.current?.getBoundingClientRect(); if (a) setAway([...document.querySelectorAll(".sl-badges li")].some((x) => { const b = x.getBoundingClientRect(); return b.right > a.left - 8 && b.left < a.right && b.bottom > a.top - 16 && b.top < a.bottom + 16; })); };
+    f(); addEventListener("scroll", f, { passive: true }); addEventListener("resize", f); return () => { removeEventListener("scroll", f); removeEventListener("resize", f); };
+  }, []);
+  return <a ref={ref} className={`sl-wa ${away ? "away" : ""}`} href={wa()} target="_blank" rel="noopener noreferrer" aria-label={t.final.wa}><WhatsAppIcon size={28} /></a>;
+}
 export function Shell({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
-  const { t, wa } = useSales();
   useScrollFx();
   return (
     <div className="sl">
       <Nav /><main id="contenido">{children}</main>{!bare && <Footer />}
-      {!bare && <a className="sl-wa" href={wa()} target="_blank" rel="noopener noreferrer" aria-label={t.final.wa}><WhatsAppIcon size={28} /></a>}
+      {!bare && <FloatingWa />}
     </div>
   );
 }

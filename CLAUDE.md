@@ -38,6 +38,9 @@ Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo men�
 
 ## Súper Admin, bitácora y visitas
 - **Temas**: Marca, Oscuro y Claro (`my:super:look`); los colores están arriba en `super.css`, en `html[data-theme=…]:has(.pf)`. No escribir colores fijos en las secciones: usar las variables (`--t-ok`, `--t-bad`, `--su-bar`…). La portada es `super/Board.tsx` con datos de `board.server.ts`; cada plan, medio de pago y país conserva su color.
+- **Menú**: el principal es el lateral (`SIDE` en `super/Frame.tsx`); el de arriba (`GROUPS`) es opcional y se recuerda en `my:super:menu`. Una sección nueva va en las dos listas. No cambiar la disposición sin avisar antes al dueño.
+- **Gráficas** (`components/admin/charts.tsx`, `lib/hues.ts`, `charts.css`): un solo juego para este panel y el del restaurante. No dibujar barras aparte ni escribir colores: usar `Area`, `Prisms`, `Peaks`, `Ring`, `Bars`, `Spark` y los tonos de `HUE`. `<Defs />` va una vez por panel.
+- **Clave temporal** (`tempPassword`): pide la contraseña del Súper Admin, dura `TEMP_HOURS`, se ve una sola vez y queda en `accounts.temp_until`. Con ella nadie entra hasta crear la suya. Quien guarde una contraseña en un sitio nuevo debe poner `temp_until=NULL`.
 - **Anular pago / Devolver dinero** (`payment-reverse.*`): la fila nunca se borra. `undo_json` guarda cómo estaba el servicio antes de cada pago; quien aplique un pago en un sitio nuevo debe guardarlo con `snapshot()`. Todo ingreso se suma como `amount-refunded` con `status='paid'`.
 - **Datos de prueba** (`platform-test.server.ts`): marcados con `is_test` en `tenants`, `leads` y `visits`. «Empezar en cero» pide contraseña, segundo paso si está activo, frase y una copia de las últimas 24 horas. Una tabla nueva con trabajo de los restaurantes va en `WORK`. Su prueba solo corre con `TEST_ZERO_URL` y una base que termine en `_zero`.
 - **Pedidos cancelados**: no suman en ventas; usar `counted()` de `dashboard.ts`.

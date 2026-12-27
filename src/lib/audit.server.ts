@@ -31,16 +31,17 @@ export const sealSoon = () => { timer ??= setTimeout(() => { timer = null; void 
 export async function verify(): Promise<{ ok: boolean; total: number; broken: number | null }> {
   await seal();
   const db = database();
-  let from = 0, prev: string | null = null, total = 0;
+  // Read first: new records may arrive while the chain is walked, and those come after this point.
+  const [head] = await rows<{ value: string }>(db, "SELECT value FROM platform_settings WHERE `key`='audit_head'");
+  let from = 0, prev: string | null = null, total = 0, met = !head;
   for (;;) {
     const list: Row[] = await rows<Row>(db, `SELECT ${COLS} FROM audit_log WHERE seal_no>? ORDER BY seal_no LIMIT 1000`, [from]);
     if (!list.length) break;
     for (const r of list) {
       if (Number(r.seal_no) !== from + 1 || r.prev !== (prev ?? START) || r.hash !== print(r.prev ?? '', r)) return { ok: false, total, broken: Number(r.id) };
-      from = Number(r.seal_no); prev = r.hash; total++;
+      from = Number(r.seal_no); prev = r.hash; total++; if (head?.value === `${from}:${prev}`) met = true;
     }
   }
-  const [head] = await rows<{ value: string }>(db, "SELECT value FROM platform_settings WHERE `key`='audit_head'");
-  return { ok: !head || head.value === `${from}:${prev}`, total, broken: null };
+  return { ok: met, total, broken: null };
 }
 export const packChanges = (c: Change[] | undefined) => (c?.length ? JSON.stringify(c).slice(0, 8000) : null);

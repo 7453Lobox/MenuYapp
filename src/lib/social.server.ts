@@ -91,7 +91,7 @@ export async function finish(p: Provider, q: URLSearchParams): Promise<string> {
         if (!who.verified || old.is_superadmin) throw new SocialError('usa-clave');
         if (!old.email_verified_at && !old.created_in) {
           // Someone could have signed up earlier with an address that was not theirs: that password stops working.
-          await conn.execute('UPDATE accounts SET password_hash=NULL WHERE id=?', [old.id]);
+          await conn.execute('UPDATE accounts SET password_hash=NULL,temp_until=NULL WHERE id=?', [old.id]);
           await invalidate(conn, old.id); old.session_version += 1;
         }
         await conn.execute('UPDATE accounts SET email_verified_at=COALESCE(email_verified_at,UTC_TIMESTAMP()) WHERE id=?', [old.id]);

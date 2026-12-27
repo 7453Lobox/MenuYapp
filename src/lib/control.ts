@@ -6,6 +6,8 @@ import { REPORTS, type ReportId } from './reports';
 
 /** Typed by hand before erasing what real restaurants did. */
 export const ZERO_PHRASE = 'EMPEZAR EN CERO';
+/** Hours a temporary password works. */
+export const TEMP_HOURS = 24;
 export const BOARD_PERIODS = ['today', 'week', 'month', 'year'] as const;
 export type BoardPeriod = (typeof BOARD_PERIODS)[number];
 
@@ -19,7 +21,7 @@ export const filterSchema = z.object({
 export type Filter = z.infer<typeof filterSchema>;
 export type LogRow = { id: number; at: string; who: string; userId: string | null; role: string; restaurant: string; slug: string; action: string; detail: string; ref: string; changes: import('./audit').Change[]; op: string; together: number; ip: string; country: string; device: string; os: string; browser: string; seal: number | null; hash: string };
 export type VisitRow = { id: number; at: string; minutes: number; kind: import('./visits').VisitKind; restaurant: string; slug: string; path: string; pages: number; country: string; city: string; form: string; device: string; os: string; browser: string; screen: string; lang: string; source: string; ip: string };
-export type UserRow = { id: string; name: string; email: string; superadmin: boolean; blocked: boolean; twoStep: boolean; lastSignIn: string | null; createdAt: string | null; sessions: number; places: { slug: string; name: string; role: string }[] };
+export type UserRow = { id: string; name: string; email: string; superadmin: boolean; blocked: boolean; twoStep: boolean; /** Until when their temporary password works. */ temp: string | null; lastSignIn: string | null; createdAt: string | null; sessions: number; places: { slug: string; name: string; role: string }[] };
 export type SessionRow = { key: string; me: boolean; name: string; superadmin: boolean; since: string | null; seen: string | null; device: string; ip: string; country: string };
 export type GrowthRow = { slug: string; name: string; country: string; currency: string; since: string; days: number; visits30: number; compare: import('./baseline').Compare; baseline: import('./baseline').Baseline | null };
 
@@ -32,7 +34,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('log'), f: filterSchema }), z.object({ action: z.literal('visits'), f: filterSchema }), z.object({ action: z.literal('export'), what: z.enum(['log', 'visits']), f: filterSchema }), z.object({ action: z.literal('verify') }),
   z.object({ action: z.literal('dashboard'), tz: filterSchema.shape.tz }), z.object({ action: z.literal('board'), tz: filterSchema.shape.tz, period: z.enum(BOARD_PERIODS) }),
   z.object({ action: z.literal('baseline'), slug: z.string().max(40), orders: z.number().int().min(0, 'Escribe los pedidos al mes').max(1_000_000), ticket: z.number().min(0).max(100_000_000), commission: z.number().min(0).max(60, 'La comisión va de 0 a 60 %'), how: z.string().trim().max(60) }),
-  z.object({ action: z.literal('users') }), z.object({ action: z.literal('block'), id: z.string().uuid(), on: z.boolean() }), z.object({ action: z.literal('signOut'), id: z.string().uuid() }),
+  z.object({ action: z.literal('users') }), z.object({ action: z.literal('block'), id: z.string().uuid(), on: z.boolean() }), z.object({ action: z.literal('signOut'), id: z.string().uuid() }), z.object({ action: z.literal('tempPassword'), id: z.string().uuid(), password: z.string().min(1, 'Escribe tu contraseña').max(72) }),
   z.object({ action: z.literal('security') }), z.object({ action: z.literal('closeSession'), key: z.string().regex(/^[a-f0-9]{16}$/) }),
   z.object({ action: z.literal('totpStart'), password: z.string().min(1, 'Escribe tu contraseña').max(72) }), z.object({ action: z.literal('totpOn'), code: z.string().max(12) }), z.object({ action: z.literal('totpOff'), password: z.string().min(1, 'Escribe tu contraseña').max(72), code: z.string().max(12) }),
   z.object({ action: z.literal('report'), id: z.enum(Object.keys(REPORTS) as [ReportId, ...ReportId[]]), f: filterSchema }),
@@ -62,6 +64,7 @@ export const control = createServerFn({ method: 'POST' }).middleware([safeErrors
     case 'users': return { kind: 'users' as const, users: await m.users() };
     case 'block': await m.block(actor.id, data.id, data.on); return { kind: 'users' as const, users: await m.users() };
     case 'signOut': await m.signOut(data.id); return { kind: 'users' as const, users: await m.users() };
+    case 'tempPassword': return { kind: 'temp' as const, ...(await m.tempPassword(actor, data.id, data.password)), users: await m.users() };
     case 'security': return { kind: 'security' as const, ...(await m.security(actor.id)) };
     case 'closeSession': await m.closeSession(data.key); return { kind: 'security' as const, ...(await m.security(actor.id)) };
     case 'totpStart': return { kind: 'totp' as const, ...(await m.totpStart(actor, data.password)) };

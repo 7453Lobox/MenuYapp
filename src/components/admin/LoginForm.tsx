@@ -8,6 +8,7 @@ import { PasswordField } from "@/components/admin/PasswordField";
 import { appClient } from "@/lib/app-client";
 import type { LockInfo } from "@/lib/service";
 import type { MyRestaurant } from "@/lib/session.server";
+import { PASSWORD_HINT } from "@/lib/team-rules";
 import { PROVIDER_NAME, signInOptions, type Provider } from "@/lib/social";
 
 const email = z.string().trim().email("Correo no válido").max(255);
@@ -27,7 +28,7 @@ export function SocialButtons({ next, label = "Continuar con" }: { next: string;
 
 /** Sign in to the platform, or to one restaurant when it shows its brand. */
 export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { name: string; logoSrc: string } | undefined; next: string; onIn?: ((r: { superadmin: boolean; restaurants: MyRestaurant[] }) => void) | undefined; onLocked?: ((lock: LockInfo) => void) | undefined; footer?: ReactNode }) {
-  const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), [code, setCode] = useState(""), [robot, setRobot] = useState(""), [round, setRound] = useState(0);
+  const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), [code, setCode] = useState(""), [robot, setRobot] = useState(""), [round, setRound] = useState(0), [temp, setTemp] = useState(false), [fresh, setFresh] = useState(""), [again, setAgain] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const m = email.safeParse(mail);
@@ -40,8 +41,10 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
         toast.success("Si el correo tiene una cuenta, te llegará un enlace para crear una nueva contraseña."); setMode("in");
       } else {
         if (!password) { toast.error("Escribe tu contraseña"); return; }
-        const r = await appClient.auth.signInWithPassword({ email: m.data, password, robot, ...(ask ? { code } : {}) });
+        if (temp && fresh !== again) { toast.error("Las dos contraseñas nuevas no coinciden"); return; }
+        const r = await appClient.auth.signInWithPassword({ email: m.data, password, robot, ...(ask ? { code } : {}), ...(temp ? { next: fresh } : {}) });
         if (r.error) throw r.error;
+        if (r.temp) { setTemp(true); return; }
         if (r.code) { setAsk(true); return; }
         if (r.locked) onLocked?.(r.locked); else onIn?.({ superadmin: !!r.superadmin, restaurants: r.restaurants ?? [] });
       }
@@ -51,15 +54,16 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
     <main className="auth-page">
       <form onSubmit={submit} className="auth-card" noValidate>
         {brand ? <div className="auth-brand">{brand.logoSrc && <img src={brand.logoSrc} alt="" />}<b>{brand.name}</b></div> : <a href="/" aria-label="MenuYApp, inicio"><Logo /></a>}
-        <h1>{mode === "in" ? (brand ? "Entra a tu panel" : "Bienvenido de nuevo") : "Recupera tu acceso"}</h1>
-        <p>{mode === "in" ? "Pedidos, carta y caja en un solo lugar." : "Escribe tu correo y te enviamos un enlace para crear una contraseña nueva."}</p>
-        {mode === "in" && <SocialButtons next={next} />}
-        <label>Correo<input className="adm-field" type="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} /></label>
-        {mode === "in" && <label>Contraseña<PasswordField value={password} onChange={setPassword} placeholder="Tu contraseña" autoComplete="current-password" /></label>}
+        <h1>{temp ? "Crea tu contraseña" : mode === "in" ? (brand ? "Entra a tu panel" : "Bienvenido de nuevo") : "Recupera tu acceso"}</h1>
+        <p>{temp ? "Entraste con una clave temporal. Elige ahora una contraseña que solo tú conozcas." : mode === "in" ? "Pedidos, carta y caja en un solo lugar." : "Escribe tu correo y te enviamos un enlace para crear una contraseña nueva."}</p>
+        {mode === "in" && !temp && <SocialButtons next={next} />}
+        <label>Correo<input className="adm-field" type="email" autoComplete="email" readOnly={temp} value={mail} onChange={(e) => setMail(e.target.value)} /></label>
+        {temp && <><label>Contraseña nueva<PasswordField value={fresh} onChange={setFresh} placeholder="Tu contraseña nueva" autoComplete="new-password" /><small>{PASSWORD_HINT}</small></label><label>Repítela<PasswordField value={again} onChange={setAgain} placeholder="La misma contraseña" autoComplete="new-password" /></label></>}
+        {mode === "in" && !temp && <label>Contraseña<PasswordField value={password} onChange={setPassword} placeholder="Tu contraseña" autoComplete="current-password" /></label>}
         {mode === "in" && ask && <label>Código de seguridad<input className="adm-field" autoFocus autoComplete="one-time-code" maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 números de tu aplicación" /><small>¿No tienes el celular? Escribe uno de tus códigos de respaldo.</small></label>}
         <Robot onToken={setRobot} round={round} blocked="Tu navegador bloqueó la comprobación contra robots. Desactiva el bloqueador para esta página y recárgala." />
-        <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : mode === "in" ? "Entrar" : "Enviar enlace"}</button>
-        <button type="button" className="auth-link" onClick={() => setMode(mode === "in" ? "forgot" : "in")}>{mode === "in" ? "¿Olvidaste tu contraseña?" : "Volver"}</button>
+        <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : temp ? "Guardar y entrar" : mode === "in" ? "Entrar" : "Enviar enlace"}</button>
+        <button type="button" className="auth-link" onClick={() => { if (temp) { setTemp(false); setAsk(false); setPassword(""); setFresh(""); setAgain(""); } else setMode(mode === "in" ? "forgot" : "in"); }}>{mode === "in" && !temp ? "¿Olvidaste tu contraseña?" : "Volver"}</button>
         {footer}
       </form>
     </main>

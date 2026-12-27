@@ -68,6 +68,17 @@ describe.skipIf(!url)("con base de datos", () => {
       await expect(m.saveItem(conn, dish(99))).rejects.toThrow(/platos en 3D/); await m.saveItem(conn, dish(0));
     }); } finally { conn.release(); }
   });
+  it("la clave temporal pide la contraseña del Súper Admin, cierra sesiones y vence", async () => {
+    const { randomUUID } = await import("node:crypto"), bcrypt = (await import("bcryptjs")).default, c = await import("@/lib/control.server"), d = db.database(), me = randomUUID(), who = randomUUID(), hash = await bcrypt.hash("Clave#12345", 4);
+    for (const [k, sa] of [[me, 1], [who, 0]] as const) await d.execute("INSERT INTO accounts(id,email,password_hash,is_superadmin) VALUES (?,?,?,?)", [k, `${k}@prueba.test`, hash, sa]);
+    const actor = { id: me, password_hash: hash } as unknown as Parameters<typeof c.tempPassword>[0], read = async () => (await db.rows<{ password_hash: string; session_version: number; hours: number }>(d, "SELECT password_hash,session_version,TIMESTAMPDIFF(MINUTE,UTC_TIMESTAMP(),temp_until)/60 AS hours FROM accounts WHERE id=?", [who]))[0]!;
+    try {
+      await expect(c.tempPassword(actor, who, "otra")).rejects.toThrow(/no es correcta/); await expect(c.tempPassword(actor, me, "Clave#12345")).rejects.toThrow(/Mi cuenta/);
+      const was = await read(), { key } = await c.tempPassword(actor, who, "Clave#12345"), now = await read();
+      expect(key).toMatch(/^[A-Z][a-z]{4}-\d{4}-[a-z]{4}$/); expect(await bcrypt.compare(key, now.password_hash)).toBe(true); expect(Number(now.session_version)).toBe(Number(was.session_version) + 1); expect(Number(now.hours)).toBeGreaterThan(23.9); expect(Number(now.hours)).toBeLessThanOrEqual(24);
+      expect(await db.rows(d, "SELECT 1 FROM audit_log WHERE detail LIKE ? OR ref LIKE ?", [`%${key}%`, `%${key}%`])).toHaveLength(0);
+    } finally { await d.execute("DELETE FROM accounts WHERE id IN (?,?)", [me, who]); }
+  });
   it("la bitácora se rompe si alguien la toca por fuera", async () => {
     const a = await import("@/lib/audit.server"), d = db.database();
     // The test database may have been sealed with another key.
@@ -75,8 +86,14 @@ describe.skipIf(!url)("con base de datos", () => {
     expect((await a.verify()).ok).toBe(true);
     const [r] = await d.execute("INSERT INTO audit_log(action,detail,who) VALUES ('login','','Prueba')") as unknown as [{ insertId: number }];
     expect((await a.verify()).ok).toBe(true);
+    // Something written while it is being checked is not an alteration.
+    let on = true; const busy = (async () => { while (on) { await d.execute("INSERT INTO audit_log(action,detail,who) VALUES ('login','','Prueba')"); await a.seal(); } })();
+    try { for (let i = 0; i < 60; i++) expect((await a.verify()).ok).toBe(true); } finally { on = false; await busy; }
     await d.execute("UPDATE audit_log SET who='Otro' WHERE id=?", [r.insertId]);
     expect(await a.verify()).toMatchObject({ ok: false, broken: r.insertId });
     await d.execute("UPDATE audit_log SET who='Prueba' WHERE id=?", [r.insertId]); expect((await a.verify()).ok).toBe(true);
+    // Erasing the newest record is noticed too.
+    await d.execute("DELETE FROM audit_log ORDER BY seal_no DESC LIMIT 1"); expect((await a.verify()).ok).toBe(false);
+    await d.execute("UPDATE audit_log SET seal_no=NULL,prev=NULL,hash=NULL"); await d.execute("DELETE FROM platform_settings WHERE `key`='audit_head'"); expect((await a.verify()).ok).toBe(true);
   });
 });

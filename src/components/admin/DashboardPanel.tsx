@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -13,6 +13,8 @@ import { country, CURRENCIES } from "@/lib/country";
 import { useTenant } from "@/lib/site-context";
 import { dayIn } from "@/lib/zone";
 import { timeZone } from "@/lib/money";
+import { Area, Bars, Defs, paint, Peaks, Prisms } from "@/components/admin/charts";
+import { fillDates, flat, hueAt, type Hue } from "@/lib/hues";
 import { SalesBoard } from "@/components/admin/SalesBoard";
 import { BACKUP, usePosCall, useStaffLive } from "@/components/admin/pos/shared";
 import { getDashboardOrders, setOrderStatus } from "@/lib/dashboard.functions";
@@ -30,6 +32,7 @@ const PERIODS: { id: Period; label: string }[] = [
 const TITLE: Record<Period, string> = { today: "Ventas de hoy", week: "Ventas de esta semana", month: "Ventas de este mes", custom: "Ventas por fechas" };
 const longDay = (day: string) => { const t = new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)); return t[0]!.toUpperCase() + t.slice(1); };
 const QUADRANTS: Quadrant[] = ["star", "horse", "puzzle", "dog"];
+const QUAD: Record<Quadrant, Hue> = { star: "grn", horse: "cy", puzzle: "vio", dog: "warm" };
 const money = (n: number) => fmt(Math.round(n));
 const shortDay = (day: string) => new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 const orderTime = (iso: string) => new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: timeZone() }).format(new Date(iso));
@@ -53,62 +56,28 @@ function Empty({ children }: { children: ReactNode }) {
 const short = (n: number) => { const d = CURRENCIES[local().currency].decimals; return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(n / 10 ** d); };
 function DailyBars({ data }: { data: { day: string; amount: number; count: number }[] }) {
   if (!data.length) return <Empty>Las ventas por día aparecerán con el primer pedido.</Empty>;
-  const max = Math.max(...data.map((d) => d.amount), 1);
-  return (
-    <div className="dash-chart-scroll">
-      <div className="dash-bars" style={{ minWidth: `${Math.max(280, data.length * 48)}px` }}>
-        {data.map((d) => (
-          <div className="dash-bar-col" key={d.day} title={`${shortDay(d.day)}: ${money(d.amount)} · ${d.count} pedidos`}>
-            <span className="dash-bar-value">{d.amount ? (data.length > 7 ? short(d.amount) : money(d.amount)) : ""}</span>
-            <div className="dash-bar-track"><div className="dash-bar" style={{ height: `${Math.max(4, (d.amount / max) * 100)}%` }} /></div>
-            <small>{shortDay(d.day)}</small>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  const all = fillDates(data.map((d) => ({ k: d.day, v: d })), null);
+  return all.length <= 10 ? <Prisms show={(n) => `$${short(n)}`} list={all.map((x) => ({ key: x.k, label: shortDay(x.k), n: x.v?.amount ?? 0, tip: `${shortDay(x.k)}: ${money(x.v?.amount ?? 0)}, ${x.v?.count ?? 0} pedidos` }))} />
+    : <Area bare height={300} what="en ventas" labels={all.map((x) => shortDay(x.k))} show={money} short={(n) => `$${short(n)}`} lines={[{ name: "vendido", hue: "vio", values: all.map((x) => x.v?.amount ?? 0) }]} />;
 }
 
 function HourBars({ data }: { data: HourStat[] }) {
-  const active = data.filter((h) => h.count > 0);
-  if (!active.length) return <Empty>Aquí verás a qué horas llegan más pedidos.</Empty>;
-  const max = Math.max(...active.map((h) => h.count));
-  return (
-    <div className="dash-hour-list">
-      {active.sort((a, b) => a.hour - b.hour).map((h) => (
-        <div className="dash-meter" key={h.hour}>
-          <span>{String(h.hour).padStart(2, "0")}:00</span>
-          <div><i style={{ width: `${(h.count / max) * 100}%` }} /></div>
-          <b>{h.count}</b>
-        </div>
-      ))}
-    </div>
-  );
+  const on = data.filter((h) => h.count > 0).map((h) => h.hour);
+  if (!on.length) return <Empty>Aquí verás a qué horas llegan más pedidos.</Empty>;
+  const from = Math.min(...on), to = Math.max(...on), max = Math.max(...data.map((h) => h.count));
+  return <Peaks height={200} list={data.filter((h) => h.hour >= from && h.hour <= to).map((h) => ({ key: String(h.hour), label: `${h.hour % 12 || 12}${h.hour < 12 ? "am" : "pm"}`, n: h.count, hue: h.count === max ? "pink" as const : h.count > max / 2 ? "vio" as const : "cy" as const }))} />;
 }
 
 function Ranking({ items, least }: { items: ItemStat[]; least?: boolean }) {
   if (!items.length) return <Empty>{least ? "Cuando haya ventas podrás comparar los platos con menor salida." : "Los platos más pedidos aparecerán aquí."}</Empty>;
-  return (
-    <div className="dash-ranking">
-      {items.map((item, index) => (
-        <article key={item.id} className="dash-rank-row">
-          <span className="dash-rank-number">{index + 1}</span>
-          {item.img ? <img src={item.img} alt="" /> : <span className="dash-rank-placeholder"><UtensilsCrossed size={18} /></span>}
-          <div><h4>{item.name}</h4><p>{money(item.sales)} en ventas</p></div>
-          <strong>{item.units}<small> uds.</small></strong>
-        </article>
-      ))}
-    </div>
-  );
+  return <Bars list={items.map((x, i) => ({ key: x.id, name: x.name, n: x.units, hue: least ? "gray" : hueAt(i), note: `${money(x.sales)} en ventas`, end: `${x.units} uds.`, img: x.img ? <img src={x.img} alt="" loading="lazy" /> : <span className="dash-rank-placeholder"><UtensilsCrossed size={18} /></span> }))} />;
 }
 
 function Extras({ title, data }: { title: string; data: { name: string; units: number; amount: number }[] }) {
   return (
     <div className="dash-extras">
       <h4>{title}</h4>
-      {!data.length ? <p className="text-sm text-muted-foreground">Aún no hay selecciones registradas.</p> : data.map((x, index) => (
-        <div key={x.name}><span><b>{index + 1}</b>{x.name}</span><strong>{x.units} uds.{x.amount > 0 && ` · ${money(x.amount)}`}</strong></div>
-      ))}
+      {!data.length ? <p className="text-sm text-muted-foreground">Aún no hay selecciones registradas.</p> : <Bars list={data.map((x) => ({ key: x.name, name: x.name, n: x.units, end: `${x.units} uds.${x.amount > 0 ? ` · ${money(x.amount)}` : ""}` }))} />}
     </div>
   );
 }
@@ -122,6 +91,7 @@ function Scatter({ items, xLine, yLine }: { items: EngineeringItem[]; xLine: num
   return (
     <div className="dash-scatter-wrap">
       <svg className="dash-scatter" viewBox="0 0 600 330" role="img" aria-label="Gráfica de popularidad y margen por plato">
+        {([["puzzle", 45, 30, x(xLine), y(yLine)], ["star", x(xLine), 30, 570, y(yLine)], ["dog", 45, y(yLine), x(xLine), 285], ["horse", x(xLine), y(yLine), 570, 285]] as const).map(([q, a, b, c, d]) => <g key={q}><rect x={a} y={b} width={Math.max(0, c - a)} height={Math.max(0, d - b)} fill={flat(QUAD[q])} opacity=".1" />{c - a > 90 && d - b > 34 && <text x={c - 10} y={q === "star" || q === "puzzle" ? b + 20 : d - 11} textAnchor="end" className="ks-name">{QUADRANT_LABEL[q]}</text>}</g>)}
         <line x1="45" y1="285" x2="570" y2="285" className="ks-axis" />
         <line x1="45" y1="30" x2="45" y2="285" className="ks-axis" />
         <line x1={x(xLine)} y1="30" x2={x(xLine)} y2="285" className="ks-threshold" />
@@ -130,7 +100,7 @@ function Scatter({ items, xLine, yLine }: { items: EngineeringItem[]; xLine: num
         <text x="14" y="24">Margen</text>
         <text x="570" y={Math.max(40, y(yLine) - 7)} textAnchor="end">Promedio {money(yLine)}</text>
         {items.map((item) => (
-          <circle key={item.id} cx={x(item.popularity)} cy={y(item.unitMargin)} r={Math.min(13, 6 + Math.sqrt(item.units))} className={`ks-dot ${item.quadrant}`}>
+          <circle key={item.id} cx={x(item.popularity)} cy={y(item.unitMargin)} r={Math.min(13, 6 + Math.sqrt(item.units))} className="ks-dot" fill={paint(QUAD[item.quadrant])}>
             <title>{`${item.name}: ${item.popularity.toFixed(1)}% popularidad · ${money(item.unitMargin)} margen`}</title>
           </circle>
         ))}
@@ -164,7 +134,7 @@ function Engineering({ stats, categories, onEditItem }: { stats: ItemStat[]; cat
             {QUADRANTS.map((q) => {
               const list = result.items.filter((i) => i.quadrant === q).sort((a, b) => b.units - a.units);
               return (
-                <article className={`dash-quadrant ${q}`} key={q}>
+                <article className="dash-quadrant" style={{ "--q": flat(QUAD[q]) } as CSSProperties} key={q}>
                   <h4>{QUADRANT_LABEL[q]} <span>{list.length}</span></h4>
                   <p>{QUADRANT_ADVICE[q]}</p>
                   {list.length ? <ul>{list.map((i) => <li key={i.id}><span>{i.name}</span><b>{i.popularity.toFixed(1)}% · {money(i.unitMargin)}</b></li>)}</ul> : <small>Sin platos en este cuadrante.</small>}
@@ -282,6 +252,7 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
         <label>Hasta<input type="date" className="adm-field" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} /></label>
       </div>}
 
+      <Defs />
       {query.isLoading ? <div className="dash-loading"><RefreshCw className="animate-spin" /> Cargando estadísticas…</div>
         : query.isError ? <div className="dash-loading">No se pudieron cargar las estadísticas. <button onClick={() => query.refetch()}>Reintentar</button></div>
         : <>

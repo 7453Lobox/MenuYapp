@@ -160,7 +160,7 @@ export async function dashboard(tz: string) {
     rows<{ n: number }>(db, `/*all-tenants*/ SELECT COUNT(*) AS n FROM orders o JOIN tenants t ON t.id=o.tenant_id WHERE t.is_demo=0 AND ${OK} AND o.created_at>=? AND o.created_at<?`, [r.before, r.a]),
     rows<{ m: string; n: number }>(db, "SELECT DATE_FORMAT(created_at,'%Y-%m') AS m,COUNT(*) AS n FROM tenants WHERE is_demo=0 AND created_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 12 MONTH) GROUP BY m"),
     rows<{ status: string; n: number }>(db, 'SELECT status,COUNT(*) AS n FROM leads WHERE created_at>=? GROUP BY status', [r.a]),
-    rows<{ currency: string; n: number }>(db, `/*all-tenants*/ SELECT t.currency,SUM(o.total) AS n FROM orders o JOIN tenants t ON t.id=o.tenant_id WHERE t.is_demo=0 AND ${OK} AND o.created_at>=? GROUP BY t.currency`, [r.a]),
+    rows<{ currency: string; day: string; n: number; orders: number }>(db, `/*all-tenants*/ SELECT t.currency,DATE_FORMAT(DATE_ADD(o.created_at, INTERVAL ${r.offset} MINUTE),'%Y-%m-%d') AS day,SUM(o.total) AS n,COUNT(*) AS orders FROM orders o JOIN tenants t ON t.id=o.tenant_id WHERE t.is_demo=0 AND ${OK} AND o.created_at>=? GROUP BY t.currency,day`, [r.a]),
     rows<{ n: number }>(db, "SELECT COUNT(DISTINCT visitor,DATE(at)) AS n FROM visits WHERE kind='web' AND at>=?", [r.a]),
   ]);
   const now = Date.now();
@@ -173,7 +173,7 @@ export async function dashboard(tz: string) {
   const pays = await rows<{ m: string; n: number }>(db, "/*all-tenants*/ SELECT DATE_FORMAT(paid_at,'%Y-%m') AS m,SUM(amount-refunded) AS n FROM payments WHERE status='paid' AND method<>'promocion' AND paid_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 12 MONTH) GROUP BY m");
   return {
     growth, states: { trial: count('trial'), active: count('active'), suspended: count('suspended') + count('closed') }, orders30: daily.reduce((s, x) => s + Number(x.n), 0), ordersPrev: Number(prev[0]?.n ?? 0),
-    days: days(r.from, r.to).map((d) => ({ day: d, n: Number(daily.find((x) => x.day === d)?.n ?? 0) })), sales: sales.map((x) => ({ currency: x.currency, n: Number(x.n) })),
+    days: days(r.from, r.to).map((d) => ({ day: d, n: Number(daily.find((x) => x.day === d)?.n ?? 0) })), sales: [...new Set(sales.map((x) => x.currency))].map((currency) => { const own = sales.filter((x) => x.currency === currency), sum = (k: 'n' | 'orders') => own.reduce((s, x) => s + Number(x[k]), 0); return { currency, n: sum('n'), orders: sum('orders'), days: days(r.from, r.to).map((d) => Number(own.find((x) => x.day === d)?.n ?? 0)) }; }).sort((a, b) => b.orders - a.orders),
     months: months.map((m) => ({ m, signups: Number(signups.find((x) => x.m === m)?.n ?? 0), paid: Number(pays.find((x) => x.m === m)?.n ?? 0) })),
     funnel: { visitors: Number(live30[0]?.n ?? 0), leads: leads.reduce((s, x) => s + Number(x.n), 0), signups: list.filter((x) => iso(x.created) >= iso(r.a)).length, active: count('active') },
   };
@@ -195,12 +195,12 @@ export async function setBaseline(d: { slug: string; orders: number; ticket: num
 export async function users(): Promise<UserRow[]> {
   const db = database();
   const [list, places] = await Promise.all([
-    rows<Omit<UserRow, 'places' | 'lastSignIn' | 'createdAt'> & { lastSignIn: Date | null }>(db, "SELECT a.id,COALESCE(a.display_name,'') AS name,a.email,a.is_superadmin AS superadmin,a.blocked,(a.totp IS NOT NULL) AS twoStep,a.last_sign_in AS lastSignIn,(SELECT COUNT(*) FROM sessions s WHERE s.user_id=a.id AND s.expires_at>UTC_TIMESTAMP()) AS sessions FROM accounts a ORDER BY a.last_sign_in DESC LIMIT 3000"),
+    rows<Omit<UserRow, 'places' | 'lastSignIn' | 'createdAt' | 'temp'> & { lastSignIn: Date | null; temp: Date | null }>(db, "SELECT a.id,COALESCE(a.display_name,'') AS name,a.email,a.is_superadmin AS superadmin,a.blocked,(a.totp IS NOT NULL) AS twoStep,IF(a.temp_until>UTC_TIMESTAMP(),a.temp_until,NULL) AS temp,a.last_sign_in AS lastSignIn,(SELECT COUNT(*) FROM sessions s WHERE s.user_id=a.id AND s.expires_at>UTC_TIMESTAMP()) AS sessions FROM accounts a ORDER BY a.last_sign_in DESC LIMIT 3000"),
     rows<{ user_id: string; slug: string; name: string; role: string }>(db, '/*all-tenants*/ SELECT r.user_id,t.slug,t.name,r.role FROM user_roles r JOIN tenants t ON t.id=r.tenant_id ORDER BY t.name'),
   ]);
   const by = new Map<string, UserRow['places']>();
   for (const { user_id, ...p } of places) by.set(user_id, [...(by.get(user_id) ?? []), p]);
-  return list.map((u) => ({ ...u, superadmin: !!u.superadmin, blocked: !!u.blocked, twoStep: !!u.twoStep, sessions: Number(u.sessions), lastSignIn: isoOr(u.lastSignIn), createdAt: null, places: by.get(u.id) ?? [] }));
+  return list.map((u) => ({ ...u, superadmin: !!u.superadmin, blocked: !!u.blocked, twoStep: !!u.twoStep, sessions: Number(u.sessions), lastSignIn: isoOr(u.lastSignIn), temp: isoOr(u.temp), createdAt: null, places: by.get(u.id) ?? [] }));
 }
 async function person(id: string) {
   const [u] = await rows<{ id: string; email: string; name: string | null; sa: number }>(database(), 'SELECT id,email,display_name AS name,is_superadmin AS sa FROM accounts WHERE id=?', [id]);
@@ -213,6 +213,25 @@ export async function block(me: string, id: string, on: boolean) {
   await db.execute('UPDATE accounts SET blocked=? WHERE id=?', [on, id]);
   if (on) await invalidate(db, id);
   await audit(on ? 'account.block' : 'account.unblock', '', null, db, { ref: u.name || u.email });
+}
+/** For someone who cannot recover their own. It is shown once, works for a day, and signing in with it asks for a new one before anything else. */
+export async function tempPassword(me: Actor, id: string, mine: string) {
+  const { must } = await import('./rate.server'), { TEMP_HOURS } = await import('./control'), { randomInt } = await import('node:crypto');
+  await samePassword(me, mine); must(`temp:${me.id}`, 30, 60 * 60_000);
+  const u = await person(id), db = database();
+  if (u.id === me.id || u.sa) throw new Error('Tu propia contraseña se cambia en «Mi cuenta»');
+  // Without letters or numbers that look alike when read aloud.
+  const pick = (s: string, n: number) => Array.from({ length: n }, () => s[randomInt(s.length)]).join('');
+  const key = `${pick('ABCDEFGHJKMNPQRSTUVWXYZ', 1)}${pick('abcdefghjkmnpqrstuvwxyz', 4)}-${pick('23456789', 4)}-${pick('abcdefghjkmnpqrstuvwxyz', 4)}`, hash = await (await import('bcryptjs')).hash(key, 12), conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(`UPDATE accounts SET password_hash=?,temp_until=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${TEMP_HOURS} HOUR) WHERE id=?`, [hash, id]);
+    await invalidate(conn, id); await conn.execute('DELETE FROM password_resets WHERE user_id=?', [id]);
+    await audit('account.temp', `Sirve ${TEMP_HOURS} horas`, null, conn, { ref: u.name || u.email });
+    await conn.commit();
+  } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+  (await import('./rate.server')).clearHits(`login:${u.email}`);
+  return { key, name: u.name || '', email: u.email };
 }
 export async function signOut(id: string) {
   const u = await person(id), db = database();
