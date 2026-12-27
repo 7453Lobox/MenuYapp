@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { slugFromPath, SLUG, TENANT_HEADER } from './tenant';
 
-export type Tenant = { id: number; slug: string; name: string; country: string; currency: string; lang: string; template: string; status: string; demo: boolean };
+export type Tenant = { id: number; slug: string; name: string; country: string; currency: string; lang: string; template: string; status: string; demo: boolean; /** Sample restaurant of Super Admin → «Datos de prueba». */ test?: boolean };
 type Ctx = { tenant: Tenant | null; ip: string; nonce: string; actor?: { id: string; name: string; role: string }; scope?: import('./scope.server').Scope };
 // One store even if the bundler splits this module in two.
 const g = globalThis as { __myTenant?: AsyncLocalStorage<Ctx> };
@@ -20,8 +20,8 @@ export const withTenant = <T>(t: Tenant | null, fn: () => T): T => store.run({ i
 const cache = new Map<string, { at: number; t: Tenant | null }>();
 const TTL = 10_000;
 export const forgetTenant = (slug: string) => { cache.delete(slug); };
-const SELECT = 'SELECT id,slug,name,country,currency,lang,template,status,is_demo AS demo FROM tenants';
-const norm = (t: Tenant): Tenant => ({ ...t, id: Number(t.id), demo: !!t.demo });
+const SELECT = 'SELECT id,slug,name,country,currency,lang,template,status,is_demo AS demo,is_test AS test FROM tenants';
+const norm = (t: Tenant): Tenant => ({ ...t, id: Number(t.id), demo: !!t.demo, test: !!t.test });
 export async function findTenant(slug: string): Promise<Tenant | null> {
   if (!SLUG.test(slug)) return null;
   const hit = cache.get(slug);

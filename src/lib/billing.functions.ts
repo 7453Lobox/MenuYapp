@@ -28,7 +28,7 @@ export const getBilling = createServerFn({method:'POST'}).handler(async () => {
   const [lim]=await rows<{value:string|null}>(db,"SELECT value FROM site_settings WHERE tenant_id={T} AND `key`='role_limits'");
   let roleLimits=normalizeLimits(null);try{roleLimits=normalizeLimits(lim?.value?JSON.parse(lim.value):null);}catch{/* factory limits */}
   const [sub] = await rows<import('./billing.types').Subscription>(db,'SELECT plan,started_at,paid_until,cycle_end,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}');
-  const payments = await rows<import('./billing.types').Payment>(db,'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end,review,review_note,proof_via,proof_at FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 1000');
+  const payments = await rows<import('./billing.types').Payment>(db,'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end,review,review_note,proof_via,proof_at,refunded,reverse_note,reversed_at FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 1000');
   const waiting=await rows<{id:string;payload:unknown}>(db,"SELECT id,payload FROM payments WHERE tenant_id={T} AND status='pending' AND method<>'wompi' ORDER BY created_at DESC LIMIT 5");
   const [usage] = await rows<{cuentas:number}>(db,"SELECT COUNT(*) AS cuentas FROM user_roles WHERE tenant_id={T} ");
   const {getModules}=await import('./pos.server');

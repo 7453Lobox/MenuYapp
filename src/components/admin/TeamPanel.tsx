@@ -7,6 +7,7 @@ import { createMember, deleteMember, listTeam, setMemberName, setMemberPassword,
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useBrand } from "@/lib/brand-context";
 import { LIMITED_ROLES, PASSWORD_HINT, ROLE_LABEL, canManage, limitSlot, type TeamRole } from "@/lib/team-rules";
+import { SendAccess, TeamLink } from "./TeamLink";
 import { PasswordField } from "./PasswordField";
 
 const DESC: Record<TeamRole, string> = {
@@ -34,12 +35,13 @@ export function TeamPanel({ me }: { me: TeamRole }) {
   const [pwFor, setPwFor] = useState<string | null>(null);
   const [newPw, setNewPw] = useState("");
   const [toDelete, setToDelete] = useState<{ id: string; email: string } | null>(null);
+  const [ready, setReady] = useState<{ name: string; email: string; role: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["team"] });
   const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "No se pudo completar");
 
   const add = useMutation({
     mutationFn: () => create({ data: { name, email, password: pw, role: role as Exclude<TeamRole, "superadmin"> } }),
-    onSuccess: () => { toast.success(`Cuenta creada para ${name}. Entrégale su contraseña temporal.`); setNewName(""); setEmail(""); setPwd(""); refresh(); },
+    onSuccess: () => { toast.success(`Cuenta creada para ${name}. Entrégale su contraseña temporal.`); setReady({ name: name.trim(), email: email.trim().toLowerCase(), role: ROLE_LABEL[role] }); setNewName(""); setEmail(""); setPwd(""); refresh(); },
     onError: err,
   });
   const pwM = useMutation({ mutationFn: (id: string) => setPw({ data: { id, password: newPw } }), onSuccess: () => { toast.success("Contraseña asignada"); setPwFor(null); setNewPw(""); }, onError: err });
@@ -66,6 +68,8 @@ export function TeamPanel({ me }: { me: TeamRole }) {
         </div>}
       </div>
 
+      <TeamLink />
+
       {q.isLoading ? <p className="text-muted-foreground">Cargando equipo…</p> : q.isError ? <p className="text-destructive">No se pudo cargar el equipo.</p> : (
         <div className="space-y-3">
           {(q.data?.members ?? []).map((m) => {
@@ -85,6 +89,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
                     </select>
                   )}
                   {can && <button className="btn-ghost" onClick={() => { setNameFor(nameFor === m.id ? null : m.id); setEditName(m.name); }}><Pencil size={15} /> Nombre</button>}
+                  {can && <SendAccess who={{ name: m.name, email: m.email, role: ROLE_LABEL[m.role] }} />}
                   {can && <button className="btn-ghost" onClick={() => { setPwFor(pwFor === m.id ? null : m.id); setNewPw(""); }}><KeyRound size={15} /> Nueva contraseña</button>}
                   {can && <button className="grid h-9 w-9 place-items-center rounded-lg bg-destructive text-foreground" aria-label={`Eliminar acceso de ${m.email}`} onClick={() => setToDelete({ id: m.id, email: m.name || m.email })}><Trash2 size={15} /></button>}
                   {!can && m.role === "owner" && <span className="text-xs text-muted-foreground">Cuenta protegida</span>}
@@ -108,6 +113,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
         </div>
       )}
 
+      {ready && <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-[var(--card2)] p-4" role="status"><p className="min-w-0 flex-[1_1_240px]"><b>La cuenta de {ready.name} está lista.</b><span className="block text-sm text-muted-foreground">Envíale el link y su correo. La contraseña no va en el mensaje: dásela en persona o por llamada.</span></p><SendAccess who={ready} className="btn-fire sm" /><button type="button" className="btn-ghost sm" onClick={() => setReady(null)}>Listo</button></div>}
       {roles.length > 0 && (
         <form className="space-y-3 rounded-xl border p-4" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) { toast.error("Escribe el nombre del empleado"); return; } if (pw.length < 8) { toast.error("La contraseña temporal debe tener al menos 8 caracteres"); return; } add.mutate(); }}>
           <h3 className="flex items-center gap-2 text-base"><UserPlus size={17} /> Crear acceso</h3>

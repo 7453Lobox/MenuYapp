@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { ArrowRight, ChevronDown, Copy, ExternalLink, LayoutGrid, List, LogOut, Menu as MenuIcon, PanelsTopLeft, Plus, QrCode, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/app/Pages";
+import { Drop, keep, read } from "@/components/admin/Drop";
 import { AccountPanel, useAccount } from "@/components/admin/AccountPanel";
 import { DinerPayPanel } from "@/components/admin/DinerPayPanel";
 import { BranchesPanel } from "@/components/admin/BranchesPanel";
@@ -63,20 +64,6 @@ function PayOnly({ onOut }: { onOut: () => void }) {
 
 type Theme = "marca" | "dark" | "light";
 type Mode = "tarjetas" | "clasico";
-const read = <T extends string>(k: string, ok: readonly T[], d: T): T => { try { const v = localStorage.getItem(k) as T; return ok.includes(v) ? v : d; } catch { return d; } };
-const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
-
-/** A menu that opens under its button and closes with Escape, a click outside or a choice. */
-function Drop({ label, className = "", right = false, on = false, children }: { label: ReactNode; className?: string; right?: boolean; on?: boolean; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
-    document.addEventListener("pointerdown", out); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
-  }, [open]);
-  return <div className="pn-drop" ref={box}><button ref={btn} type="button" className={`${className} ${on ? "on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>{open && <div className={`pn-pop ${right ? "right" : ""}`}>{children(() => setOpen(false))}</div>}</div>;
-}
 export function Avatar({ name, photo, size = 38 }: { name: string; photo?: string | undefined; size?: number }) {
   return photo ? <img className="pn-face" src={photo} alt="" width={size} height={size} /> : <span className="pn-face" style={{ width: size, height: size }}>{(name.trim()[0] ?? "M").toUpperCase()}</span>;
 }

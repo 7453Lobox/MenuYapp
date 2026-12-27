@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { UtensilsCrossed } from "lucide-react";
-import { CHART, dishDetail, keepColors, NEUTRAL, saleParts, unitsByHour, type DashboardOrder, type DashboardStats, type ItemStat, type Period } from "@/lib/dashboard";
+import { CHART, counted, dishDetail, keepColors, NEUTRAL, saleParts, unitsByHour, type DashboardOrder, type DashboardStats, type ItemStat, type Period } from "@/lib/dashboard";
 import { fmt, timeZone } from "@/lib/money";
 import { payName } from "@/i18n/site";
 
@@ -101,8 +101,8 @@ export function SalesBoard({ orders, before, cut, stats, period, onEditItem, onO
   const w = WORDS[period], sold = useMemo(() => stats.items.filter((i) => i.units > 0).sort((a, b) => b.units - a.units || b.sales - a.sales || a.name.localeCompare(b.name, "es")), [stats]);
   const color = useColors(sold.map((d) => d.id)), [picked, pick] = useState(""), dish = sold.find((d) => d.id === picked) ?? sold[0];
   const parts = useMemo(() => saleParts(orders), [orders]), now = useMemo(() => unitsByHour(orders), [orders]), was = useMemo(() => (before?.length ? unitsByHour(before) : null), [before]);
-  const past = before?.filter((o) => Date.parse(o.createdAt) <= cut).reduce((a, o) => a + o.total, 0) ?? 0, change = past ? Math.round(((stats.sales - past) / past) * 100) : null;
-  const today = period === "today", live = orders.filter((o) => o.status !== "cancelled"), delivered = live.filter((o) => o.delivered).length, share = stats.totalUnits ? stats.knownUnits / stats.totalUnits : 0;
+  const past = (before ? counted(before) : null)?.filter((o) => Date.parse(o.createdAt) <= cut).reduce((a, o) => a + o.total, 0) ?? 0, change = past ? Math.round(((stats.sales - past) / past) * 100) : null;
+  const today = period === "today", live = counted(orders), delivered = live.filter((o) => o.delivered).length, share = stats.totalUnits ? stats.knownUnits / stats.totalUnits : 0;
   const pays = Object.entries(stats.payment).sort((a, b) => b[1].amount - a[1].amount), payColor = useColors(pays.map((p) => p[0])), top = Math.max(1, pays[0]?.[1].amount ?? 1);
   if (!dish) return null;
   return <div className="sb">
@@ -115,9 +115,9 @@ export function SalesBoard({ orders, before, cut, stats, period, onEditItem, onO
       <Columns dishes={sold.slice(0, 12)} color={color} on={dish.id} pick={pick} />{sold.length > 12 && <p className="sb-hint">Aquí van los 12 más vendidos. {sold.length === 13 ? "El otro está" : `Los otros ${sold.length - 12} están`} en la tabla de abajo.</p>}</Card>
     <Detail dish={dish} orders={orders} color={color(dish.id)} onEdit={onEditItem && (() => onEditItem(dish.id))} onOrder={onOrder} />
 
-    <Card span="sb-12" title={`De dónde salen los ${money(stats.sales)}`} note="La suma de todos los pedidos de este período">
+    <Card span="sb-12" title={`De dónde salen los ${money(stats.sales)}`} note="La suma de los pedidos de este período, sin los cancelados">
       <div className="sb-way"><div><small>{many(parts.units, "plato", "platos")}</small><b>{money(parts.dishes)}</b></div><i>+</i><div><small>Adiciones</small><b>{money(parts.extras)}</b></div><i>=</i><div className="r"><small>{w.sold}</small><b>{money(parts.total)}</b></div>{parts.tips > 0 && <div className="aside"><small>Propinas, aparte</small><b>{money(parts.tips)}</b></div>}</div>
-      {parts.cancelled > 0 && <p className="sb-hint">La cifra incluye {many(parts.cancelled, "pedido cancelado", "pedidos cancelados")} por {money(parts.cancelledAmount)}.</p>}</Card>
+      {parts.cancelled > 0 && <p className="sb-hint">No suma lo cancelado: {many(parts.cancelled, "pedido", "pedidos")} por {money(parts.cancelledAmount)}.</p>}</Card>
 
     <Hours span="sb-4" now={now} was={was} wasLabel={w.was} />
     <Card span="sb-4" title="Cómo te piden" note={many(stats.orders, "pedido", "pedidos")}><div className="sb-rings">{([["mesa", "En la mesa", 0], ["domicilio", "Domicilio", 4], ["recoger", "Recoger", 5]] as const).map(([k, label, c]) => <div key={k}><Ring size={100} part={stats.delivery[k].count / Math.max(1, stats.orders)} color={CHART[c]!} label={`${label}: ${stats.delivery[k].count}`} /><b>{label}</b><small>{many(stats.delivery[k].count, "pedido", "pedidos")}</small><small>{money(stats.delivery[k].amount)}</small></div>)}</div></Card>

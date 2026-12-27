@@ -141,8 +141,12 @@ function extra(map: Map<string, ExtraStat>, name: string, qty: number, amount = 
   map.set(name, current);
 }
 
-/** Aggregates every submitted WhatsApp order, including cancelled ones, per the restaurant's chosen sales rule. */
-export function summarizeOrders(orders: DashboardOrder[], dishes: DashboardDish[]): DashboardStats {
+/** Orders that count as sales: everything sent, except what was cancelled. */
+export const counted = (orders: DashboardOrder[]) => orders.filter((o) => o.status !== "cancelled");
+
+/** Aggregates the orders of a period. Cancelled ones are only counted apart and listed in «recent»; they never add to sales. */
+export function summarizeOrders(all: DashboardOrder[], dishes: DashboardDish[]): DashboardStats {
+  const orders = counted(all);
   const dishMap = new Map(dishes.map((d) => [d.id, d]));
   const items = new Map<string, ItemStat>();
   for (const d of dishes) items.set(d.id, {
@@ -209,7 +213,7 @@ export function summarizeOrders(orders: DashboardOrder[], dishes: DashboardDish[
     totalUnits,
     pending: orders.filter((o) => o.status === "pending").length,
     confirmed: orders.filter((o) => o.status === "confirmed").length,
-    cancelled: orders.filter((o) => o.status === "cancelled").length,
+    cancelled: all.length - orders.length,
     items: allItems,
     top,
     bottom,
@@ -219,7 +223,7 @@ export function summarizeOrders(orders: DashboardOrder[], dishes: DashboardDish[
     hourly,
     choices: sortExtras(choices),
     extras: sortExtras(extras),
-    recent: [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10),
+    recent: [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10),
   };
 }
 
@@ -227,8 +231,8 @@ export function summarizeOrders(orders: DashboardOrder[], dishes: DashboardDish[
 export function saleParts(orders: DashboardOrder[]) {
   const p = { units: 0, dishes: 0, extras: 0, total: 0, tips: 0, cancelled: 0, cancelledAmount: 0 };
   for (const o of orders) {
-    p.total += o.total; p.tips += o.status === "cancelled" ? 0 : o.tip ?? 0;
-    if (o.status === "cancelled") { p.cancelled += 1; p.cancelledAmount += o.total; }
+    if (o.status === "cancelled") { p.cancelled += 1; p.cancelledAmount += o.total; continue; }
+    p.total += o.total; p.tips += o.tip ?? 0;
     for (const l of o.items) { p.units += l.quantity; p.extras += l.unitAddonsTotal * l.quantity; }
   }
   p.dishes = p.total - p.extras;
@@ -238,14 +242,14 @@ export function saleParts(orders: DashboardOrder[]) {
 /** Dishes sold in each hour of the day. */
 export function unitsByHour(orders: DashboardOrder[]): number[] {
   const h = Array<number>(24).fill(0);
-  for (const o of orders) { const k = zoneParts(o.createdAt).hour; for (const l of o.items) h[k] = h[k]! + l.quantity; }
+  for (const o of counted(orders)) { const k = zoneParts(o.createdAt).hour; for (const l of o.items) h[k] = h[k]! + l.quantity; }
   return h;
 }
 
 /** The whole account of one dish: how many, at what price, where, when and in which orders. */
 export function dishDetail(orders: DashboardOrder[], itemId: string) {
   const d = { units: 0, base: 0, extras: 0, prices: [] as number[], where: { mesa: 0, domicilio: 0, recoger: 0 } as Record<Delivery, number>, hours: Array<number>(24).fill(0), last: [] as { id: string; code: string; at: string; units: number; amount: number }[] };
-  for (const o of orders) {
+  for (const o of counted(orders)) {
     const lines = o.items.filter((l) => l.itemId === itemId);
     if (!lines.length) continue;
     const units = lines.reduce((a, l) => a + l.quantity, 0), hour = zoneParts(o.createdAt).hour;

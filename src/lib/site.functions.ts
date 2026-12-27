@@ -6,7 +6,7 @@ import type { Design } from '@/templates/design';
 import { DEFAULT_LEGAL, type LegalFlags } from './legal';
 import { DEFAULT_SERVICE, type PublicState } from './service';
 
-export type SiteTenant = { slug: string; name: string; country: string; currency: string; lang: string; template: string; demo: boolean };
+export type SiteTenant = { slug: string; name: string; country: string; currency: string; lang: string; template: string; demo: boolean; test?: boolean };
 export type SiteInfo = { tenant: SiteTenant; /** Design in force; null = the template as it comes. */ design: Design | null; /** When a scheduled design starts or ends. */ designUntil: string | null; state: PublicState; title: string; text: string; content: SiteContent; legal: LegalFlags };
 
 /** Public: whether the site is open, in maintenance or closed, and its texts and photos. */
@@ -19,8 +19,8 @@ export const getSite = createServerFn({ method: 'GET' }).handler(async (): Promi
   const [content, look, s, l] = await Promise.all([readContent(), designNow().catch(() => ({ design: null, until: null })), readService().catch(() => DEFAULT_SERVICE), readLegal().catch(() => DEFAULT_LEGAL)]);
   const state = publicState(s);
   if (state !== 'open') markClosed();
-  const { slug, name, country, currency, lang, template, demo } = tenant();
-  return { tenant: { slug, name, country, currency, lang, template, demo }, design: look.design, designUntil: look.until, state, title: s.maintTitle, text: s.maintText, content, legal: { on: l.on, alcohol: l.alcohol, since: l.since } };
+  const { slug, name, country, currency, lang, template, demo, test } = tenant();
+  return { tenant: { slug, name, country, currency, lang, template, demo, test: !!test }, design: look.design, designUntil: look.until, state, title: s.maintTitle, text: s.maintText, content, legal: { on: l.on, alcohol: l.alcohol, since: l.since } };
 });
 
 const photo = z.union([z.string().regex(PHOTO_URL), z.string().max(3_000_000, 'La foto pesa demasiado').regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/, 'La foto no es válida')]).nullable();

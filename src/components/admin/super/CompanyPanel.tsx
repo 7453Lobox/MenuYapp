@@ -11,6 +11,7 @@ import { useTenant } from "@/lib/site-context";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { PlanModePanel } from "@/components/admin/PlanModePanel";
 import { ModulesPanel } from "@/components/admin/pos/ModulesPanel";
+import { TeamLink } from "@/components/admin/TeamLink";
 import { RoleLimitsPanel } from "@/components/admin/RoleLimitsPanel";
 import { EInvoiceSetup } from "@/components/admin/pos/EInvoiceSetup";
 import { useBrand } from "@/lib/brand-context";
@@ -71,7 +72,7 @@ export function CompanyPanel({ at, onGo }: { at: SectionId; onGo: (id: SectionId
   );
   const content: Record<SectionId, ReactNode> = {
     marca: <BrandPanel />, contenido: <ContentPanel />, legal: <LegalPanel onBrand={() => onGo("marca")} />,
-    plan: <PlanModePanel />, modulos: <ModulesPanel />, factura: <EInvoiceSetup />, cuentas: <RoleLimitsPanel />,
+    plan: <PlanModePanel />, modulos: <ModulesPanel />, factura: <EInvoiceSetup />, cuentas: <><TeamLink /><RoleLimitsPanel /></>,
     datos: <>
       {stats}
       <article className="sa-card">

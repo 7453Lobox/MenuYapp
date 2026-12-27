@@ -317,7 +317,7 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
           </div>
         </>}
       {selected && <OrderDetail order={selected} close={() => setSelectedId(null)} busy={status.isPending || deliver.isPending} deliver={() => deliver.mutate(selected.id)} update={(value) => { if (value === "cancelled") { setSelectedId(null); setCancelId(selected.id); } else status.mutate({ id: selected.id, value }); }} />}
-      <ConfirmDialog open={!!cancelId} title="¿Cancelar este pedido?" text="El estado cambiará a cancelado. Según tu configuración, su valor seguirá incluido en las ventas registradas." confirmLabel="Cancelar pedido"
+      <ConfirmDialog open={!!cancelId} title="¿Cancelar este pedido?" text="El cliente verá que fue cancelado y su valor dejará de sumar en tus ventas." confirmLabel="Cancelar pedido"
         onCancel={() => setCancelId(null)} onConfirm={() => { if (cancelId) status.mutate({ id: cancelId, value: "cancelled" }); }} />
     </section>
   );

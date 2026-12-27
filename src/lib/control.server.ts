@@ -170,7 +170,7 @@ export async function dashboard(tz: string) {
   });
   const states = list.map((x) => normalizeService(parse(x.service)).state), count = (s: string) => states.filter((x) => x === s).length;
   const months = Array.from({ length: 12 }, (_, i) => { const m = new Date(); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() - 11 + i); return m.toISOString().slice(0, 7); });
-  const pays = await rows<{ m: string; n: number }>(db, "/*all-tenants*/ SELECT DATE_FORMAT(paid_at,'%Y-%m') AS m,SUM(amount) AS n FROM payments WHERE status='paid' AND method<>'promocion' AND paid_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 12 MONTH) GROUP BY m");
+  const pays = await rows<{ m: string; n: number }>(db, "/*all-tenants*/ SELECT DATE_FORMAT(paid_at,'%Y-%m') AS m,SUM(amount-refunded) AS n FROM payments WHERE status='paid' AND method<>'promocion' AND paid_at>DATE_SUB(UTC_TIMESTAMP(), INTERVAL 12 MONTH) GROUP BY m");
   return {
     growth, states: { trial: count('trial'), active: count('active'), suspended: count('suspended') + count('closed') }, orders30: daily.reduce((s, x) => s + Number(x.n), 0), ordersPrev: Number(prev[0]?.n ?? 0),
     days: days(r.from, r.to).map((d) => ({ day: d, n: Number(daily.find((x) => x.day === d)?.n ?? 0) })), sales: sales.map((x) => ({ currency: x.currency, n: Number(x.n) })),
@@ -237,7 +237,7 @@ export async function closeSession(key: string) {
   if (!s) return;
   await db.execute('DELETE FROM sessions WHERE token_hash=?', [s.h]); await audit('session.close', '', null, db, { ref: s.name });
 }
-async function samePassword(a: Actor, password: string) {
+export async function samePassword(a: Actor, password: string) {
   const { must } = await import('./rate.server'); must(`2fa:${a.id}`, 10, 15 * 60_000);
   if (!a.password_hash || !(await (await import('bcryptjs')).compare(password, a.password_hash))) throw new Error('La contraseña no es correcta');
 }
@@ -255,17 +255,21 @@ export async function totpOn(a: Actor, code: string): Promise<string[]> {
   await db.execute('UPDATE accounts SET totp=totp_next,totp_next=NULL,totp_codes=? WHERE id=?', [JSON.stringify(codes.map(m.codeHash)), a.id]); await audit('2fa.on');
   return codes;
 }
+/** Nothing to check when the person has not turned the second step on. */
+export async function secondStep(a: Actor, code: string) {
+  const [r] = await rows<{ t: string | null; c: string | null }>(database(), 'SELECT totp AS t,totp_codes AS c FROM accounts WHERE id=?', [a.id]), m = await import('./totp.server');
+  if (r?.t && !m.findBackup(r.c, code) && !m.checkCode(a.id, r.t, code)) throw new Error('El código no es correcto. Escribe el que aparece ahora en tu celular.');
+}
 export async function totpOff(a: Actor, password: string, code: string) {
   await samePassword(a, password);
-  const db = database(), [r] = await rows<{ t: string | null; c: string | null }>(db, 'SELECT totp AS t,totp_codes AS c FROM accounts WHERE id=?', [a.id]), m = await import('./totp.server');
-  if (r?.t && !m.findBackup(r.c, code) && !m.checkCode(a.id, r.t, code)) throw new Error('El código no es correcto. Escribe el que aparece ahora en tu celular.');
-  await db.execute('UPDATE accounts SET totp=NULL,totp_next=NULL,totp_codes=NULL WHERE id=?', [a.id]); await audit('2fa.off');
+  await secondStep(a, code);
+  await database().execute('UPDATE accounts SET totp=NULL,totp_next=NULL,totp_codes=NULL WHERE id=?', [a.id]); await audit('2fa.off');
 }
 
 /* ---------------- money, modules and system ---------------- */
 export async function payments() {
-  const list = await rows<{ reference: string; no: number; concept: string; amount: number; method: string; status: string; created: Date; paid: Date | null; restaurant: string; slug: string; review: string; proof: string | null }>(database(), "/*all-tenants*/ SELECT p.reference,p.review,(SELECT DATE_FORMAT(x.created_at,'%Y%m%d%H%i%s') FROM payment_proofs x WHERE x.payment_id=p.id) AS proof,p.invoice_no AS no,p.concept,p.amount,p.method,p.status,p.created_at AS created,p.paid_at AS paid,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id ORDER BY p.created_at DESC LIMIT 1000");
-  return list.map((p) => ({ ...p, no: Number(p.no), amount: Number(p.amount), created: iso(p.created), paid: isoOr(p.paid) }));
+  const list = await rows<{ reference: string; no: number; concept: string; amount: number; method: string; status: string; created: Date; paid: Date | null; restaurant: string; slug: string; review: string; proof: string | null; test: number; refunded: number; note: string; reversed: Date | null; by: string; via: string; ref: string }>(database(), "/*all-tenants*/ SELECT p.reference,p.review,t.is_test AS test,p.refunded,p.reverse_note AS note,p.reversed_at AS reversed,p.refund_via AS via,p.refund_ref AS ref,COALESCE((SELECT COALESCE(NULLIF(a.display_name,''),a.email) FROM accounts a WHERE a.id=p.reversed_by),'') AS `by`,(SELECT DATE_FORMAT(x.created_at,'%Y%m%d%H%i%s') FROM payment_proofs x WHERE x.payment_id=p.id) AS proof,p.invoice_no AS no,p.concept,p.amount,p.method,p.status,p.created_at AS created,p.paid_at AS paid,t.name AS restaurant,t.slug FROM payments p JOIN tenants t ON t.id=p.tenant_id ORDER BY p.created_at DESC LIMIT 1000");
+  return list.map((p) => ({ ...p, no: Number(p.no), amount: Number(p.amount), refunded: Number(p.refunded), test: !!p.test, created: iso(p.created), paid: isoOr(p.paid), reversed: isoOr(p.reversed) }));
 }
 export async function modules() {
   const list = await rows<{ slug: string; name: string; plan: string; modules: string | null; secret: number }>(database(), "/*all-tenants*/ SELECT t.slug,t.name,COALESCE(s.plan,'pro') AS plan,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.`key`='modules') AS modules,EXISTS(SELECT 1 FROM site_settings x WHERE x.tenant_id=t.id AND x.`key`='einvoice_secret') AS secret FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id=t.id WHERE t.is_demo=0 AND t.status='active' ORDER BY t.name LIMIT 2000");

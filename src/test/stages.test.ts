@@ -43,13 +43,13 @@ describe("de dónde salen los números", () => {
   it("platos más adiciones dan el total, y la propina va aparte", () => {
     const s = saleParts(list);
     expect(s.dishes + s.extras).toBe(s.total);
-    expect(s.total).toBe(list.reduce((a, x) => a + x.total, 0));
-    expect(s).toMatchObject({ units: 4, extras: 3000, tips: 2000, cancelled: 1, cancelledAmount: 20000 });
+    expect(s.total).toBe(63000);
+    expect(s).toMatchObject({ units: 3, extras: 3000, tips: 2000, cancelled: 1, cancelledAmount: 20000 });
   });
   it("la cuenta de un plato cuadra con sus pedidos", () => {
     const d = dishDetail(list, "pollo");
-    expect(d.units).toBe(4); expect(d.base + d.extras).toBe(83000); expect(d.prices).toEqual([20000]); expect(d.where.mesa).toBe(4);
-    expect(unitsByHour(list).reduce((a, n) => a + n, 0)).toBe(4);
+    expect(d.units).toBe(3); expect(d.base + d.extras).toBe(63000); expect(d.prices).toEqual([20000]); expect(d.where.mesa).toBe(3);
+    expect(unitsByHour(list).reduce((a, n) => a + n, 0)).toBe(3);
   });
   it("cada plato conserva su color aunque cambie el orden", () => {
     const a = keepColors(new Map(), ["x", "y"]), b = keepColors(a, ["z", "y", "x"]);

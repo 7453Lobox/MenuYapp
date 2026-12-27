@@ -27,8 +27,8 @@ const REPORT: Record<ReportId, (r: ReturnType<typeof range>, today: string) => P
   async ingresos(r) {
     const db = database(), PAID = "p.status='paid' AND p.method<>'promocion' AND p.paid_at>=? AND p.paid_at<?";
     const [list, [was], all, cuts] = await Promise.all([
-      rows<{ at: Date; name: string; concept: string; method: string; reference: string; amount: number }>(db, `/*all-tenants*/ SELECT p.paid_at AS at,t.name,p.concept,p.method,p.reference,p.amount FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE ${PAID} ORDER BY p.paid_at DESC LIMIT 5000`, [r.a, r.b]),
-      rows<{ n: number }>(db, `/*all-tenants*/ SELECT COALESCE(SUM(p.amount),0) AS n FROM payments p WHERE ${PAID}`, [r.before, r.a]), clients(),
+      rows<{ at: Date; name: string; concept: string; method: string; reference: string; amount: number }>(db, `/*all-tenants*/ SELECT p.paid_at AS at,t.name,p.concept,p.method,p.reference,p.amount-p.refunded AS amount FROM payments p JOIN tenants t ON t.id=p.tenant_id WHERE ${PAID} ORDER BY p.paid_at DESC LIMIT 5000`, [r.a, r.b]),
+      rows<{ n: number }>(db, `/*all-tenants*/ SELECT COALESCE(SUM(p.amount-p.refunded),0) AS n FROM payments p WHERE ${PAID}`, [r.before, r.a]), clients(),
       rows<{ currency: string; n: number }>(db, "/*all-tenants*/ SELECT t.currency,SUM(c.amount) AS n FROM commission_cuts c JOIN tenants t ON t.id=c.tenant_id WHERE c.status='paid' AND c.paid_at>=? AND c.paid_at<? GROUP BY t.currency", [r.a, r.b]),
     ]);
     const total = list.reduce((s, x) => s + Number(x.amount), 0), old = Number(was?.n ?? 0), by = new Map<string, number>();

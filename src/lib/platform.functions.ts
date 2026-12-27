@@ -71,7 +71,7 @@ export const sendLead = createServerFn({ method: 'POST' }).middleware([safeError
 });
 
 export type RestaurantRow = {
-  slug: string; name: string; country: string; currency: string; template: string; demo: boolean; createdAt: string; plan: string; mode: string; state: ServiceState; trialEnds: string; paidUntil: string; cycleEnd: string;
+  slug: string; name: string; country: string; currency: string; template: string; demo: boolean; /** Sample of «Datos de prueba». */ test: boolean; createdAt: string; plan: string; mode: string; state: ServiceState; trialEnds: string; paidUntil: string; cycleEnd: string;
   owner: string; ownerName: string; items: number; orders30: number; ordersMonth: number; users: number; usersMax: number; lastOrder: string | null; monthly: number;
 };
 export type LeadRow = { id: string; kind: string; name: string; contact: string; restaurant: string; country: string; message: string; status: 'new' | 'contacted' | 'won' | 'lost'; createdAt: string };
@@ -112,14 +112,14 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       });
       await audit('restaurant.create', created, actor.id);
     }
-    type Raw = Omit<RestaurantRow, 'demo' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode' | 'usersMax'> & { limits: string | null; demo: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
+    type Raw = Omit<RestaurantRow, 'demo' | 'test' | 'createdAt' | 'state' | 'trialEnds' | 'monthly' | 'lastOrder' | 'mode' | 'usersMax'> & { limits: string | null; demo: number; test: number; createdAt: Date; lastOrder: Date | null; service: string | null; modules: string | null; extra: number; mode: string | null };
     const { CONTACT, OWNER, phoneOf } = await import('./payment-review.server'), { payItems } = await import('./billing.server');
     const { LIMITED_ROLES, normalizeLimits } = await import('./team-rules');
     const [list, leads, pending, pricing] = await Promise.all([
-      rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
+      rows<Raw>(db, `/*all-tenants*/ SELECT t.slug,t.name,t.country,t.currency,t.template,t.is_demo AS demo,t.is_test AS test,t.created_at AS createdAt,COALESCE(s.plan,'pro') AS plan,s.site_mode AS mode,s.paid_until AS paidUntil,s.cycle_end AS cycleEnd,COALESCE(s.extra_branches,0) AS extra,
         (SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='service') AS service,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS modules,
         COALESCE(a.email,'') AS owner,COALESCE(a.display_name,'') AS ownerName,(SELECT COUNT(*) FROM menu_items m WHERE m.tenant_id=t.id) AS items,
-        (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.status<>'cancelled' AND o.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')) AS ordersMonth,(SELECT COUNT(*) FROM user_roles r WHERE r.tenant_id=t.id) AS users,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='role_limits') AS limits,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
+        (SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.status<>'cancelled' AND o.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)) AS orders30,(SELECT COUNT(*) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0 AND o.status<>'cancelled' AND o.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')) AS ordersMonth,(SELECT COUNT(*) FROM user_roles r WHERE r.tenant_id=t.id) AS users,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='role_limits') AS limits,(SELECT MAX(o.created_at) FROM orders o WHERE o.tenant_id=t.id AND o.is_demo=0) AS lastOrder
         FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id=t.id LEFT JOIN accounts a ON a.id=(SELECT r.user_id FROM user_roles r WHERE r.tenant_id=t.id AND r.role='owner' LIMIT 1) ORDER BY t.created_at DESC LIMIT 2000`),
       rows<Omit<LeadRow, 'createdAt'> & { createdAt: Date }>(db, 'SELECT id,kind,name,contact,restaurant,country,message,status,created_at AS createdAt FROM leads ORDER BY created_at DESC LIMIT 200'),
       rows<Omit<PendingRow, 'createdAt' | 'proofAt' | 'items'> & { createdAt: Date; proofAt: Date | null; payload: unknown; brand: string | null; country: string; owned: string | null }>(db, `/*all-tenants*/ SELECT p.reference,p.concept,p.amount,p.method,p.created_at AS createdAt,p.payload,p.review,p.review_note AS note,p.proof_via AS via,p.proof_at AS proofAt,t.name AS restaurant,t.slug,t.country,${CONTACT},(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS owned FROM payments p JOIN tenants t ON t.id=p.tenant_id ${OWNER} WHERE p.status='pending' AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY) ORDER BY p.created_at DESC LIMIT 200`),
@@ -129,7 +129,7 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
     const restaurants: RestaurantRow[] = list.map(({ service, modules, extra, limits, ...r }) => {
       const sv = normalizeService(parse(service));
       const paying = !r.demo && sv.state === 'active';
-      return { ...r, demo: !!r.demo, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30), ordersMonth: Number(r.ordersMonth), users: Number(r.users), usersMax: (() => { const l = normalizeLimits(parse(limits)); return LIMITED_ROLES.reduce((s, k) => s + l[k], 0); })(),
+      return { ...r, demo: !!r.demo, test: !!r.test, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30), ordersMonth: Number(r.ordersMonth), users: Number(r.users), usersMax: (() => { const l = normalizeLimits(parse(limits)); return LIMITED_ROLES.reduce((s, k) => s + l[k], 0); })(),
         state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
     });
     return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map(({ payload, brand, country: c, owned, ...p }): PendingRow => ({ ...p, items: payItems(payload, parse(owned) as Parameters<typeof payItems>[1], pricing), phone: phoneOf({ phone: p.phone, brand, country: c }), amount: Number(p.amount), createdAt: iso(p.createdAt), proofAt: p.proofAt ? iso(p.proofAt) : null })) };

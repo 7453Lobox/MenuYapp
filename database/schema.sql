@@ -318,3 +318,12 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_paid_at DATETIME(3) NULL, ADD
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS review VARCHAR(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS review_note VARCHAR(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS proof_via VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS proof_at DATETIME(3) NULL;
 CREATE TABLE IF NOT EXISTS payment_proofs (tenant_id INT UNSIGNED NOT NULL, payment_id CHAR(36) NOT NULL PRIMARY KEY, type VARCHAR(20) NOT NULL, bytes MEDIUMBLOB NOT NULL, created_at DATETIME NOT NULL, INDEX idx_proof_at (created_at), INDEX (tenant_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Anular un pago mal registrado o devolver dinero. La fila nunca se borra: conserva su número, el motivo y quién lo hizo. `undo_json` guarda cómo estaba el servicio antes del pago.
+ALTER TABLE payments MODIFY status ENUM('pending','paid','failed','voided','refunded') NOT NULL DEFAULT 'pending';
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS refunded INT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS reversed_at DATETIME(3) NULL, ADD COLUMN IF NOT EXISTS reversed_by CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL,
+  ADD COLUMN IF NOT EXISTS reverse_note VARCHAR(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS refund_via VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS refund_ref VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS undo_json TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+-- Datos de prueba del Súper Admin: se reconocen por esta marca y se borran sin tocar nada real.
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;

@@ -37,6 +37,10 @@ Digital Esencial $1.150.000/año · Pro $2.150.000/año + $70.000/mes (solo men�
 `ai.server.ts` y `ai.ts`: leer la carta de una foto o PDF, traducir, describir y recomendar platos. Apagada sin `ANTHROPIC_API_KEY`. Tope mensual `AI_MONTHLY_LIMIT` y 15 % por restaurante.
 
 ## Súper Admin, bitácora y visitas
+- **Temas**: Marca, Oscuro y Claro (`my:super:look`); los colores están arriba en `super.css`, en `html[data-theme=…]:has(.pf)`. No escribir colores fijos en las secciones: usar las variables (`--t-ok`, `--t-bad`, `--su-bar`…). La portada es `super/Board.tsx` con datos de `board.server.ts`; cada plan, medio de pago y país conserva su color.
+- **Anular pago / Devolver dinero** (`payment-reverse.*`): la fila nunca se borra. `undo_json` guarda cómo estaba el servicio antes de cada pago; quien aplique un pago en un sitio nuevo debe guardarlo con `snapshot()`. Todo ingreso se suma como `amount-refunded` con `status='paid'`.
+- **Datos de prueba** (`platform-test.server.ts`): marcados con `is_test` en `tenants`, `leads` y `visits`. «Empezar en cero» pide contraseña, segundo paso si está activo, frase y una copia de las últimas 24 horas. Una tabla nueva con trabajo de los restaurantes va en `WORK`. Su prueba solo corre con `TEST_ZERO_URL` y una base que termine en `_zero`.
+- **Pedidos cancelados**: no suman en ventas; usar `counted()` de `dashboard.ts`.
 Las pestañas viven en `src/components/admin/super/`; los datos salen de `src/lib/control.ts` y `control.server.ts`. Los filtros van en la dirección (`useFilter`) y los comparten el mapa y la bitácora. Todo cambio importante llama a `audit(...)` con `changes` (antes y después). Cada registro va sellado con el anterior usando `FE_SECRET_KEY`: si se cambia esa clave, la bitácora aparece como alterada. Las visitas se cuentan sin cookies; la IP se guarda 30 días y se borra sola (`VISIT_IP_DAYS`, dicho también en la política de privacidad). El iPhone no dice su modelo exacto: se muestra el grupo por tamaño de pantalla. "Antes y después" solo usa datos anotados o medidos, nunca inventados.
 
 ## Comisiones, reportes y copias

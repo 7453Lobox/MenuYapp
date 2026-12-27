@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { country } from "@/lib/country";
 import type { GrowthRow } from "@/lib/control";
 import { cop, editMoney, money, parseMoney } from "@/lib/money";
+import { Board } from "./Board";
 import { BackupState } from "./Platform";
-import { Card, Change, Columns, date, fail, Loading, num, shortDay, Stats, TZ, useAsk, useControl, useFilter, usePlatform } from "./shared";
+import { Card, Change, Columns, date, fail, Loading, num, Stats, TZ, useAsk, useControl, useFilter, usePlatform } from "./shared";
 
 const SOURCE = { dato: "Dato del restaurante", inicio: "Contra su primer mes aquí", falta: "Falta anotar el antes", pronto: "Aún es pronto para comparar" } as const;
 const HOW = ["Teléfono y WhatsApp a mano", "Apps de domicilios", "Solo en el local", "Otro menú digital", "Es un negocio nuevo"];
@@ -14,11 +15,11 @@ const month = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("es
 const cur = (r: GrowthRow) => country(r.country).currency;
 export function Dashboard() {
   const q = useAsk("dashboard", { action: "dashboard", tz: TZ }, { refetchInterval: 60_000 }), sys = useAsk("system", { action: "system" }, { refetchInterval: 300_000 }), live = useAsk("live", { action: "live" }, { refetchInterval: 5000 }), rest = usePlatform().data?.restaurants ?? [], { go } = useFilter(), d = q.data;
-  if (!d) return <Loading error={q.isError} />;
+  const top = <Board extra={sys.data && <BackupState b={sys.data.backup} />} />;
+  if (!d) return <>{top}<Loading error={q.isError} /></>;
   const measured = d.growth.filter((g) => g.compare.orders != null), up = measured.filter((g) => g.compare.orders! > 0).length, sorted = measured.map((g) => g.compare.orders!).sort((a, b) => a - b), mid = sorted.length ? sorted[Math.floor(sorted.length / 2)]! : null, missing = d.growth.filter((g) => g.compare.source === "falta").length;
-  const f = d.funnel, steps: [string, number][] = [["Visitaron la web", f.visitors], ["Pidieron información", f.leads], ["Crearon su menú", f.signups], ["Clientes con plan activo", f.active]], top = Math.max(1, ...steps.map((x) => x[1]));
   return <>
-    {sys.data && <BackupState b={sys.data.backup} />}
+    {top}
     <Stats list={[{ n: num(d.orders30), label: "pedidos en 30 días", note: <Change now={d.orders30} was={d.ordersPrev} /> }, { n: num(d.states.active), label: "restaurantes con plan", note: `${d.states.trial} en prueba · ${d.states.suspended} suspendidos`, onClick: () => go({ tab: "restaurantes" }) }, { n: cop(rest.filter((r) => !r.demo).reduce((s, r) => s + r.monthly, 0)), label: "ingreso mensual por planes" },
       { n: num(live.data?.restaurants.length ?? 0), label: "restaurantes conectados ahora", onClick: () => go({ tab: "mapa", ver: "restaurantes" }) }, { n: num(live.data?.total ?? 0), label: "personas viendo ahora", onClick: () => go({ tab: "mapa", ver: "ahora" }) }]} />
     <Card title="Antes y después de MenuYApp" note="Un mes de cada restaurante antes de trabajar con nosotros, frente a sus últimos 30 días.">
@@ -26,9 +27,8 @@ export function Dashboard() {
       {missing > 0 && <p className="su-hint"><NotebookPen size={18} /> A {missing} {missing === 1 ? "restaurante le" : "restaurantes les"} falta el dato de antes. Pregúntale al dueño cuántos pedidos recibía al mes y anótalo: sin eso no se puede comparar.</p>}
       {!d.growth.length ? <p className="su-none">Cuando tengas restaurantes, aquí verás cuánto crece cada uno.</p> : <><p className="su-legend"><i className="was" /> Antes <i className="now" /> Ahora</p><ul className="su-growth">{d.growth.map((g) => <Growth key={g.slug} g={g} />)}</ul></>}
     </Card>
-    <div className="su-two"><Card title="Pedidos por día" note="Todos los restaurantes, últimos 30 días."><Columns unit="pedidos" data={d.days.map((x) => ({ label: shortDay(x.day), n: x.n }))} />{d.sales.length > 0 && <p className="su-hint">Vendido por los restaurantes: <b>{d.sales.map((s) => money(s.n, s.currency as Parameters<typeof money>[1])).join(" · ")}</b></p>}</Card>
-      <Card title="Del visitante al cliente" note="Últimos 30 días. Los clientes activos son el total de hoy."><ul className="su-funnel">{steps.map(([l, n]) => <li key={l}><span>{l}</span><b>{num(n)}</b><i aria-hidden><u style={{ width: `${(n / top) * 100}%` }} /></i></li>)}</ul></Card></div>
-    <div className="su-two"><Card title="Restaurantes nuevos por mes"><Columns unit="restaurantes" height={120} data={d.months.map((x) => ({ label: month(x.m), n: x.signups }))} /></Card><Card title="Dinero recibido por mes" note="Pagos confirmados, en pesos colombianos."><Columns unit="" height={120} show={cop} data={d.months.map((x) => ({ label: month(x.m), n: x.paid }))} /></Card></div>
+    <div className="su-two"><Card title="Dinero recibido por mes" note="Pagos confirmados sin lo devuelto, en pesos colombianos."><Columns unit="" height={120} show={cop} data={d.months.map((x) => ({ label: month(x.m), n: x.paid }))} /></Card>
+      <Card title="Lo que vendieron los restaurantes" note="Últimos 30 días, sin los pedidos cancelados. Cada país en su moneda.">{d.sales.length ? <ul className="ts-now">{d.sales.map((s) => <li key={s.currency}><b>{money(s.n, s.currency as Parameters<typeof money>[1])}</b>{s.currency}</li>)}</ul> : <p className="su-none">Todavía no hay ventas.</p>}</Card></div>
   </>;
 }
 function Pair({ label, was, now, change, show }: { label: string; was: number | undefined; now: number; change: number | null; show: (n: number) => string }) {

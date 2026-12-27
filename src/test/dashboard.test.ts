@@ -9,10 +9,13 @@ const order = (status: DashboardOrder["status"], total: number): DashboardOrder 
 });
 
 describe("Dashboard", () => {
-  it("cuenta en ventas todos los enviados, incluso cancelados", () => {
+  it("los cancelados no suman en ventas, pero siguen a la vista", () => {
     const stats = summarizeOrders([order("pending", 26000), order("confirmed", 26000), order("cancelled", 26000)], [dish]);
-    expect(stats.orders).toBe(3);
-    expect(stats.sales).toBe(78000);
+    expect(stats.orders).toBe(2);
+    expect(stats.sales).toBe(52000);
+    expect(stats.totalUnits).toBe(2);
+    expect(stats.payment["Nequi"]).toEqual({ count: 2, amount: 52000 });
+    expect(stats.recent).toHaveLength(3);
     expect(stats.ticket).toBe(26000);
     expect(stats.cancelled).toBe(1);
   });

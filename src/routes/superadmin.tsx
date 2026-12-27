@@ -14,12 +14,14 @@ import { Commissions } from "@/components/admin/super/Commissions";
 import { Reports } from "@/components/admin/super/Reports";
 import { REPORTS, type ReportId } from "@/lib/reports";
 import { Security, Users } from "@/components/admin/super/People";
-import { Modules, Payments, System } from "@/components/admin/super/Platform";
+import { Payments } from "@/components/admin/super/History";
+import { Modules, System } from "@/components/admin/super/Platform";
 import { SUPER_TABS, SuperFrame, type SuperTab } from "@/components/admin/super/Frame";
 import { Pending } from "@/components/admin/super/Pending";
 import { Restaurants } from "@/components/admin/super/Restaurants";
 import { date, PLATFORM, usePlatform } from "@/components/admin/super/shared";
 import { filterSchema } from "@/lib/control";
+import { TestData } from "@/components/admin/super/TestData";
 import { country } from "@/lib/country";
 import { platformAdmin, type LeadRow } from "@/lib/platform.functions";
 import css from "@/super.css?url";
@@ -41,7 +43,7 @@ function Body() {
   const { ref } = Route.useSearch(), at = useAt(), q = usePlatform();
   const wait = !q.data && (["restaurantes", "interesados", "pagos"] as SuperTab[]).includes(at);
   return wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "reportes" ? <Reports /> : at === "comisiones" ? <Commissions /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
-          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : <System />;
+          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : at === "pruebas" ? <TestData /> : <System />;
 }
 
 const KIND: Record<string, string> = { llave: "Llave en Mano", multi: "Multi-Sedes", ar: "3D y Realidad Aumentada", carta: "Envió su carta", duda: "Pregunta" };

@@ -70,7 +70,7 @@ const parse = (v: string | null): Record<string, unknown> => { try { return v ? 
 export const phoneOf = (c: { phone: string; brand: string | null; country: string }) => { const v = fullPhone(c.phone || String(parse(c.brand)['whatsapp'] ?? ''), country(c.country).code); return /^\d{10,15}$/.test(v) ? v : ''; };
 export const CONTACT = `COALESCE(a.display_name,'') AS name,COALESCE(a.email,'') AS email,COALESCE(a.phone,'') AS phone,(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='brand') AS brand`;
 export const OWNER = "LEFT JOIN accounts a ON a.id=(SELECT r.user_id FROM user_roles r WHERE r.tenant_id=t.id AND r.role='owner' LIMIT 1)";
-async function contact(reference: string) {
+export async function contact(reference: string) {
   const [c] = await rows<Contact>(database(), `/*all-tenants*/ SELECT t.id AS tenant,t.name AS restaurant,t.country,p.concept,p.amount,p.method,p.invoice_no AS no,COALESCE(s.plan,'pro') AS plan,${CONTACT},(SELECT value FROM site_settings x WHERE x.tenant_id=t.id AND x.\`key\`='modules') AS modules
     FROM payments p JOIN tenants t ON t.id=p.tenant_id LEFT JOIN subscriptions s ON s.tenant_id=t.id ${OWNER} WHERE p.reference=?`, [reference]);
   return c ? { ...c, amount: Number(c.amount), no: Number(c.no) } : null;
@@ -84,7 +84,7 @@ export async function saveThanks(t: Thanks) {
   await audit('payment.thanks');
 }
 export type Sent = { restaurant: string; text: string; wa: string; email: string; mail: 'sent' | 'off' | 'failed' };
-async function send(c: Contact, m: { subject: string; text: string }): Promise<Sent> {
+export async function send(c: Contact, m: { subject: string; text: string }): Promise<Sent> {
   const { mailReady, sendMail } = await import('./mail.server'), phone = phoneOf(c);
   let mail: Sent['mail'] = 'off';
   if (mailReady() && c.email) mail = await sendMail(c.email, m.subject, m.text) ? 'sent' : 'failed';

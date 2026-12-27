@@ -17,7 +17,7 @@ type Input = Manage;
 const METHODS = { transferencia: "Transferencia", efectivo: "Efectivo", breb: "Bre-B", nequi: "Nequi", bancolombia: "Bancolombia", daviplata: "Daviplata" } as const;
 type Method = keyof typeof METHODS;
 type Kind = "month" | "semester" | "year" | "annual";
-const PAY_STATUS: Record<string, string> = { paid: "Pagado", pending: "Pendiente", failed: "Rechazado" };
+const PAY_STATUS: Record<string, string> = { paid: "Pagado", pending: "Pendiente", failed: "Rechazado", voided: "Anulado", refunded: "Devuelto" };
 
 /** SuperAdmin: trial, dates, payments, suspension, maintenance and closing of this restaurant. */
 export function ServicePanel({ onBack }: { onBack: () => void }) {

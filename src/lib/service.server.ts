@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
 import { annualPrice, addMonths, extendPaidUntil, modulesMonthly, monthlyAmount, normalizeMode, periodDiscount, PERIODS, planLabel, type PeriodKind } from './billing';
-import { normalizePayment, normalizeSub, readPricing } from './billing.server';
+import { normalizePayment, normalizeSub, readPricing, snapshot } from './billing.server';
 import type { Payment, Subscription } from './billing.types';
 import { database, rows } from './db.server';
 import { freePeriod, livePromos, paymentConcept, promoBenefit, promoPrice } from './promos';
@@ -50,7 +50,7 @@ export async function overview() {
   const [raw] = await rows<Subscription>(db, SUB);
   if (!raw) throw new Error('No hay una suscripción registrada');
   const sub = normalizeSub(raw);
-  const payments = await rows<Payment>(db, 'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 6');
+  const payments = await rows<Payment>(db, 'SELECT id,reference,invoice_no,concept,months,amount,method,status,created_at,paid_at,period_start,period_end,refunded FROM payments WHERE tenant_id={T} ORDER BY created_at DESC LIMIT 6');
   return { service: await readService(db), sub, ...(await quotes(db, sub)), payments: payments.map(normalizePayment) };
 }
 
@@ -87,8 +87,8 @@ export async function manage(actor: { id: string; password_hash: string | null }
         if (d.promo && promo?.id !== d.promo) throw new Error('Esa promoción ya no está disponible. Revisa el valor y confirma de nuevo.');
         const amount = promo?.amount ?? q.amount;
         if (amount !== d.amount) throw new Error('El valor cambió. Revísalo y confirma de nuevo.');
-        await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,paid_at,period_start,period_end,notify_status,promo_id) VALUES ({T},?,?,?,?,?,?,'paid',?,UTC_TIMESTAMP(3),?,?,'manual',?)",
-          [randomUUID(), reference, promo?.concept ?? q.concept, q.months, amount, d.method, actor.id, q.from, q.to, promo?.id ?? null]);
+        await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,paid_at,period_start,period_end,notify_status,promo_id,undo_json) VALUES ({T},?,?,?,?,?,?,'paid',?,UTC_TIMESTAMP(3),?,?,'manual',?,?)",
+          [randomUUID(), reference, promo?.concept ?? q.concept, q.months, amount, d.method, actor.id, q.from, q.to, promo?.id ?? null, await snapshot(conn, sub)]);
         // Digital Esencial has no monthly fee: its yearly payment moves both dates.
         if (d.kind !== 'annual') await conn.execute('UPDATE subscriptions SET paid_until=?,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T}', [q.to]);
         else await conn.execute(`UPDATE subscriptions SET cycle_end=?${sub.plan === 'esencial' ? ',paid_until=?' : ''},updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T}`, sub.plan === 'esencial' ? [q.to, q.to] : [q.to]);
@@ -103,8 +103,8 @@ export async function manage(actor: { id: string; password_hash: string | null }
         const q = (await quotes(conn, sub)).free.find((x) => x.id === d.id);
         if (!q) throw new Error('Esa promoción ya no está disponible para este plan');
         if (q.to !== d.to) throw new Error('Las fechas cambiaron. Revísalas y confirma de nuevo.');
-        await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,paid_at,period_start,period_end,notify_status,promo_id) VALUES ({T},?,?,?,?,0,'promocion','paid',?,UTC_TIMESTAMP(3),?,?,'manual',?)",
-          [randomUUID(), reference, `${q.name} · ${q.benefit}`, q.months, actor.id, q.from, q.to, q.id]);
+        await conn.execute("INSERT INTO payments(tenant_id,id,reference,concept,months,amount,method,status,created_by,paid_at,period_start,period_end,notify_status,promo_id,undo_json) VALUES ({T},?,?,?,?,0,'promocion','paid',?,UTC_TIMESTAMP(3),?,?,'manual',?,?)",
+          [randomUUID(), reference, `${q.name} · ${q.benefit}`, q.months, actor.id, q.from, q.to, q.id, await snapshot(conn, sub)]);
         await conn.execute('UPDATE subscriptions SET paid_until=?,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T}', [q.to]);
         next = { ...s, state: 'active', since: s.state === 'active' ? s.since : now, trialEnds: '', reason: '', action: '', until: '' };
         break;

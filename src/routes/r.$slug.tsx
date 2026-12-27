@@ -30,7 +30,7 @@ export const Route = createFileRoute("/r/$slug")({
         { name: "author", content: b.name },
         { name: "theme-color", content: T.vars.primary },
         // Invented restaurants must not compete with real ones in search engines.
-        ...(site.tenant.demo ? [{ name: "robots", content: "noindex, follow" }] : []),
+        ...(site.tenant.demo || site.tenant.test ? [{ name: "robots", content: "noindex, follow" }] : []),
       ],
       links: [{ rel: "stylesheet", href: css }, { rel: "icon", href: b.logo || "/favicon.svg" }],
     };

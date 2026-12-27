@@ -17,8 +17,15 @@ export async function sha256Hex(value: string) {
 export const dateOnly = (v: string | Date) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 export const dateTime = (v: string | Date) => v instanceof Date ? v.toISOString() : new Date(String(v).includes('T') ? String(v) : `${String(v).replace(' ', 'T')}Z`).toISOString();
 export const normalizeSub = (s: Subscription): Subscription => ({...s, started_at:dateOnly(s.started_at), paid_until:dateOnly(s.paid_until), cycle_end:dateOnly(s.cycle_end)});
-export const normalizePayment = (p: Payment): Payment => ({...p, amount:Number(p.amount), months:Number(p.months), invoice_no:Number(p.invoice_no), created_at:dateTime(p.created_at), paid_at:p.paid_at ? dateTime(p.paid_at) : null, period_start:p.period_start ? dateOnly(p.period_start) : null, period_end:p.period_end ? dateOnly(p.period_end) : null});
+export const normalizePayment = (p: Payment): Payment => ({...p, amount:Number(p.amount), refunded:Number(p.refunded ?? 0), reverse_note:p.reverse_note ?? '', reversed_at:p.reversed_at ? dateTime(p.reversed_at) : null, months:Number(p.months), invoice_no:Number(p.invoice_no), created_at:dateTime(p.created_at), paid_at:p.paid_at ? dateTime(p.paid_at) : null, period_start:p.period_start ? dateOnly(p.period_start) : null, period_end:p.period_end ? dateOnly(p.period_end) : null});
 
+/** How the service was before a payment, so that voiding it leaves everything as it was. */
+export type Undo = { plan: string; mode: string; extra: number; bonus: boolean; started: string; paid: string; cycle: string; modules: Partial<Modules>; service: import('./service').Service };
+export async function snapshot(conn: Parameters<typeof rows>[0], s: Subscription): Promise<string> {
+  const list = await rows<{ key: string; value: string | null }>(conn, "SELECT `key`,value FROM site_settings WHERE tenant_id={T} AND `key` IN ('modules','service')"), get = (k: string): unknown => { try { return JSON.parse(list.find((x) => x.key === k)?.value ?? 'null'); } catch { return null; } };
+  const { normalizeService } = await import('./service');
+  return JSON.stringify({ plan: s.plan, mode: s.site_mode ?? 'full', extra: Number(s.extra_branches ?? 0), bonus: !!s.landing_bonus, started: s.started_at, paid: s.paid_until, cycle: s.cycle_end, modules: (get('modules') ?? {}) as Partial<Modules>, service: normalizeService(get('service')) } satisfies Undo);
+}
 /** What a payment gives once it is confirmed, besides months: a plan and its modules, or modules added in the middle of a month. */
 export type Payload = { plan?: { plan: PlanId; mode: SiteMode; extraBranches: number }; modules?: Modules };
 /** What a payment waiting for confirmation will switch on, in words. A plan lists everything; modules only the new ones. */
@@ -51,7 +58,7 @@ async function applyHere(reference: string, automatic?: { amountInCents: number;
       await conn.rollback(); return false;
     }
     const sub = normalizeSub(raw), payload = (typeof p.payload === 'string' ? JSON.parse(p.payload) : p.payload ?? {}) as Payload;
-    const { today, normalizeService } = await import('./service');
+    const undo = await snapshot(conn, sub), { today, normalizeService } = await import('./service');
     const now = today();
     let from = now, until = now;
     if (payload.plan) {
@@ -71,7 +78,7 @@ async function applyHere(reference: string, automatic?: { amountInCents: number;
     if (service.state !== 'closed' && service.state !== 'active' && (payload.plan || Number(p.months) > 0)) {
       await conn.execute(put, ['service', JSON.stringify({ ...service, state: 'active', since: now, trialEnds: '', reason: '', action: '', until: '' })]);
     }
-    await conn.execute("UPDATE payments SET status='paid',review='',review_note='',paid_at=UTC_TIMESTAMP(3),period_start=?,period_end=? WHERE tenant_id={T} AND id=?", [from, until, p.id]);
+    await conn.execute("UPDATE payments SET status='paid',review='',review_note='',paid_at=UTC_TIMESTAMP(3),period_start=?,period_end=?,undo_json=? WHERE tenant_id={T} AND id=?", [from, until, undo, p.id]);
     await conn.commit(); return true;
   } catch(e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }

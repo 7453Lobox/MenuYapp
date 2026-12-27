@@ -54,6 +54,7 @@ async function invoicePdf(p: any, planName: string, client: string, provider: st
   ];
   rows.forEach(([k, v], i) => { doc.text(`${k}:`, 20, 45 + i * 9); doc.text(v, 70, 45 + i * 9); });
   doc.setFontSize(16); doc.text(`Total: ${fmt(p.amount)} COP`, 20, 140);
+  if (p.refunded) { doc.setFontSize(11); doc.text(`Devuelto: ${fmt(p.refunded)} COP. Neto: ${fmt(p.amount - p.refunded)} COP`, 20, 148); }
   doc.setFontSize(9); doc.text("Comprobante interno. No constituye factura electrónica tributaria.", 20, 155);
   doc.save(`comprobante-${String(p.invoice_no).padStart(5, "0")}.pdf`);
 }
@@ -213,11 +214,11 @@ export function PaymentsPanel() {
                   <td className="px-4 py-3">{p.period_start && p.period_end ? `${shortNoYear(p.period_start)} – ${shortDate(p.period_end)}` : "—"}</td>
                   <td className="px-4 py-3"><span className="flex items-center gap-3">{LOGO[p.method] && <img src={LOGO[p.method]!.url} alt="" className="h-7 w-7 rounded-full object-cover" />}{METHOD[p.method] ?? p.method}</span></td>
                   <td className="px-4 py-3">{p.reference}</td>
-                  <td className="px-4 py-3 font-semibold">{fmt(p.amount)}</td>
+                  <td className="px-4 py-3 font-semibold"><span className={p.status === "voided" || p.status === "refunded" ? "line-through opacity-60" : ""}>{fmt(p.amount)}</span>{p.refunded > 0 && <small className="block font-normal text-muted-foreground">Te devolvimos {fmt(p.refunded)}</small>}</td>
                   <td className="px-4 py-3">
                     {p.status === "paid"
                       ? <button className="inline-flex items-center gap-2 rounded-md border border-[color-mix(in_oklab,var(--foreground)_25%,transparent)] px-3 py-1.5 text-sm transition hover:border-primary" onClick={() => invoicePdf(p, label, brandName, provider.name)}><FileText size={16} strokeWidth={1.5} />Descargar PDF</button>
-                      : p.status === "failed" ? <span className="text-muted-foreground">{p.review === "cancelled" ? "Cancelado" : "No confirmado"}</span> : <span className="flex flex-col gap-2 text-muted-foreground">{p.method === "wompi" ? "Esperando a Wompi" : "En revisión"}{q.data?.developer && p.method !== "wompi" && <button disabled={confirmation.isPending} className="btn-ghost text-sm" onClick={() => confirmation.mutate(p.reference)}>Confirmar transferencia</button>}</span>}
+                      : p.status === "voided" || p.status === "refunded" ? <span className="text-muted-foreground">{p.status === "voided" ? "Anulado" : "Devuelto"}{p.reverse_note && <small className="block">{p.reverse_note}</small>}</span> : p.status === "failed" ? <span className="text-muted-foreground">{p.review === "cancelled" ? "Cancelado" : "No confirmado"}</span> : <span className="flex flex-col gap-2 text-muted-foreground">{p.method === "wompi" ? "Esperando a Wompi" : "En revisión"}{q.data?.developer && p.method !== "wompi" && <button disabled={confirmation.isPending} className="btn-ghost text-sm" onClick={() => confirmation.mutate(p.reference)}>Confirmar transferencia</button>}</span>}
                   </td>
                 </tr>
               ))}

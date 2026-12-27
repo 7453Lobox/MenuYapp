@@ -4,6 +4,11 @@ import { safeErrors } from './access.functions';
 import { MAX_DISH, MAX_PERCENT } from './commission';
 import { REPORTS, type ReportId } from './reports';
 
+/** Typed by hand before erasing what real restaurants did. */
+export const ZERO_PHRASE = 'EMPEZAR EN CERO';
+export const BOARD_PERIODS = ['today', 'week', 'month', 'year'] as const;
+export type BoardPeriod = (typeof BOARD_PERIODS)[number];
+
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Revisa las fechas');
 /** The same filters for the map and the log: what is chosen in one is seen in the other. */
 export const filterSchema = z.object({
@@ -25,7 +30,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('live') }),
   z.object({ action: z.literal('traffic'), f: filterSchema }), z.object({ action: z.literal('team'), f: filterSchema }),
   z.object({ action: z.literal('log'), f: filterSchema }), z.object({ action: z.literal('visits'), f: filterSchema }), z.object({ action: z.literal('export'), what: z.enum(['log', 'visits']), f: filterSchema }), z.object({ action: z.literal('verify') }),
-  z.object({ action: z.literal('dashboard'), tz: filterSchema.shape.tz }),
+  z.object({ action: z.literal('dashboard'), tz: filterSchema.shape.tz }), z.object({ action: z.literal('board'), tz: filterSchema.shape.tz, period: z.enum(BOARD_PERIODS) }),
   z.object({ action: z.literal('baseline'), slug: z.string().max(40), orders: z.number().int().min(0, 'Escribe los pedidos al mes').max(1_000_000), ticket: z.number().min(0).max(100_000_000), commission: z.number().min(0).max(60, 'La comisión va de 0 a 60 %'), how: z.string().trim().max(60) }),
   z.object({ action: z.literal('users') }), z.object({ action: z.literal('block'), id: z.string().uuid(), on: z.boolean() }), z.object({ action: z.literal('signOut'), id: z.string().uuid() }),
   z.object({ action: z.literal('security') }), z.object({ action: z.literal('closeSession'), key: z.string().regex(/^[a-f0-9]{16}$/) }),
@@ -34,6 +39,8 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('commission') }), z.object({ action: z.literal('commissionRule'), rule: ruleSchema }), z.object({ action: z.literal('commissionSet'), slug: z.string().max(40), on: z.boolean(), rule: ruleSchema }),
   z.object({ action: z.literal('commissionAll'), on: z.boolean() }), z.object({ action: z.literal('commissionCut'), id: z.string().uuid(), status: z.enum(['pending', 'paid', 'waived']) }), z.object({ action: z.literal('commissionDetail'), slug: z.string().max(40), cut: z.union([z.string().uuid(), z.literal('')]) }),
   z.object({ action: z.literal('payments') }), z.object({ action: z.literal('modules') }), z.object({ action: z.literal('setModule'), slug: z.string().max(40), key: z.enum(['caja', 'cocina', 'mesero', 'domicilios', 'facturacion', 'ar', 'pagos']), on: z.boolean() }), z.object({ action: z.literal('system') }),
+  z.object({ action: z.literal('testStatus') }), z.object({ action: z.literal('testSeed') }), z.object({ action: z.literal('testClear') }),
+  z.object({ action: z.literal('testZero'), password: z.string().min(1, 'Escribe tu contraseña').max(72), code: z.string().max(12).default(''), phrase: z.literal(ZERO_PHRASE, { message: `Escribe ${ZERO_PHRASE}` }), what: z.object({ orders: z.boolean(), payments: z.boolean(), visits: z.boolean(), slugs: z.array(z.string().max(40).regex(/^[a-z0-9-]+$/)).max(2000) }) }),
 ]);
 export type ControlInput = z.input<typeof input>;
 /** SuperAdmin only: dashboard, live map, log, people, security and state of the platform. */
@@ -49,6 +56,7 @@ export const control = createServerFn({ method: 'POST' }).middleware([safeErrors
     case 'visits': return { kind: 'visits' as const, ...(await m.visits(data.f)) };
     case 'export': return { kind: 'export' as const, csv: await m.exportCsv(data.what, data.f) };
     case 'verify': return { kind: 'verify' as const, ...(await m.verifyLog()) };
+    case 'board': return { kind: 'board' as const, ...(await (await import('./board.server')).board(data.tz, data.period)) };
     case 'dashboard': return { kind: 'dashboard' as const, ...(await m.dashboard(data.tz)) };
     case 'baseline': await m.setBaseline(data); return { kind: 'ok' as const };
     case 'users': return { kind: 'users' as const, users: await m.users() };
@@ -69,6 +77,10 @@ export const control = createServerFn({ method: 'POST' }).middleware([safeErrors
     case 'payments': return { kind: 'payments' as const, payments: await m.payments() };
     case 'modules': return { kind: 'modules' as const, list: await m.modules() };
     case 'setModule': await m.setModule(data.slug, data.key, data.on); return { kind: 'modules' as const, list: await m.modules() };
+    case 'testStatus': return { kind: 'test' as const, ...(await (await import('./platform-test.server')).status(actor.id)) };
+    case 'testSeed': { const k = await import('./platform-test.server'); await k.seed(actor.id); return { kind: 'test' as const, ...(await k.status(actor.id)) }; }
+    case 'testClear': { const k = await import('./platform-test.server'); await k.clear(actor.id); return { kind: 'test' as const, ...(await k.status(actor.id)) }; }
+    case 'testZero': { const k = await import('./platform-test.server'); await k.zero(actor, data); return { kind: 'test' as const, ...(await k.status(actor.id)) }; }
     case 'system': return { kind: 'system' as const, ...(await m.system()) };
   }
 });
