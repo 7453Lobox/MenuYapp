@@ -13,19 +13,22 @@ import { country, CURRENCIES } from "@/lib/country";
 import { useTenant } from "@/lib/site-context";
 import { dayIn } from "@/lib/zone";
 import { timeZone } from "@/lib/money";
-import { BACKUP, useStaffLive } from "@/components/admin/pos/shared";
+import { SalesBoard } from "@/components/admin/SalesBoard";
+import { BACKUP, usePosCall, useStaffLive } from "@/components/admin/pos/shared";
 import { getDashboardOrders, setOrderStatus } from "@/lib/dashboard.functions";
 import {
   DELIVERY_LABEL, QUADRANT_ADVICE, QUADRANT_LABEL, STATUS_LABEL,
-  dashboardDishes, menuEngineering, periodRange, summarizeOrders,
+  dashboardDishes, menuEngineering, periodRange, previousRange, summarizeOrders,
   type DashboardOrder, type EngineeringItem, type HourStat, type ItemStat,
   type OrderStatus, type Period, type Quadrant,
 } from "@/lib/dashboard";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 
 const PERIODS: { id: Period; label: string }[] = [
-  { id: "today", label: "Hoy" }, { id: "week", label: "Esta semana" }, { id: "month", label: "Este mes" }, { id: "custom", label: "Personalizado" },
+  { id: "today", label: "Hoy" }, { id: "week", label: "Esta semana" }, { id: "month", label: "Este mes" }, { id: "custom", label: "Elegir fechas" },
 ];
+const TITLE: Record<Period, string> = { today: "Ventas de hoy", week: "Ventas de esta semana", month: "Ventas de este mes", custom: "Ventas por fechas" };
+const longDay = (day: string) => { const t = new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)); return t[0]!.toUpperCase() + t.slice(1); };
 const QUADRANTS: Quadrant[] = ["star", "horse", "puzzle", "dog"];
 const money = (n: number) => fmt(Math.round(n));
 const shortDay = (day: string) => new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
@@ -45,16 +48,6 @@ function Panel({ title, subtitle, icon, children, className = "" }: { title: str
 
 function Empty({ children }: { children: ReactNode }) {
   return <div className="dash-empty"><BarChart3 size={25} /><p>{children}</p></div>;
-}
-
-function Kpi({ label, value, note, icon, featured = false }: { label: string; value: string; note: string; icon: ReactNode; featured?: boolean }) {
-  return (
-    <article className={`dash-kpi ${featured ? "featured" : ""}`}>
-      <div className="dash-kpi-top"><span>{label}</span>{icon}</div>
-      <strong>{value}</strong>
-      <small>{note}</small>
-    </article>
-  );
 }
 
 const short = (n: number) => { const d = CURRENCIES[local().currency].decimals; return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(n / 10 ** d); };
@@ -195,14 +188,14 @@ function Engineering({ stats, categories, onEditItem }: { stats: ItemStat[]; cat
   );
 }
 
-function OrderDetail({ order, close, update, busy }: { order: DashboardOrder; close: () => void; update: (status: OrderStatus) => void; busy: boolean }) {
+function OrderDetail({ order, close, update, deliver, busy }: { order: DashboardOrder; close: () => void; deliver: () => void; update: (status: OrderStatus) => void; busy: boolean }) {
   const dial = country(useTenant().country).dial;
   return (
     <div className="overlay" onClick={close} role="presentation">
       <section className="sheet" role="dialog" aria-modal="true" aria-label="Detalle del pedido" data-order-id={order.id} onClick={(e) => e.stopPropagation()}>
         <button className="sheet-x" onClick={close} aria-label="Cerrar"><XCircle size={18} /></button>
         <div className="sheet-body dash-order-detail">
-          <p className="sheet-cat">{orderTime(order.createdAt)}</p>
+          <p className="sheet-cat">{order.code ? `#${order.code}, ` : ""}{orderTime(order.createdAt)}</p>
           <h3 className="sheet-title">{order.customerName}</h3>
           <p className={`dash-status ${order.status}`}>{STATUS_LABEL[order.status]}</p>
           <div className="dash-order-meta">
@@ -224,7 +217,8 @@ function OrderDetail({ order, close, update, busy }: { order: DashboardOrder; cl
           {order.notes && <p><b>Notas:</b> {order.notes}</p>}
           <div className="dash-order-actions">
             {order.status !== "confirmed" && <button className="btn-fire" disabled={busy} onClick={() => update("confirmed")}><CheckCircle2 size={16} /> Confirmar</button>}
-            {order.status !== "pending" && <button className="btn-ghost" disabled={busy} onClick={() => update("pending")}><RefreshCw size={16} /> Volver a pendiente</button>}
+            {order.status === "confirmed" && !order.delivered && !order.demo && <button className="btn-fire" disabled={busy} onClick={deliver}><PackageCheck size={16} /> Marcar entregado</button>}
+            {order.status !== "pending" && !order.delivered && <button className="btn-ghost" disabled={busy} onClick={() => update("pending")}><RefreshCw size={16} /> Volver a pendiente</button>}
             {order.status !== "cancelled" && <button className="btn-ghost danger" disabled={busy} onClick={() => update("cancelled")}><XCircle size={16} /> Cancelar pedido</button>}
           </div>
         </div>
@@ -233,10 +227,10 @@ function OrderDetail({ order, close, update, busy }: { order: DashboardOrder; cl
   );
 }
 
-export function DashboardPanel({ items, categories, onEditItem, todayOnly = false }: { items: AdminItem[]; categories: AdminMenu["categories"]; onEditItem: ((itemId: string) => void) | undefined; todayOnly?: boolean | undefined }) {
+export function DashboardPanel({ items, categories, onEditItem, todayOnly = false, welcome }: { items: AdminItem[]; categories: AdminMenu["categories"]; onEditItem: ((itemId: string) => void) | undefined; todayOnly?: boolean | undefined; /** Shortcuts and the link of the menu: first while there are no sales, then under them. */ welcome?: ReactNode }) {
   const qc = useQueryClient();
   const fetchOrders = useServerFn(getDashboardOrders);
-  const changeStatus = useServerFn(setOrderStatus);
+  const changeStatus = useServerFn(setOrderStatus), call = usePosCall();
   const [period, setPeriod] = useState<Period>("today");
   const [today] = useState(() => dayIn());
   const [customFrom, setCustomFrom] = useState(today);
@@ -265,20 +259,23 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo actualizar"),
   });
-  const star = stats.top[0];
-  const mainChannel = (Object.entries(stats.delivery) as [keyof typeof stats.delivery, { count: number }][]).sort((a, b) => b[1].count - a[1].count)[0];
-  const coverage = stats.totalUnits ? Math.round((stats.knownUnits / stats.totalUnits) * 100) : 0;
+  // Same days one week or month before. Cashiers only see today, so for them there is nothing to compare.
+  const back = todayOnly ? null : previousRange(period, today);
+  const old = useQuery({ queryKey: ["dashboard-before", back?.from, back?.to], queryFn: () => fetchOrders({ data: back! }), enabled: !!back, staleTime: 600_000 });
+  const cut = back ? Date.parse(back.from) + (Date.now() - Date.parse(range.from)) : 0;
+  const deliver = useMutation({
+    mutationFn: (id: string) => call({ action: "deliver", id }),
+    onSuccess: () => { toast.success("Pedido entregado. El cliente ya lo ve"); setSelectedId(null); void qc.invalidateQueries({ queryKey: ["dashboard-orders"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo actualizar"),
+  });
 
   return (
     <section className="dashboard">
       <div className="dash-hero">
-        <div><p>Centro de control</p><h2>Resumen</h2><span>Las cifras se alimentan automáticamente con cada pedido enviado a WhatsApp.</span></div>
-        <button className="icon-btn ghost" onClick={() => query.refetch()} aria-label="Actualizar estadísticas" title="Actualizar"><RefreshCw size={17} className={query.isFetching ? "animate-spin" : ""} /></button>
-      </div>
-
-      <div className="dash-periods" role="group" aria-label="Período de estadísticas">
-        <CalendarDays size={17} />
-        {(todayOnly ? PERIODS.filter((p) => p.id === "today") : PERIODS).map((p) => <button key={p.id} className={period === p.id ? "on" : ""} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+        <div><h2>{TITLE[period]}</h2><span>{period === "today" ? `${longDay(today)}. ` : ""}Se actualiza sola con cada pedido.</span></div>
+        <div className="dash-periods" role="group" aria-label="Período de estadísticas">
+          {(todayOnly ? PERIODS.filter((p) => p.id === "today") : PERIODS).map((p) => <button key={p.id} type="button" className={period === p.id ? "on" : ""} aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+        </div>
       </div>
       {period === "custom" && !todayOnly && <div className="dash-custom-dates">
         <label>Desde<input type="date" className="adm-field" value={customFrom} max={customTo} onChange={(e) => setCustomFrom(e.target.value)} /></label>
@@ -290,31 +287,13 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
         : <>
           {demoCount > 0 && <p className="dash-notice">Estás viendo {demoCount} pedido{demoCount === 1 ? "" : "s"} de prueba en este período. Sirven para mostrar cómo se ven las estadísticas; no afectan tus ventas reales.</p>}
           {query.data?.truncated && <p className="dash-notice">Este rango supera 1.000 pedidos. Acorta las fechas para ver todas las cifras.</p>}
-          <div className="dash-kpis">
-            <Kpi featured label="Ventas registradas" value={money(stats.sales)} note="Todos los pedidos enviados" icon={<CircleDollarSign size={20} />} />
-            <Kpi label="Pedidos" value={String(stats.orders)} note={`${stats.pending} pendientes · ${stats.confirmed} confirmados`} icon={<ReceiptText size={20} />} />
-            <Kpi label="Ticket promedio" value={money(stats.ticket)} note="Promedio por pedido" icon={<TrendingUp size={20} />} />
-            <Kpi label="Margen estimado" value={stats.knownUnits ? money(stats.margin) : "—"} note={`${coverage}% de unidades con costo`} icon={<PackageCheck size={20} />} />
-            <Kpi label="Plato estrella" value={star?.name ?? "—"} note={star ? `${star.units} unidades vendidas` : "Esperando el primer pedido"} icon={<Crown size={20} />} />
-            <Kpi label="Canal principal" value={mainChannel && mainChannel[1].count ? DELIVERY_LABEL[mainChannel[0]] : "—"} note={mainChannel?.[1].count ? `${mainChannel[1].count} pedidos` : "Mesa, domicilio o recoger"} icon={<ShoppingBag size={20} />} />
-          </div>
+          {!stats.orders ? <>{welcome}<div className="sb-card sb-none"><BarChart3 size={34} /><h3>Todavía no hay ventas en este período</h3><p>Con el primer pedido aparece aquí una barra por cada plato y sube con cada unidad que vendas.</p></div></>
+            : <><SalesBoard orders={query.data?.orders ?? []} before={old.data?.orders ?? null} cut={cut} stats={stats} period={period} onEditItem={onEditItem} onOrder={setSelectedId} />{welcome}</>}
 
           <div className="dash-grid">
-            <Panel title="Ventas por día" subtitle={`${stats.orders} pedidos en el período`} icon={<BarChart3 size={19} />} className="dash-wide">
+            {period !== "today" && <Panel title="Ventas por día" subtitle={`${stats.orders} pedidos en el período`} icon={<BarChart3 size={19} />} className="dash-wide">
               <DailyBars data={stats.daily} />
-            </Panel>
-            <Panel title="Entrega" subtitle="Pedidos y ventas por modalidad" icon={<UtensilsCrossed size={19} />}>
-              {!stats.orders ? <Empty>Aquí se compararán Mesa, Domicilio y Recoger.</Empty> : <div className="dash-delivery">
-                {(Object.entries(stats.delivery) as [keyof typeof stats.delivery, { count: number; amount: number }][]).map(([key, value]) => (
-                  <article key={key}><div><span>{DELIVERY_LABEL[key]}</span><b>{stats.orders ? Math.round((value.count / stats.orders) * 100) : 0}%</b></div><strong>{value.count} pedidos</strong><p>{money(value.amount)}</p><div className="dash-progress"><i style={{ width: `${(value.count / stats.orders) * 100}%` }} /></div></article>
-                ))}
-              </div>}
-            </Panel>
-            <Panel title="Métodos de pago" subtitle="Preferencia de los clientes" icon={<CircleDollarSign size={19} />}>
-              {!stats.orders ? <Empty>Verás cómo prefieren pagar tus clientes.</Empty> : <div className="dash-payments">
-                {Object.entries(stats.payment).map(([name, value]) => <div key={name}><span>{name}</span><b>{value.count}</b><strong>{money(value.amount)}</strong></div>)}
-              </div>}
-            </Panel>
+            </Panel>}
             <Panel title="5 más vendidos" subtitle="Unidades y aporte a ventas" icon={<Crown size={19} />}><Ranking items={stats.top} /></Panel>
             <Panel title="5 menos vendidos" subtitle="Incluye platos sin ventas en el período" icon={<TrendingUp size={19} />}><Ranking items={stats.bottom} least /></Panel>
             <Panel title="Horas pico" subtitle="Pedidos según la hora de envío" icon={<Clock3 size={19} />}><HourBars data={stats.hourly} /></Panel>
@@ -337,7 +316,7 @@ export function DashboardPanel({ items, categories, onEditItem, todayOnly = fals
             </Panel>
           </div>
         </>}
-      {selected && <OrderDetail order={selected} close={() => setSelectedId(null)} busy={status.isPending} update={(value) => { if (value === "cancelled") { setSelectedId(null); setCancelId(selected.id); } else status.mutate({ id: selected.id, value }); }} />}
+      {selected && <OrderDetail order={selected} close={() => setSelectedId(null)} busy={status.isPending || deliver.isPending} deliver={() => deliver.mutate(selected.id)} update={(value) => { if (value === "cancelled") { setSelectedId(null); setCancelId(selected.id); } else status.mutate({ id: selected.id, value }); }} />}
       <ConfirmDialog open={!!cancelId} title="¿Cancelar este pedido?" text="El estado cambiará a cancelado. Según tu configuración, su valor seguirá incluido en las ventas registradas." confirmLabel="Cancelar pedido"
         onCancel={() => setCancelId(null)} onConfirm={() => { if (cancelId) status.mutate({ id: cancelId, value: "cancelled" }); }} />
     </section>

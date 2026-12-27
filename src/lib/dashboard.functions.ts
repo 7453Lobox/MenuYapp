@@ -131,7 +131,7 @@ const options = (value: unknown): Picked[] => {
 type OrderRow = {
   id: string; customer_name: string; customer_phone: string; delivery: Delivery;
   table_number: string; address: string; payment: DashboardOrder["payment"]; cash_with: string;
-  notes: string; status: OrderStatus; total: number; created_at: string | Date; confirmed_at: string | Date | null; is_demo?: number | boolean;
+  notes: string; status: OrderStatus; total: number; tip: number; code: string | null; delivered_at: string | Date | null; served_at: string | Date | null; created_at: string | Date; confirmed_at: string | Date | null; is_demo?: number | boolean;
 };
 type ItemRow = {
   id: string; order_id: string; item_id: string; category_id: string; name: string;
@@ -153,11 +153,11 @@ export const getDashboardOrders = createServerFn({ method: "POST" })
     const { database, rows } = await import("@/lib/db.server");
     const db = database();
     try {
-      // With the Caja module, an order counts only once the till confirmed it arrived by WhatsApp.
+      // With the Caja module, an order counts as a sale only once somebody accepted it. Until then it is in «Pedidos nuevos» (pos.server → incoming).
       const { getModules } = await import("@/lib/pos.server");
-      const onlySent = (await getModules(db).catch(() => ({ caja: false }))).caja ? " AND (code IS NULL OR wa_received_at IS NOT NULL)" : "";
+      const onlySent = (await getModules(db).catch(() => ({ caja: false }))).caja ? " AND (code IS NULL OR wa_received_at IS NOT NULL OR status='confirmed')" : "";
       const b = (await import("@/lib/scope.server")).inScope("branch_id");
-      const orderRows = await rows<OrderRow>(db, `SELECT id,customer_name,customer_phone,delivery,table_number,address,IF(source='mesero','Mesa (cobro en caja)',payment) AS payment,cash_with,notes,status,total,created_at,confirmed_at,is_demo
+      const orderRows = await rows<OrderRow>(db, `SELECT id,customer_name,customer_phone,delivery,table_number,address,IF(source='mesero','Mesa (cobro en caja)',payment) AS payment,cash_with,notes,status,total,tip,code,delivered_at,served_at,created_at,confirmed_at,is_demo
         FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent}${b.sql} ORDER BY created_at DESC LIMIT 1000`, [sqlDate(data.from), sqlDate(data.to), ...b.values]);
       const itemRows = orderRows.length ? await rows<ItemRow>(db, `SELECT i.id,i.order_id,i.item_id,i.category_id,i.name,i.unit_base_price,i.unit_cost,i.quantity,i.unit_addons_total,i.line_total,i.addons,i.note
         FROM order_items i JOIN (
@@ -177,6 +177,9 @@ export const getDashboardOrders = createServerFn({ method: "POST" })
         notes: o.notes,
         status: o.status,
         total: Number(o.total),
+        tip: Number(o.tip ?? 0),
+        code: o.code ?? "",
+        delivered: !!(o.delivered_at || o.served_at),
         createdAt: isoDate(o.created_at)!,
         confirmedAt: isoDate(o.confirmed_at),
         demo: !!o.is_demo,
@@ -200,7 +203,7 @@ export const setOrderStatus = createServerFn({ method: "POST" })
     const { database, rows } = await import("@/lib/db.server");
     const db = database();
     const b = (await import("@/lib/scope.server")).inScope("branch_id");
-    await db.execute(`UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?${b.sql}`, [data.status, data.status, data.id, ...b.values]);
+    await db.execute(`UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),wa_received_at=IF(status='confirmed',COALESCE(wa_received_at,UTC_TIMESTAMP(3)),IF(status='pending' AND kitchen='none' AND receipt_id IS NULL,NULL,wa_received_at)),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?${b.sql}`, [data.status, data.status, data.id, ...b.values]);
     const updated = await rows<{ id: string }>(db, `SELECT id FROM orders WHERE tenant_id={T} AND id=?${b.sql}`, [data.id, ...b.values]);
     if (!updated.length) throw new Error("No se pudo actualizar el pedido");
     const { publish } = await import("@/lib/realtime.server");
@@ -208,12 +211,13 @@ export const setOrderStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export type OrderProgress = { code: string; status: OrderStatus; kitchen: "none" | "pending" | "preparing" | "done"; delivery: Delivery; onWay: boolean; delivered: boolean };
-/** The customer follows their own order: the token only exists in the phone that sent it. No personal data is returned. */
+/** `tracked`: the restaurant marks its orders as delivered (Caja module). Without it nobody would ever close the notice. */
+export type OrderProgress = { code: string; status: OrderStatus; kitchen: "none" | "pending" | "preparing" | "done"; delivery: Delivery; onWay: boolean; delivered: boolean; tracked: boolean };
+/** The customer follows their own order: only the phone that sent it, and the WhatsApp message, have the token. No personal data is returned. */
 export const orderProgress = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ token: z.string().uuid() }).parse(d))
   .handler(async ({ data }): Promise<OrderProgress | null> => {
-    const { database, rows } = await import("@/lib/db.server");
-    const [o] = await rows<Record<string, unknown>>(database(), "SELECT code,status,kitchen,delivery,dispatched_at,delivered_at FROM orders WHERE tenant_id={T} AND client_token=?", [data.token]);
-    return o ? { code: String(o["code"] ?? ""), status: o["status"] as OrderStatus, kitchen: (o["kitchen"] ?? "none") as OrderProgress["kitchen"], delivery: o["delivery"] as Delivery, onWay: !!o["dispatched_at"], delivered: !!o["delivered_at"] } : null;
+    const { database, rows } = await import("@/lib/db.server"), { getModules } = await import("@/lib/pos.server");
+    const [[o], m] = await Promise.all([rows<Record<string, unknown>>(database(), "SELECT code,status,kitchen,delivery,dispatched_at,delivered_at,served_at FROM orders WHERE tenant_id={T} AND client_token=?", [data.token]), getModules()]);
+    return o ? { code: String(o["code"] ?? ""), status: o["status"] as OrderStatus, kitchen: (o["kitchen"] ?? "none") as OrderProgress["kitchen"], delivery: o["delivery"] as Delivery, onWay: !!o["dispatched_at"], delivered: !!(o["delivered_at"] || o["served_at"]), tracked: m.caja } : null;
   });

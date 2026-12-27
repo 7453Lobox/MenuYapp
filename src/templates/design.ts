@@ -211,6 +211,15 @@ export function lookCss(l: Look, scope?: string): string {
   const both = scope ? here : ":root", solid = l.t.vars.primary;
   return `${css}${both}{--btn-r:${BTN_R[l.btn]};--on-band:${onColor(solid)}}${here}{--amber:${l.accentText};--link:${readable(solid, [l.t.vars.bg, l.t.vars.card])};${l.title ? `--title:${l.title};` : ""}}`;
 }
+/** The restaurant's colours for its own panel. Letters and shapes stay those of the panel, so everything can be read. */
+export function panelCss(l: Look): string {
+  const v = l.t.vars, on = [v.bg, v.card, v.card2], dark = isDark(v.bg), primary = ratio(v.primary, v.bg) < 1.7 ? readable(v.primary, [v.bg, v.card], 3) : v.primary, text = readable(v.fg, on), say = (c: string) => readable(c, on);
+  const vars: Record<string, string> = {
+    background: v.bg, "page-bg": v.bg, foreground: text, card: v.card, card2: v.card2, glass: v.card, border: v.border, "muted-foreground": say(v.muted), primary, "primary-hover": mixHex(primary, dark ? "#FFFFFF" : "#000000", 0.14), "primary-foreground": onColor(primary),
+    link: say(v.primary), amber: say(v.primary), gold: v.accent, up: say(dark ? "#4CD295" : "#0B7F48"), "brand-red": say(dark ? "#FF6B5E" : "#C22A1F"), green: say(dark ? "#35C684" : "#0B7F48"), ink: v.ink, "ink-fg": v.inkFg, "ink-2": mixHex(v.ink, v.inkFg, 0.08), "ink-muted": readable(mixHex(v.inkFg, v.ink, 0.3), [v.ink]),
+  };
+  return `html[data-theme="marca"]{color-scheme:${dark ? "dark" : "light"};${Object.entries(vars).map(([k, x]) => `--${k}:${x}`).join(";")}}`;
+}
 /** «Sorpréndeme»: a sensible combination, never colours nobody could read. */
 export function surprise(rnd: () => number = Math.random): Design {
   const any = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)]!, v = any(VARIANTS.filter((x) => x.pal)), k = <T extends string>(o: Record<T, string>) => any(Object.keys(o) as T[]);

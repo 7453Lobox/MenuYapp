@@ -31,6 +31,10 @@ export type DashboardOrder = {
   notes: string;
   status: OrderStatus;
   total: number;
+  /** Voluntary tip, apart from the sale. */
+  tip?: number;
+  code?: string;
+  delivered?: boolean;
   createdAt: string;
   confirmedAt: string | null;
   /** Sample order created from the Super Admin tab. */
@@ -217,6 +221,58 @@ export function summarizeOrders(orders: DashboardOrder[], dishes: DashboardDish[
     extras: sortExtras(extras),
     recent: [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10),
   };
+}
+
+/** Where the sales figure comes from: dishes at their price, extras, and apart the tips and what was cancelled. */
+export function saleParts(orders: DashboardOrder[]) {
+  const p = { units: 0, dishes: 0, extras: 0, total: 0, tips: 0, cancelled: 0, cancelledAmount: 0 };
+  for (const o of orders) {
+    p.total += o.total; p.tips += o.status === "cancelled" ? 0 : o.tip ?? 0;
+    if (o.status === "cancelled") { p.cancelled += 1; p.cancelledAmount += o.total; }
+    for (const l of o.items) { p.units += l.quantity; p.extras += l.unitAddonsTotal * l.quantity; }
+  }
+  p.dishes = p.total - p.extras;
+  return p;
+}
+
+/** Dishes sold in each hour of the day. */
+export function unitsByHour(orders: DashboardOrder[]): number[] {
+  const h = Array<number>(24).fill(0);
+  for (const o of orders) { const k = zoneParts(o.createdAt).hour; for (const l of o.items) h[k] = h[k]! + l.quantity; }
+  return h;
+}
+
+/** The whole account of one dish: how many, at what price, where, when and in which orders. */
+export function dishDetail(orders: DashboardOrder[], itemId: string) {
+  const d = { units: 0, base: 0, extras: 0, prices: [] as number[], where: { mesa: 0, domicilio: 0, recoger: 0 } as Record<Delivery, number>, hours: Array<number>(24).fill(0), last: [] as { id: string; code: string; at: string; units: number; amount: number }[] };
+  for (const o of orders) {
+    const lines = o.items.filter((l) => l.itemId === itemId);
+    if (!lines.length) continue;
+    const units = lines.reduce((a, l) => a + l.quantity, 0), hour = zoneParts(o.createdAt).hour;
+    for (const l of lines) { d.base += l.unitBasePrice * l.quantity; d.extras += l.unitAddonsTotal * l.quantity; if (!d.prices.includes(l.unitBasePrice)) d.prices.push(l.unitBasePrice); }
+    d.units += units; d.where[o.delivery] += units; d.hours[hour] = d.hours[hour]! + units;
+    d.last.push({ id: o.id, code: o.code || o.customerName, at: o.createdAt, units, amount: lines.reduce((a, l) => a + l.lineTotal, 0) });
+  }
+  d.last.sort((a, b) => b.at.localeCompare(a.at)); d.last.splice(3);
+  return d;
+}
+
+/** Same days one week or one month earlier, to compare. A range chosen by hand has nothing to compare with. */
+export function previousRange(period: Period, today = dayIn()): { from: string; to: string } | null {
+  if (period === "custom") return null;
+  const now = periodRange(period, today);
+  if (period !== "month") return { from: zoneTime(shiftDay(now.fromDay, -7)).toISOString(), to: zoneTime(shiftDay(now.toDay, -6)).toISOString() };
+  const first = `${shiftDay(now.fromDay, -1).slice(0, 8)}01`, days = Number(today.slice(8)), end = shiftDay(first, days);
+  return { from: zoneTime(first).toISOString(), to: zoneTime(end < now.fromDay ? end : now.fromDay).toISOString() };
+}
+
+/** Colours of the charts in their fixed order. Each dish keeps its own while the panel is open; from the seventh on, neutral. */
+export const CHART = ["#2F8FE0", "#EE5A24", "#8B68E8", "#1BA36B", "#D0479A", "#B58A00"];
+export const NEUTRAL = "#7C8798";
+export function keepColors(prev: ReadonlyMap<string, string>, ids: string[]): Map<string, string> {
+  const m = new Map(prev);
+  for (const id of ids) { if (m.has(id)) continue; const free = CHART.find((c) => ![...m.values()].includes(c)); if (!free) break; m.set(id, free); }
+  return m;
 }
 
 export type Quadrant = "star" | "horse" | "puzzle" | "dog";

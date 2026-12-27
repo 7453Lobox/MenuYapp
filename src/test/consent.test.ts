@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { allowed, CONSENT_KEY, parseConsent, readConsent, saveConsent, setConsentRequired } from "@/lib/consent";
-import { appLink, handoff, parseSent } from "@/lib/wa-handoff";
+import { addSent, appLink, handoff, parseSent } from "@/lib/wa-handoff";
 import { brandInfo, DEFAULT_BRAND } from "@/lib/brand";
 
 describe("cookies", () => {
@@ -41,9 +41,12 @@ describe("paso a WhatsApp", () => {
   it("el enlace de la app conserva número y mensaje", () => expect(appLink(url)).toBe("whatsapp://send?phone=573001234567&text=Hola%20%26%20chao"));
   it("el aviso del pedido caduca y solo acepta enlaces de WhatsApp", () => {
     const at = 1_000_000;
-    expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 1000)?.code).toBe("HW-1");
-    expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 3 * 3_600_000)).toBeNull();
-    expect(parseSent(JSON.stringify({ code: "HW-1", url: "https://malo.com", at }), at)).toBeNull();
-    expect(parseSent("1")).toBeNull();
+    expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 1000)[0]?.code).toBe("HW-1");
+    expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 20 * 3_600_000)).toHaveLength(1);
+    expect(parseSent(JSON.stringify({ code: "HW-1", url, at }), at + 25 * 3_600_000)).toEqual([]);
+    expect(parseSent(JSON.stringify({ code: "HW-1", url: "https://malo.com", at }), at)).toEqual([]);
+    expect(parseSent("1")).toEqual([]);
+    const two = addSent(parseSent(JSON.stringify({ code: "HW-1", url, at }), at), { code: "HW-2", url, at: at + 5, token: "902053d2-f449-4759-891d-c3a4e176af4e" });
+    expect(parseSent(JSON.stringify(two), at + 9).map((o) => o.code)).toEqual(["HW-2", "HW-1"]);
   });
 });

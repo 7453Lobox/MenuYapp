@@ -273,7 +273,7 @@ export async function attachToTab(orderId: string) {
     const o = await oneOrder(c, orderId, true);
     if (o.delivery !== 'mesa' || !o.table) fail('Solo los pedidos para mesa se suman a una cuenta');
     if (o.status === 'cancelled') fail('El pedido está cancelado');
-    if (!o.receivedAt) fail('Primero confirma que el pedido llegó por WhatsApp');
+    if (o.status === 'pending' && !o.receivedAt) fail('Primero acepta el pedido');
     if (o.tabId) fail('El pedido ya está en una cuenta de mesa');
     if (activeReceipt(o)) fail('El pedido ya tiene comprobante');
     if (o.online) fail('El cliente ya pagó este pedido en línea. Factúralo aparte para no cobrarlo dos veces');

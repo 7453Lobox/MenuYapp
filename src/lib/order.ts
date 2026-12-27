@@ -54,7 +54,7 @@ export const checkoutSchema = z
 export type Checkout = z.infer<typeof checkoutSchema>;
 
 const SEP = "———————————————";
-export type OrderExtras = { code?: string; tip?: number; tipPercent?: number | null; brand: Pick<Brand, "name" | "slogan">; branch?: string };
+export type OrderExtras = { code?: string; /** Link to follow the order. */ track?: string; tip?: number; tipPercent?: number | null; brand: Pick<Brand, "name" | "slogan">; branch?: string };
 
 /** The structured order the restaurant receives by WhatsApp. It is written in Spanish by default: it is for the kitchen. */
 export function buildMessage(lines: CartLine[], c: Checkout, now: Date, extras: OrderExtras) {
@@ -76,5 +76,6 @@ export function buildMessage(lines: CartLine[], c: Checkout, now: Date, extras: 
   out.push(`💳 ${c.payment}${c.payment === "Efectivo" && c.cashWith ? ` (paga con ${clean(c.cashWith)})` : ""}`);
   if (c.notes) out.push(`📝 ${clean(c.notes)}`);
   out.push(`🕐 ${hora}`);
+  if (extras.track) out.push("", `🔎 En qué va este pedido: ${extras.track}`);
   return out.join("\n");
 }

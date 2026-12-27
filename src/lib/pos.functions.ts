@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { PAY_METHODS } from './pos';
+import { PAY_METHODS, STAGES } from './pos';
 import { MAX_TABLE, zonesError } from './mesas';
 import { lineSchema } from './order';
 
@@ -49,16 +49,18 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('setModules'), modules }),
   z.object({ action: z.literal('setPos'), pos: posSettings }),
   z.object({ action: z.literal('queue') }),
+  z.object({ action: z.literal('incoming') }),
   z.object({ action: z.literal('receive'), code: z.string().max(20) }),
   z.object({ action: z.literal('sendKitchen'), id: uuid }),
   z.object({ action: z.literal('kitchenBoard') }),
-  z.object({ action: z.literal('setKitchen'), id: uuid, state: z.enum(['pending', 'preparing', 'done']) }),
+  z.object({ action: z.literal('setKitchen'), id: uuid, state: z.enum(STAGES) }),
   z.object({ action: z.literal('charge'), id: uuid, tip: z.number().int().nonnegative().max(10_000_000).nullable(), payments: z.array(payment).min(1).max(6), customer }),
   z.object({ action: z.literal('void'), id: uuid, reason: z.string().max(160) }),
   z.object({ action: z.literal('cancel'), id: uuid, reason: z.string().max(160) }),
   z.object({ action: z.literal('assign'), id: uuid, courierId: uuid }),
   z.object({ action: z.literal('deliver'), id: uuid, payments: z.array(payment).min(1).max(6).nullable().optional() }),
   z.object({ action: z.literal('courierMine') }),
+  z.object({ action: z.literal('leave'), id: uuid }),
   z.object({ action: z.literal('settle'), courierId: uuid }),
   z.object({ action: z.literal('settlePreview'), courierId: uuid }),
   z.object({ action: z.literal('pendingCourierLog') }),
@@ -89,7 +91,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('einvoiceRetry'), id: uuid }),
 ]);
 export type PosInput = z.infer<typeof input>;
-const READS = new Set<PosInput['action']>(['settings', 'queue', 'kitchenBoard', 'courierMine', 'settlePreview', 'pendingCourierLog', 'kitchenAlerts', 'tables', 'einvoiceSetup', 'einvoiceTest']);
+const READS = new Set<PosInput['action']>(['settings', 'queue', 'incoming', 'kitchenBoard', 'courierMine', 'settlePreview', 'pendingCourierLog', 'kitchenAlerts', 'tables', 'einvoiceSetup', 'einvoiceTest']);
 
 /** Caja, cocina y domicilios. Each action checks its own role; messages from the rules reach the user as written. */
 export const pos = createServerFn({ method: 'POST' })
@@ -121,10 +123,11 @@ export const pos = createServerFn({ method: 'POST' })
           return { kind: 'ok' as const };
         }
         case 'queue': await s.requireActor(canUseCaja); return { kind: 'queue' as const, ...(await s.queue()) };
+        case 'incoming': await s.requireActor(canUseCaja); return { kind: 'incoming' as const, ...(await s.incoming()) };
         case 'receive': await s.requireActor(canUseCaja); return { kind: 'order' as const, order: await s.receive(data.code) };
         case 'sendKitchen': await s.requireActor(canUseCaja); return { kind: 'order' as const, order: await s.sendKitchen(data.id) };
         case 'kitchenBoard': await s.requireActor(canUseKitchen); return { kind: 'board' as const, ...(await s.kitchenBoard()) };
-        case 'setKitchen': await s.requireActor(canUseKitchen); return { kind: 'order' as const, order: await s.setKitchen(data.id, data.state) };
+        case 'setKitchen': { const a = await s.requireActor(canUseKitchen); return { kind: 'order' as const, order: await s.setKitchen(a, data.id, data.state) }; }
         case 'charge': {
           const a = await s.requireActor(canUseCaja);
           const order = await s.charge(a, data.id, data.tip, data.payments, data.customer ?? null);
@@ -142,6 +145,7 @@ export const pos = createServerFn({ method: 'POST' })
         case 'cancel': { await s.requireActor(canUseCaja); const order = await s.cancelOrder(data.id, data.reason); await audit('order.cancel', data.reason, null, undefined, { ref: order.code ?? '' }); return { kind: 'order' as const, order }; }
         case 'assign': await s.requireActor(canUseCaja); return { kind: 'order' as const, order: await s.assignCourier(data.id, data.courierId) };
         case 'deliver': { const a = await s.requireActor((r) => canUseCaja(r) || canDeliver(r)); return { kind: 'order' as const, order: await s.markDelivered(a, data.id, data.payments ?? null) }; }
+        case 'leave': { const a = await s.requireActor(canDeliver); return { kind: 'order' as const, order: await s.leave(a, data.id) }; }
         case 'courierMine': { const a = await s.requireActor(canDeliver); return { kind: 'courier' as const, ...(await s.courierMine(a)) }; }
         case 'settle': { const a = await s.requireActor(canUseCaja); return { kind: 'settle' as const, ...(await s.settle(a, data.courierId)) }; }
         case 'settlePreview': await s.requireActor(canUseCaja); return { kind: 'settlePreview' as const, ...(await s.settlePreview(data.courierId)) };
@@ -211,5 +215,6 @@ export const pos = createServerFn({ method: 'POST' })
     if (!READS.has(data.action)) publish({ type: 'orders' });
     if (data.action === 'seeAlert' && data.soldOut) publish({ type: 'menu' });
     if (out.kind === 'order') publish({ type: 'status', order: out.order.id });
+    if (data.action === 'served') publish({ type: 'status', order: data.id });
     return out;
   });

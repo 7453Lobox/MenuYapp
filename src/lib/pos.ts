@@ -72,8 +72,8 @@ export const payMethods = (): PayMethod[] => { const c = country(local().country
 /** Payment chosen in the cart → method preselected at the till. */
 export const CART_TO_METHOD: Record<string, PayMethod> = { ...Object.fromEntries(DINER_PAY_IDS.filter((k) => DINER_PAY[k].kind === "link").map((k) => [DINER_PAY[k].name, "enlinea"])), ...Object.fromEntries(PAY_METHODS.map((m) => [PAY_LABEL[m], m])) };
 
-/** Minutes an order waits for its WhatsApp before it is treated as not sent. */
-export const WAIT_MINUTES = 30;
+/** Days an order nobody answered stays in «Pedidos nuevos». It never leaves on its own before that. */
+export const INCOMING_DAYS = 60;
 
 /** "MY-0142" from the running number. */
 export const orderCode = (n: number, prefix = "MY") => `${prefix}-${String(n).padStart(4, "0")}`;
@@ -161,5 +161,19 @@ export function summarizeSession(opening: number, receipts: SessionReceipt[], se
 
 export type KitchenState = "none" | "pending" | "preparing" | "done";
 export const KITCHEN_LABEL: Record<KitchenState, string> = { none: "Sin enviar", pending: "Pendiente", preparing: "En preparación", done: "Terminado" };
+/** The five steps of the kitchen screen. The last two come from the delivery dates, not from the kitchen column. */
+export const STAGES = ["pending", "preparing", "done", "way", "delivered"] as const;
+export type Stage = (typeof STAGES)[number];
+export const STAGE_LABEL: Record<Stage, string> = { pending: "Pendiente", preparing: "En preparación", done: "Terminado", way: "En camino", delivered: "Entregado" };
+type Moving = { delivery: "mesa" | "domicilio" | "recoger"; kitchen: KitchenState; dispatchedAt: string | null; deliveredAt: string | null; servedAt: string | null };
+/** A rider can be chosen while the food is still cooking: the order is not «En camino» until the kitchen finishes it. */
+export function stageOf(o: Moving): Stage {
+  if (o.deliveredAt || o.servedAt) return "delivered";
+  if (o.kitchen === "pending" || o.kitchen === "preparing") return o.kitchen;
+  return o.dispatchedAt && o.delivery === "domicilio" ? "way" : "done";
+}
+/** Only deliveries go through «En camino». */
+export const nextStage = (o: Moving): Stage | null => ({ pending: "preparing", preparing: "done", done: o.delivery === "domicilio" ? "way" : "delivered", way: "delivered", delivered: null } as const)[stageOf(o)];
+export const prevStage = (o: Moving): Stage | null => ({ pending: null, preparing: "pending", done: "preparing", way: "done", delivered: o.delivery === "domicilio" ? "way" : "done" } as const)[stageOf(o)];
 export const nextKitchen = (s: KitchenState): KitchenState | null => (s === "pending" ? "preparing" : s === "preparing" ? "done" : null);
 export const prevKitchen = (s: KitchenState): KitchenState | null => (s === "done" ? "preparing" : s === "preparing" ? "pending" : null);

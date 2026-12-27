@@ -35,4 +35,6 @@ function tone(freq: number, dur: number, delay = 0, type: OscillatorType = "sine
 export const playAddToCartSound = () => { tone(660, 0.12); tone(990, 0.18, 0.08); };
 export const playCartToggleSound = () => tone(320, 0.18, 0, "triangle", 0.06);
 export const playClickSound = () => tone(1200, 0.04, 0, "square", 0.03);
+/** The order moved one step. */
+export const playStepSound = () => { tone(784, 0.18); tone(1047, 0.3, 0.14); };
 export const playOrderSuccessSound = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, i * 0.1)); };

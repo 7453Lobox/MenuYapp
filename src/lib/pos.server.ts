@@ -10,7 +10,7 @@ import { LOCKED_MSG, panelLocked } from './service';
 import { phoneLabel } from './brand';
 import { canDeliver, canEditMenu, canEditSite, canUseCaja, canUseKitchen, canVoid, canWait, type TeamRole } from './team-rules';
 import {
-  DEFAULT_MODULES, DEFAULT_POS, MODULE_INFO, WAIT_MINUTES, orderCode, parseCode, paymentError, summarizeSession, validTip,
+  DEFAULT_MODULES, DEFAULT_POS, MODULE_INFO, INCOMING_DAYS, stageOf, type Stage, orderCode, parseCode, paymentError, summarizeSession, validTip,
   type KitchenState, type Modules, type PaymentInput, type PayMethod, type PosSettings,
 } from './pos';
 import type { Picked } from './menu';
@@ -244,6 +244,14 @@ export async function settingsFor(actor: Actor) {
   return { role: actor.role, modules, pos, orderPrefix: content.prefix, scope: scope() };
 }
 
+/** Orders from the menu that nobody has accepted or cancelled. An order is never hidden: it leaves this list only when someone answers it. */
+const NEW_ORDERS = `o.source='web' AND o.status='pending' AND o.wa_received_at IS NULL AND o.created_at >= UTC_TIMESTAMP() - INTERVAL ${INCOMING_DAYS} DAY`;
+export async function incoming() {
+  const db = database(), [modules, pos] = await Promise.all([getModules(db), getPos(db)]);
+  const orders = await loadOrders(db, NEW_ORDERS);
+  return { orders, caja: modules.caja, /** «Aceptar» can send it straight to the kitchen screen. */ screen: modules.caja && modules.cocina && pos.kitchenScreen, paper: pos.printWithScreen };
+}
+
 /** The till's view: orders of the last 36 hours that still matter, the open session and the riders. */
 export async function queue() {
   const db = database();
@@ -253,7 +261,7 @@ export async function queue() {
   const summary = session ? await sessionSummary(db, session.id, session.openingCash) : null;
   const tabs = modules.mesero ? await (await import('./mesas.server')).activeTabs(db, pos) : [];
   if (modules.facturacion) sweep();
-  return { now: new Date().toISOString(), waitMinutes: WAIT_MINUTES, orders, session, summary, couriers: modules.domicilios ? await couriers(db) : [], modules, pos, tabs, alerts: await openAlerts(db),
+  return { now: new Date().toISOString(), orders, session, summary, couriers: modules.domicilios ? await couriers(db) : [], modules, pos, tabs, alerts: await openAlerts(db),
     einvoices: modules.facturacion ? await attention() : [] };
 }
 
@@ -277,7 +285,7 @@ export async function sendKitchen(id: string) {
   return tx(async (c) => {
     const o = await oneOrder(c, id, true);
     if (o.status === 'cancelled') fail('El pedido está cancelado');
-    if (!o.receivedAt) fail('Primero confirma que el pedido llegó por WhatsApp');
+    if (o.status === 'pending' && !o.receivedAt) fail('Primero acepta el pedido');
     if (o.kitchen === 'none') await run(c, "UPDATE orders SET kitchen='pending', kitchen_sent_at=UTC_TIMESTAMP(3), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [id]);
     return oneOrder(c, id);
   });
@@ -286,17 +294,31 @@ export async function sendKitchen(id: string) {
 export async function kitchenBoard() {
   const db = database();
   const modules = await getModules(db);
-  const orders = await loadOrders(db, `o.status<>'cancelled' AND (o.kitchen IN ('pending','preparing') OR (o.kitchen='done' AND o.kitchen_done_at >= UTC_TIMESTAMP() - INTERVAL 30 MINUTE)) AND o.kitchen_sent_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR`);
+  const orders = await loadOrders(db, `o.status<>'cancelled' AND o.kitchen<>'none' AND o.kitchen_sent_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+    AND ((o.delivered_at IS NULL AND o.served_at IS NULL) OR COALESCE(o.served_at,o.delivered_at) >= UTC_TIMESTAMP() - INTERVAL 60 MINUTE)`);
   return { now: new Date().toISOString(), screen: modules.cocina, orders: orders.reverse() };
 }
 
-export async function setKitchen(id: string, state: KitchenState) {
-  if (state === 'none') fail('Estado no válido');
+/** Moves an order on the kitchen screen. Going back clears the dates of the steps that are undone. */
+export async function setKitchen(actor: Actor, id: string, to: Stage) {
   return tx(async (c) => {
-    const o = await oneOrder(c, id, true);
+    const o = await oneOrder(c, id, true), was = stageOf(o);
+    if (o.status === 'cancelled') fail('El pedido está cancelado');
     if (o.kitchen === 'none') fail('La comanda aún no se ha enviado a cocina');
-    const col = state === 'pending' ? null : state === 'preparing' ? 'kitchen_started_at' : 'kitchen_done_at';
-    await run(c, `UPDATE orders SET kitchen=?, ${col ? `${col}=COALESCE(${col},UTC_TIMESTAMP(3)),` : ''} ${state === 'pending' ? 'kitchen_started_at=NULL, kitchen_done_at=NULL,' : state === 'preparing' ? 'kitchen_done_at=NULL,' : ''} updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?`, [state, id]);
+    if (was === to) return o;
+    if (to === 'way' && o.delivery !== 'domicilio') fail('Solo los domicilios salen a la calle');
+    // The rider collects and delivers: the kitchen can't close or reopen their delivery.
+    if (o.courierId && (to === 'delivered' || was === 'delivered') && !canUseCaja(actor.role)) fail('Este domicilio lo marca como entregado el domiciliario');
+    if (was === 'delivered' && activeReceipt(o)?.payments.some((p) => p.settled)) fail('Ese domicilio ya se liquidó en caja');
+    const now = 'UTC_TIMESTAMP(3)', clear = { kitchen_started_at: 'NULL', kitchen_done_at: 'NULL', dispatched_at: 'NULL', delivered_at: 'NULL', served_at: 'NULL' };
+    const keep = (k: keyof typeof clear) => `COALESCE(${k},${now})`;
+    const set: Record<string, string> = to === 'pending' ? { ...clear, kitchen: "'pending'" }
+      : to === 'preparing' ? { ...clear, kitchen: "'preparing'", kitchen_started_at: keep('kitchen_started_at') }
+      : to === 'done' ? { kitchen: "'done'", kitchen_done_at: keep('kitchen_done_at'), dispatched_at: 'NULL', delivered_at: 'NULL', served_at: 'NULL' }
+      : to === 'way' ? { kitchen: "'done'", kitchen_done_at: keep('kitchen_done_at'), dispatched_at: keep('dispatched_at'), delivered_at: 'NULL', served_at: 'NULL' }
+      // A round of a table is «served»; the account closes at the till.
+      : { kitchen: "'done'", kitchen_done_at: keep('kitchen_done_at'), [o.tabId ? 'served_at' : 'delivered_at']: now };
+    await run(c, `UPDATE orders SET ${Object.entries(set).map(([k, v]) => `${k}=${v}`).join(', ')}, updated_at=${now} WHERE tenant_id={T} AND id=?`, [id]);
     return oneOrder(c, id);
   });
 }
@@ -309,7 +331,7 @@ export async function charge(actor: Actor, id: string, tipIn: number | null, pay
     if (!session) fail('Abre la caja antes de cobrar');
     const o = await oneOrder(c, id, true);
     if (o.status === 'cancelled') fail('El pedido está cancelado');
-    if (!o.receivedAt) fail('Primero confirma que el pedido llegó por WhatsApp');
+    if (o.status === 'pending' && !o.receivedAt) fail('Primero acepta el pedido');
     if (activeReceipt(o)) fail('Este pedido ya tiene comprobante');
     if (o.tabId) fail(`Este pedido es parte de la cuenta de la Mesa ${o.table}: cóbralo desde la mesa`);
     const tip = o.tipBy === 'client' ? o.tip : Math.max(0, Math.round(tipIn ?? 0));
@@ -384,8 +406,20 @@ export async function assignCourier(id: string, courierId: string) {
     if (o.deliveredAt) fail('El pedido ya fue entregado');
     const r = activeReceipt(o);
     if (r?.payments.some((p) => p.settled)) fail('Ese efectivo ya se liquidó');
-    await run(c, 'UPDATE orders SET courier_id=?, dispatched_at=COALESCE(dispatched_at,UTC_TIMESTAMP(3)), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?', [courierId, id]);
+    await run(c, "UPDATE orders SET courier_id=?, dispatched_at=IF(kitchen IN ('pending','preparing'),NULL,COALESCE(dispatched_at,UTC_TIMESTAMP(3))), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [courierId, id]);
     if (r) await run(c, 'UPDATE receipt_payments SET courier_id=? WHERE receipt_id=? AND by_courier=1', [courierId, r.id]);
+    return oneOrder(c, id);
+  });
+}
+
+/** The rider picked it up and leaves: the customer sees «En camino». */
+export async function leave(actor: Actor, id: string) {
+  return tx(async (c) => {
+    const o = await oneOrder(c, id, true);
+    if (o.status === 'cancelled') fail('El pedido está cancelado');
+    if (o.courierId !== actor.id) fail('Este domicilio no está asignado a ti');
+    if (o.kitchen === 'pending' || o.kitchen === 'preparing') fail('La cocina todavía lo está preparando');
+    await run(c, 'UPDATE orders SET dispatched_at=COALESCE(dispatched_at,UTC_TIMESTAMP(3)), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?', [id]);
     return oneOrder(c, id);
   });
 }
@@ -401,7 +435,7 @@ export async function markDelivered(actor: Actor, id: string, payments: PaymentI
     // The rider can record that the customer paid differently (same total).
     if (payments && r) await replacePayments(c, o, r, payments);
     if (canDeliver(actor.role) && toCollect(o) > 0 && !o.collected) fail('Primero confirma el cobro con «Cobrar»');
-    await run(c, 'UPDATE orders SET delivered_at=COALESCE(delivered_at,UTC_TIMESTAMP(3)), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?', [id]);
+    await run(c, "UPDATE orders SET delivered_at=COALESCE(delivered_at,UTC_TIMESTAMP(3)), kitchen=IF(kitchen='none','none','done'), kitchen_done_at=IF(kitchen='none',NULL,COALESCE(kitchen_done_at,UTC_TIMESTAMP(3))), updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [id]);
     return oneOrder(c, id);
   });
 }

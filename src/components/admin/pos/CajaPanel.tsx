@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { MoneyInput } from "@/components/admin/MoneyInput";
 import { fmt, local } from "@/lib/money";
 import { choiceLines } from "@/lib/menu";
-import { PAY_LABEL, PAY_METHODS, type PaymentInput } from "@/lib/pos";
+import { PAY_LABEL, PAY_METHODS, STAGE_LABEL, stageOf, type PaymentInput } from "@/lib/pos";
 import type { PosOrder } from "@/lib/pos.server";
 import { canVoid, type TeamRole } from "@/lib/team-rules";
 import { closeTicket, comandaTicket, dispatchTicket, receiptNo, receiptTicket, settlementTicket, type Ticket } from "@/lib/tickets";
@@ -17,7 +17,7 @@ import { TabsSection } from "./TabsSection";
 import { KitchenAlerts, PendingLogDialog, SettleDialog, TipsDetail } from "./CajaExtras";
 import { EInvoicePill, EInvoiceQueue } from "./EInvoiceQueue";
 import type { EInvoiceCustomer } from "@/lib/einvoice";
-import { Pill, ago, beep, clock, deliveryText, BACKUP, kitchenLabel, minutesSince, useNewIds, usePosCall, usePosSettings, useStaffLive, useTick } from "./shared";
+import { Pill, ago, clock, deliveryText, BACKUP, kitchenLabel, usePosCall, usePosSettings, useStaffLive, useTick } from "./shared";
 
 const QUEUE_KEY = ["pos-queue"] as const;
 
@@ -53,26 +53,20 @@ export function CajaPanel({ role }: { role: TeamRole }) {
   const [closeNotes, setCloseNotes] = useState("");
   const [opening, setOpening] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [showExpired, setShowExpired] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const [settling, setSettling] = useState<string | null>(null);
   const [showPending, setShowPending] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: QUEUE_KEY });
 
-  const now = Date.now();
   const groups = useMemo(() => {
     const list = data?.orders ?? [];
-    const wait = data?.waitMinutes ?? 30;
     const paid = (o: PosOrder) => !!o.receipt && !o.receipt.voided;
     return {
-      waiting: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && (o.online || minutesSince(o.createdAt, now) < wait)).reverse(),
-      expired: list.filter((o) => !o.receivedAt && o.status !== "cancelled" && !o.online && minutesSince(o.createdAt, now) >= wait),
       // Rounds of a table account are handled in «Mesas».
-      active: list.filter((o) => !o.tabId && o.receivedAt && o.status !== "cancelled" && !(paid(o) && o.deliveredAt)).reverse(),
-      closed: list.filter((o) => !o.tabId && o.receivedAt && (o.status === "cancelled" || (paid(o) && o.deliveredAt))),
+      active: list.filter((o) => !o.tabId && (o.receivedAt || o.status === "confirmed") && o.status !== "cancelled" && !(paid(o) && o.deliveredAt)).reverse(),
+      closed: list.filter((o) => !o.tabId && (o.status === "cancelled" || (paid(o) && o.deliveredAt))),
     };
-  }, [data, now]);
-  useNewIds(groups.waiting.map((o) => o.id), () => beep(2));
+  }, [data]);
 
   const screenOn = !!data && data.modules.cocina && data.pos.kitchenScreen;
   const printComanda = !screenOn || !!data?.pos.printWithScreen;
@@ -161,30 +155,12 @@ export function CajaPanel({ role }: { role: TeamRole }) {
             <button className="btn-fire !py-2.5" disabled={!code.trim() || mut.isPending}>Confirmar</button>
           </div>
         </form>
-        {groups.waiting.length > 0 && (
-          <div className="mt-4">
-            <p className="pos-sub">Esperando su WhatsApp ({groups.waiting.length})</p>
-            <div className="pos-waiting">
-              {groups.waiting.map((o) => (
-                <button key={o.id} className="pos-wait" onClick={() => receive(o.code)} title="Confirmar que llegó por WhatsApp">
-                  <b>#{o.code}</b><span>{o.customerName}</span><span>{deliveryText(o)} · {fmt(o.subtotal + o.tip)}</span><small>{o.online ? "Pagó en línea · tocar para confirmar" : `${ago(o.createdAt)} · tocar si llegó`}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {groups.expired.length > 0 && (
-          <button className="pos-toggle" onClick={() => setShowExpired(!showExpired)}><ChevronDown size={15} className={showExpired ? "rotate-180" : ""} /> No enviados por WhatsApp ({groups.expired.length})</button>
-        )}
-        {showExpired && <div className="pos-waiting mt-2 opacity-70">{groups.expired.map((o) => (
-          <button key={o.id} className="pos-wait" onClick={() => receive(o.code)}><b>#{o.code}</b><span>{o.customerName}</span><small>{ago(o.createdAt)}</small></button>
-        ))}</div>}
       </div>
 
       {/* Active orders */}
       <div>
         <h3 className="pos-h">Pedidos en curso <span>{groups.active.length}</span></h3>
-        {groups.active.length === 0 ? <p className="pos-empty">No hay pedidos en curso. Cuando llegue un WhatsApp, escribe su código arriba.</p> : (
+        {groups.active.length === 0 ? <p className="pos-empty">No hay pedidos en curso. Los nuevos aparecen arriba, en «Pedidos nuevos». Acéptalos allí.</p> : (
           <div className="pos-list">
             {groups.active.map((o) => {
               const paid = !!o.receipt && !o.receipt.voided;
@@ -194,9 +170,9 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                 <article key={o.id} className={`pos-order ${expanded ? "open" : ""}`}>
                   <button className="pos-order-head" onClick={() => setOpen(expanded ? null : o.id)} aria-expanded={expanded}>
                     <b className="pos-code-big">#{o.code}</b>
-                    <span className="pos-who"><b>{o.customerName}</b><span>{deliveryText(o)} · {clock(o.receivedAt)} · {ago(o.receivedAt)}</span></span>
+                    <span className="pos-who"><b>{o.customerName}</b><span>{deliveryText(o)} · {clock(o.receivedAt ?? o.createdAt)} · {ago(o.receivedAt ?? o.createdAt)}</span></span>
                     <span className="pos-badges">
-                      <Pill tone={o.kitchen === "none" ? "muted" : o.kitchen === "done" ? "green" : "amber"}><ChefHat size={12} /> {kitchenLabel(o.kitchen)}</Pill>
+                      <Pill tone={o.kitchen === "none" ? "muted" : o.kitchen === "done" ? "green" : "amber"}><ChefHat size={12} /> {o.kitchen === "none" ? kitchenLabel("none") : STAGE_LABEL[stageOf(o)]}</Pill>
                       <Pill tone={paid || o.online ? "green" : "red"}><Receipt size={12} /> {paid ? "Pagado" : o.online ? "Pagó en línea" : "Por cobrar"}</Pill>
                       {canAssign && <Pill tone={o.courierId ? "ink" : "muted"}><Bike size={12} /> {o.courierId ? o.courier : "Sin asignar"}</Pill>}
                       {o.collected && <Pill tone="green">Cobró {o.courier}: {PAY_LABEL[o.collected.method]} {fmt(o.collected.amount)}</Pill>}
@@ -234,7 +210,7 @@ export function CajaPanel({ role }: { role: TeamRole }) {
                     )}
                     {canAssign && o.courierId && <button className="pos-btn" onClick={() => void doPrint("dispatch", dispatchTicket(o, data.pos))}><Printer size={14} /> Despacho</button>}
                     {data.modules.mesero && o.delivery === "mesa" && !paid && !o.online && openTables.has(String(Number(o.table))) && <button className="pos-btn" disabled={mut.isPending} onClick={() => attach(o)}><Armchair size={14} /> Sumar a la cuenta de Mesa {Number(o.table)}</button>}
-                    {(!canAssign || !o.courierId) && <button className="pos-btn" onClick={() => deliver(o)}><CheckCircle2 size={14} /> Entregado</button>}
+                    {!o.deliveredAt && <button className="pos-btn" onClick={() => deliver(o)}><CheckCircle2 size={14} /> Entregado</button>}
                     <span className="flex-1" />
                     {!paid && <button className="pos-btn danger" onClick={() => { setReason(""); setCancelling(o); }}><XCircle size={14} /> Cancelar</button>}
                     {paid && canVoid(role) && <button className="pos-btn danger" onClick={() => { setReason(""); setVoiding(o); }}><RotateCcw size={14} /> Anular comprobante</button>}

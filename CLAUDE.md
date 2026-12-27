@@ -59,3 +59,10 @@ Cambiar solo lo que se pide. Verificar con pruebas, compilación y navegador (es
 - Revisión de los textos legales por un abogado.
 - **Portada de ventas**: los dibujos animados son `src/components/sales/Wins.tsx` (HTML propio, sin fotos de pantallas); toda cifra lleva «Ejemplo», se mueven solo a la vista y se quedan quietos con `prefers-reduced-motion`. En la calculadora de comisiones el porcentaje lo pone el dueño: no atribuir porcentajes a ninguna app. Testimonios solo reales y con permiso en `src/i18n/sales/quotes.ts`; vacío = sección oculta. Sin contadores, escasez ni cifras inventadas.
 - **Documentos legales de la plataforma**: `src/i18n/sales/platform-legal.ts` (solo español), subir `LEGAL_SINCE` al cambiarlos. Los datos del responsable salen de Súper Admin → Cobros y contacto → Tus datos legales (`provider.legal`). Todo dato nuevo que se guarde en el navegador se declara en la política de cookies. «Listo en 5 minutos» es crear el menú con plantilla; «24 a 72 h» es solo Llave en Mano.
+
+## Pedidos, estados y temas del panel
+- **Un pedido nunca se esconde.** Los de la carta sin respuesta salen en `NewOrders.tsx`, arriba de todas las secciones y con o sin Caja (`incoming()` en `pos.server.ts`). Solo se van al aceptarlos o cancelarlos. No volver a poner límites de tiempo que los oculten.
+- Cinco estados: Pendiente, En preparación, Terminado, En camino (solo domicilios) y Entregado. Se calculan en `stageOf` / `nextStage` / `prevStage` (`pos.ts`) a partir de `kitchen`, `dispatched_at`, `delivered_at` y `served_at`; no hay columna aparte. Lo que lleva un domiciliario lo entrega el domiciliario, no la cocina.
+- «Mi pedido» (`OrderSent.tsx`) no se puede cerrar hasta la entrega (`canClose`). Vive en `localStorage` 24 h y también se abre con `?pedido=<token>` desde el mensaje de WhatsApp.
+- Temas del panel: Marca (`panelCss` en `design.ts`), Oscuro y Claro (`panel.css`). Sin marca definida, Claro; con marca, la suya; lo que la persona elige manda.
+- Gráficas del Resumen: `SalesBoard.tsx`. Colores fijos en `CHART`; cada plato conserva el suyo. Toda cifra dice de dónde sale. No mostrar domicilios ni descuentos: no se guardan.

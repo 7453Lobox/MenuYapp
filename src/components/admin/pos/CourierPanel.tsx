@@ -2,7 +2,7 @@ import { fullPhone } from "@/lib/country";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Banknote, CheckCircle2, MapPin, MessageCircle, Phone, Wallet } from "lucide-react";
+import { Banknote, Bike, CheckCircle2, MapPin, MessageCircle, Phone, Wallet } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBrand } from "@/lib/brand-context";
 import { fmt, local } from "@/lib/money";
@@ -42,6 +42,12 @@ export function CourierPanel() {
     onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
     onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo guardar"),
   });
+  const leave = useMutation({
+    mutationFn: async (o: PosOrder) => call({ action: "leave", id: o.id }),
+    onSuccess: (_r, o) => toast.success(`#${o.code} en camino. El cliente ya lo ve`),
+    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo guardar"),
+  });
   const orders = q.data?.orders ?? [];
   const pending = orders.filter((o) => !o.deliveredAt);
   const done = orders.filter((o) => o.deliveredAt);
@@ -66,7 +72,7 @@ export function CourierPanel() {
         const amount = collect(o);
         return (
           <article key={o.id} className="pos-card courier-card">
-            <header><b className="pos-code-big">#{o.code}</b><span>Salió {clock(o.dispatchedAt)} · {ago(o.dispatchedAt)}</span></header>
+            <header><b className="pos-code-big">#{o.code}</b><span>{o.dispatchedAt ? `Salió ${clock(o.dispatchedAt)} · ${ago(o.dispatchedAt)}` : o.kitchen === "done" ? "Listo para recoger" : "La cocina lo está preparando"}</span></header>
             <h4>{o.customerName}</h4>
             <p className="courier-address">{o.address}</p>
             {o.notes && <p className="text-sm text-muted-foreground">Notas: {o.notes}</p>}
@@ -81,6 +87,7 @@ export function CourierPanel() {
               {!r && <small>Aún sin comprobante · pago elegido: {o.payment}{o.cashWith ? ` (paga con ${o.cashWith})` : ""}</small>}
             </div>
             <div className="courier-actions">
+              {!o.dispatchedAt && o.kitchen === "done" && <button className="courier-act collect" disabled={leave.isPending} onClick={() => leave.mutate(o)}><Bike size={17} /> Salgo a entregarlo</button>}
               {amount > 0 && !o.collected
                 ? <button className="courier-act collect" disabled={collectM.isPending} onClick={() => { setMethod(CART_TO_METHOD[o.payment] ?? "efectivo"); setCollecting(o); }}><Banknote size={17} /> Cobrar {fmt(amount)}</button>
                 : <button className="courier-act deliver" disabled={deliver.isPending} onClick={() => deliver.mutate({ o, payments: null })}><CheckCircle2 size={17} /> Entregado</button>}

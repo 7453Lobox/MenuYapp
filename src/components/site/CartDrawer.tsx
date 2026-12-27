@@ -21,7 +21,8 @@ import { playCartToggleSound, playClickSound, playOrderSuccessSound } from "@/li
 import { submitOrder } from "@/lib/dashboard.functions";
 import { allowed } from "@/lib/consent";
 import { useLegalFlags, useTenant } from "@/lib/site-context";
-import { appLink, handoff, SENT_EVENT, SENT_KEY, type SentOrder } from "@/lib/wa-handoff";
+import { siteAddress } from "@/lib/seo";
+import { addSent, appLink, handoff, parseSent, SENT_EVENT, SENT_KEY, TRACK_PARAM } from "@/lib/wa-handoff";
 import { tableFromParam } from "@/lib/qr-url";
 
 type Form = { name: string; phone: string; delivery: "mesa" | "domicilio" | "recoger"; table: string; address: string; payment: string; cashWith: string; notes: string; branch: string };
@@ -127,6 +128,13 @@ export function CartDrawer() {
 
   useEffect(() => { token.current = ""; }, [lines, f, tipAmount]);
 
+  // Something is missing: take the person to it and say it. A button that seems to do nothing loses the order.
+  const showMissing = () => setTimeout(() => {
+    const box = document.querySelector(".drawer-body.form em")?.closest<HTMLElement>("label, div");
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+    box?.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+  }, 60);
+
   const send = async () => {
     if (sending) return;
     const r = checkoutSchema.safeParse({ ...f, payment });
@@ -135,12 +143,13 @@ export function CartDrawer() {
     if (!r.success) {
       const e: Partial<Record<keyof Form, string>> = {};
       r.error.issues.forEach((i) => { const k = String(i.path[0]) as keyof Form; e[k] = ERR[k] ? t(ERR[k]!) : i.message; });
-      setErrors(e);
+      setErrors(e); showMissing();
       return;
     }
     const c: Checkout = r.data;
     const branch = branches.find((b) => b.id === c.branch) ?? null;
-    if (branches.length > 1 && !branch) { setErrors({ branch: t("branchPick") }); return; }
+    if (branches.length > 1 && !branch) { setErrors({ branch: t("branchPick") }); showMissing(); return; }
+    if (needsConsent) showMissing();
     if (lines.length === 0 || needsConsent) return;
     setSending(true);
     // Computers: the tab has to be opened during the click, or the browser blocks it.
@@ -154,14 +163,14 @@ export function CartDrawer() {
       const saved = await saveOrder({ data: { clientToken: token.current, checkout: c, lines, ...(legal.on ? { consent: true } : {}), ...(tipAmount > 0 ? { tip: { percent: tipPercent, amount: tipAmount } } : {}) } });
       if (!saved.ok) { toast.error(saved.error); return; }
       // The order code goes in the message so the till can confirm it arrived by WhatsApp.
-      const msg = buildMessage(lines, c, new Date(), { brand, ...(branch ? { branch: branch.name } : {}), code: saved.code, tip: saved.tip ?? tipAmount, tipPercent });
+      const msg = buildMessage(lines, c, new Date(), { brand, ...(branch ? { branch: branch.name } : {}), code: saved.code, track: `${siteAddress(tenant.slug)}?${TRACK_PARAM}=${sentToken}`, tip: saved.tip ?? tipAmount, tipPercent });
       if (allowed("client")) try { localStorage.setItem(lsKey("client"), JSON.stringify({ name: c.name, phone: c.phone, address: c.address })); } catch { /* ignore */ }
       playOrderSuccessSound();
       // Order registered: empty cart, back to the start, and a notice with the order number (OrderSent).
       // Each branch can have its own WhatsApp.
       const url = `https://api.whatsapp.com/send?phone=${branch?.whatsapp || brand.whatsapp}&text=${encodeURIComponent(msg)}`;
       clear(); setOpen(false); setStep("cart"); token.current = "";
-      try { localStorage.setItem(lsKey("cart"), "[]"); sessionStorage.setItem(lsKey(SENT_KEY), JSON.stringify({ code: saved.code, url, at: Date.now(), token: sentToken } satisfies SentOrder)); } catch { /* ignore */ }
+      try { localStorage.setItem(lsKey("cart"), "[]"); const k = lsKey(SENT_KEY); localStorage.setItem(k, JSON.stringify(addSent(parseSent(localStorage.getItem(k)), { code: saved.code, url, at: Date.now(), token: sentToken }))); } catch { /* ignore */ }
       if (tab) { opened = true; tab.opener = null; tab.location.replace(url); }
       // The shop goes to the start first: on phones it stays there while WhatsApp opens on top. Never wait long for it.
       await Promise.race([navigate({ to: "/r/$slug", params: { slug: tenant.slug } }), new Promise((r) => setTimeout(r, 1500))]);

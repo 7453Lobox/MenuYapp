@@ -1,22 +1,20 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Maximize2, Undo2 } from "lucide-react";
+import { AlertTriangle, Bike, Maximize2, Undo2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { choiceLines } from "@/lib/menu";
 import { menuRowsQuery } from "@/lib/menu-query";
-import { nextKitchen, prevKitchen, type KitchenState } from "@/lib/pos";
+import { nextStage, prevStage, STAGE_LABEL, STAGES, stageOf, type Stage } from "@/lib/pos";
 import type { PosOrder } from "@/lib/pos.server";
 import { beep, deliveryText, minutesSince, BACKUP, useNewIds, usePosCall, useStaffLive, useTick } from "./shared";
 
 const BOARD_KEY = ["pos-kitchen"] as const;
-const COLUMNS: { state: KitchenState; title: string; action: string }[] = [
-  { state: "pending", title: "Pendiente", action: "Empezar" },
-  { state: "preparing", title: "En preparación", action: "Terminar" },
-  { state: "done", title: "Terminado", action: "" },
-];
+const ACTION: Record<Stage, string> = { pending: "Empezar", preparing: "Terminar", done: "Entregar", way: "Entregado", delivered: "" };
+/** When the order entered the column it is in now. */
+const sinceOf = (o: PosOrder, s: Stage) => (s === "delivered" ? o.servedAt ?? o.deliveredAt : s === "way" ? o.dispatchedAt : s === "done" ? o.kitchenDoneAt : o.kitchenSentAt);
 
-/** Kitchen screen (tablet or TV): three columns, a timer per comanda and a sound for new ones. */
+/** Kitchen screen (tablet or TV): five columns, a timer per comanda and a sound for new ones. */
 export function KitchenPanel() {
   useTick(10_000);
   const call = usePosCall();
@@ -31,7 +29,7 @@ export function KitchenPanel() {
   const orders = q.data?.orders ?? [];
   useNewIds(orders.filter((o) => o.kitchen === "pending").map((o) => o.id), () => beep(3));
   const move = useMutation({
-    mutationFn: async (v: { o: PosOrder; state: KitchenState }) => call({ action: "setKitchen", id: v.o.id, state: v.state as "pending" | "preparing" | "done" }),
+    mutationFn: async (v: { o: PosOrder; state: Stage }) => call({ action: "setKitchen", id: v.o.id, state: v.state }),
     onSettled: () => qc.invalidateQueries({ queryKey: BOARD_KEY }),
     onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo actualizar"),
   });
@@ -61,7 +59,7 @@ export function KitchenPanel() {
   return (
     <section className="kds">
       <div className="kds-top">
-        <h3>Cocina <span>{orders.filter((o) => o.kitchen !== "done").length} en curso</span></h3>
+        <h3>Cocina <span>{orders.filter((o) => o.kitchen !== "done").length} en preparación o por empezar</span></h3>
         <div className="flex flex-wrap gap-2">
           <button className="pos-btn danger" onClick={() => setMissing(true)}><AlertTriangle size={14} /> Ingrediente faltante</button>
           <button className="pos-btn" onClick={full}><Maximize2 size={14} /> Pantalla completa</button>
@@ -90,16 +88,17 @@ export function KitchenPanel() {
         </DialogContent>
       </Dialog>
       <div className="kds-cols">
-        {COLUMNS.map((col) => {
-          const list = orders.filter((o) => o.kitchen === col.state);
+        {STAGES.map((stage) => {
+          const list = orders.filter((o) => stageOf(o) === stage), cooking = stage === "pending" || stage === "preparing";
+          if (stage === "delivered") list.reverse();
           return (
-            <div key={col.state} className={`kds-col ${col.state}`}>
-              <h4>{col.title} <span>{list.length}</span></h4>
+            <div key={stage} className={`kds-col ${stage}`}>
+              <h4>{STAGE_LABEL[stage]} <span>{list.length}</span></h4>
               {list.length === 0 && <p className="kds-empty">—</p>}
               {list.map((o) => {
-                const since = minutesSince(col.state === "done" ? o.kitchenDoneAt : o.kitchenSentAt);
-                const late = col.state !== "done" && since >= 20 ? "late" : col.state !== "done" && since >= 10 ? "warn" : "";
-                const next = nextKitchen(o.kitchen), prev = prevKitchen(o.kitchen);
+                const since = minutesSince(sinceOf(o, stage));
+                const late = cooking && since >= 20 ? "late" : cooking && since >= 10 ? "warn" : "";
+                const next = nextStage(o), prev = prevStage(o), rider = !!o.courierId;
                 return (
                   <article key={o.id} className={`kds-card ${late}`}>
                     <header>
@@ -118,7 +117,8 @@ export function KitchenPanel() {
                     {o.notes && <p className="kds-notes">{o.notes}</p>}
                     <footer>
                       {prev && <button className="pos-btn" aria-label="Volver al estado anterior" onClick={() => move.mutate({ o, state: prev })}><Undo2 size={14} /></button>}
-                      {next && <button className={`kds-go ${col.state}`} onClick={() => move.mutate({ o, state: next })}>{col.action}</button>}
+                      {next && !(rider && stage === "way") && <button className={`kds-go ${stage}`} disabled={move.isPending} onClick={() => move.mutate({ o, state: next })}>{next === "way" ? "Sale en camino" : ACTION[stage]}</button>}
+                      {rider && (stage === "way" || stage === "done") && <p className="kds-rider"><Bike size={15} /> {stage === "way" ? `Lo lleva ${o.courier}. Al entregarlo lo marca en su celular.` : `Lo lleva ${o.courier}`}</p>}
                     </footer>
                   </article>
                 );
