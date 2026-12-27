@@ -26,7 +26,9 @@ import { Route as PanelSlugRouteImport } from './routes/panel.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
 import { Route as SuperadminSlugRouteImport } from './routes/superadmin_.$slug'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
+import { Route as Char123LangChar125CookiesRouteImport } from './routes/{-$lang}/cookies'
 import { Route as Char123LangChar125CrearRouteImport } from './routes/{-$lang}/crear'
+import { Route as Char123LangChar125GarantiasRouteImport } from './routes/{-$lang}/garantias'
 import { Route as Char123LangChar125LlaveEnManoRouteImport } from './routes/{-$lang}/llave-en-mano'
 import { Route as Char123LangChar125Menu3dRouteImport } from './routes/{-$lang}/menu-3d'
 import { Route as Char123LangChar125PlantillasRouteImport } from './routes/{-$lang}/plantillas'
@@ -34,6 +36,7 @@ import { Route as Char123LangChar125PreciosRouteImport } from './routes/{-$lang}
 import { Route as Char123LangChar125PreguntasRouteImport } from './routes/{-$lang}/preguntas'
 import { Route as Char123LangChar125PrivacidadRouteImport } from './routes/{-$lang}/privacidad'
 import { Route as Char123LangChar125TerminosRouteImport } from './routes/{-$lang}/terminos'
+import { Route as Char123LangChar125TratamientoDeDatosRouteImport } from './routes/{-$lang}/tratamiento-de-datos'
 import { Route as ApiAuthProviderRouteImport } from './routes/api/auth.$provider'
 import { Route as ApiPublicWompiWebhookRouteImport } from './routes/api/public/wompi-webhook'
 import { Route as PanelSlugIndexRouteImport } from './routes/panel.$slug.index'
@@ -133,11 +136,23 @@ const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
   path: '/',
   getParentRoute: () => Char123LangChar125RouteRoute,
 } as any)
+const Char123LangChar125CookiesRoute =
+  Char123LangChar125CookiesRouteImport.update({
+    id: '/cookies',
+    path: '/cookies',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125CrearRoute = Char123LangChar125CrearRouteImport.update({
   id: '/crear',
   path: '/crear',
   getParentRoute: () => Char123LangChar125RouteRoute,
 } as any)
+const Char123LangChar125GarantiasRoute =
+  Char123LangChar125GarantiasRouteImport.update({
+    id: '/garantias',
+    path: '/garantias',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125LlaveEnManoRoute =
   Char123LangChar125LlaveEnManoRouteImport.update({
     id: '/llave-en-mano',
@@ -178,6 +193,12 @@ const Char123LangChar125TerminosRoute =
   Char123LangChar125TerminosRouteImport.update({
     id: '/terminos',
     path: '/terminos',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125TratamientoDeDatosRoute =
+  Char123LangChar125TratamientoDeDatosRouteImport.update({
+    id: '/tratamiento-de-datos',
+    path: '/tratamiento-de-datos',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
 const ApiAuthProviderRoute = ApiAuthProviderRouteImport.update({
@@ -265,7 +286,9 @@ export interface FileRoutesByFullPath {
   '/panel/$slug': typeof PanelSlugRouteWithChildren
   '/r/$slug': typeof RSlugRouteWithChildren
   '/superadmin/$slug': typeof SuperadminSlugRoute
+  '/{-$lang}/cookies': typeof Char123LangChar125CookiesRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/garantias': typeof Char123LangChar125GarantiasRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
   '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
@@ -273,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}/tratamiento-de-datos': typeof Char123LangChar125TratamientoDeDatosRoute
   '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
@@ -302,7 +326,9 @@ export interface FileRoutesByTo {
   '/api/ping': typeof ApiPingRoute
   '/demo/$plantilla': typeof DemoPlantillaRoute
   '/superadmin/$slug': typeof SuperadminSlugRoute
+  '/{-$lang}/cookies': typeof Char123LangChar125CookiesRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/garantias': typeof Char123LangChar125GarantiasRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
   '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
@@ -310,6 +336,7 @@ export interface FileRoutesByTo {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}/tratamiento-de-datos': typeof Char123LangChar125TratamientoDeDatosRoute
   '/panel': typeof PanelIndexRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
@@ -343,7 +370,9 @@ export interface FileRoutesById {
   '/panel/$slug': typeof PanelSlugRouteWithChildren
   '/r/$slug': typeof RSlugRouteWithChildren
   '/superadmin_/$slug': typeof SuperadminSlugRoute
+  '/{-$lang}/cookies': typeof Char123LangChar125CookiesRoute
   '/{-$lang}/crear': typeof Char123LangChar125CrearRoute
+  '/{-$lang}/garantias': typeof Char123LangChar125GarantiasRoute
   '/{-$lang}/llave-en-mano': typeof Char123LangChar125LlaveEnManoRoute
   '/{-$lang}/menu-3d': typeof Char123LangChar125Menu3dRoute
   '/{-$lang}/plantillas': typeof Char123LangChar125PlantillasRoute
@@ -351,6 +380,7 @@ export interface FileRoutesById {
   '/{-$lang}/preguntas': typeof Char123LangChar125PreguntasRoute
   '/{-$lang}/privacidad': typeof Char123LangChar125PrivacidadRoute
   '/{-$lang}/terminos': typeof Char123LangChar125TerminosRoute
+  '/{-$lang}/tratamiento-de-datos': typeof Char123LangChar125TratamientoDeDatosRoute
   '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
@@ -385,7 +415,9 @@ export interface FileRouteTypes {
     | '/panel/$slug'
     | '/r/$slug'
     | '/superadmin/$slug'
+    | '/{-$lang}/cookies'
     | '/{-$lang}/crear'
+    | '/{-$lang}/garantias'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
     | '/{-$lang}/plantillas'
@@ -393,6 +425,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/{-$lang}/tratamiento-de-datos'
     | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
@@ -422,7 +455,9 @@ export interface FileRouteTypes {
     | '/api/ping'
     | '/demo/$plantilla'
     | '/superadmin/$slug'
+    | '/{-$lang}/cookies'
     | '/{-$lang}/crear'
+    | '/{-$lang}/garantias'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
     | '/{-$lang}/plantillas'
@@ -430,6 +465,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/{-$lang}/tratamiento-de-datos'
     | '/panel'
     | '/{-$lang}'
     | '/api/auth/$provider'
@@ -462,7 +498,9 @@ export interface FileRouteTypes {
     | '/panel/$slug'
     | '/r/$slug'
     | '/superadmin_/$slug'
+    | '/{-$lang}/cookies'
     | '/{-$lang}/crear'
+    | '/{-$lang}/garantias'
     | '/{-$lang}/llave-en-mano'
     | '/{-$lang}/menu-3d'
     | '/{-$lang}/plantillas'
@@ -470,6 +508,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/preguntas'
     | '/{-$lang}/privacidad'
     | '/{-$lang}/terminos'
+    | '/{-$lang}/tratamiento-de-datos'
     | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
@@ -631,11 +670,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LangChar125IndexRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
+    '/{-$lang}/cookies': {
+      id: '/{-$lang}/cookies'
+      path: '/cookies'
+      fullPath: '/{-$lang}/cookies'
+      preLoaderRoute: typeof Char123LangChar125CookiesRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/{-$lang}/crear': {
       id: '/{-$lang}/crear'
       path: '/crear'
       fullPath: '/{-$lang}/crear'
       preLoaderRoute: typeof Char123LangChar125CrearRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/garantias': {
+      id: '/{-$lang}/garantias'
+      path: '/garantias'
+      fullPath: '/{-$lang}/garantias'
+      preLoaderRoute: typeof Char123LangChar125GarantiasRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/{-$lang}/llave-en-mano': {
@@ -685,6 +738,13 @@ declare module '@tanstack/react-router' {
       path: '/terminos'
       fullPath: '/{-$lang}/terminos'
       preLoaderRoute: typeof Char123LangChar125TerminosRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/tratamiento-de-datos': {
+      id: '/{-$lang}/tratamiento-de-datos'
+      path: '/tratamiento-de-datos'
+      fullPath: '/{-$lang}/tratamiento-de-datos'
+      preLoaderRoute: typeof Char123LangChar125TratamientoDeDatosRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/api/auth/$provider': {
@@ -782,7 +842,9 @@ declare module '@tanstack/react-router' {
 }
 
 interface Char123LangChar125RouteRouteChildren {
+  Char123LangChar125CookiesRoute: typeof Char123LangChar125CookiesRoute
   Char123LangChar125CrearRoute: typeof Char123LangChar125CrearRoute
+  Char123LangChar125GarantiasRoute: typeof Char123LangChar125GarantiasRoute
   Char123LangChar125LlaveEnManoRoute: typeof Char123LangChar125LlaveEnManoRoute
   Char123LangChar125Menu3dRoute: typeof Char123LangChar125Menu3dRoute
   Char123LangChar125PlantillasRoute: typeof Char123LangChar125PlantillasRoute
@@ -790,6 +852,7 @@ interface Char123LangChar125RouteRouteChildren {
   Char123LangChar125PreguntasRoute: typeof Char123LangChar125PreguntasRoute
   Char123LangChar125PrivacidadRoute: typeof Char123LangChar125PrivacidadRoute
   Char123LangChar125TerminosRoute: typeof Char123LangChar125TerminosRoute
+  Char123LangChar125TratamientoDeDatosRoute: typeof Char123LangChar125TratamientoDeDatosRoute
   Char123LangChar125IndexRoute: typeof Char123LangChar125IndexRoute
   Char123LangChar125CaracteristicasModuloRoute: typeof Char123LangChar125CaracteristicasModuloRoute
   Char123LangChar125ParaTipoRoute: typeof Char123LangChar125ParaTipoRoute
@@ -798,7 +861,9 @@ interface Char123LangChar125RouteRouteChildren {
 
 const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren =
   {
+    Char123LangChar125CookiesRoute: Char123LangChar125CookiesRoute,
     Char123LangChar125CrearRoute: Char123LangChar125CrearRoute,
+    Char123LangChar125GarantiasRoute: Char123LangChar125GarantiasRoute,
     Char123LangChar125LlaveEnManoRoute: Char123LangChar125LlaveEnManoRoute,
     Char123LangChar125Menu3dRoute: Char123LangChar125Menu3dRoute,
     Char123LangChar125PlantillasRoute: Char123LangChar125PlantillasRoute,
@@ -806,6 +871,8 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
     Char123LangChar125PreguntasRoute: Char123LangChar125PreguntasRoute,
     Char123LangChar125PrivacidadRoute: Char123LangChar125PrivacidadRoute,
     Char123LangChar125TerminosRoute: Char123LangChar125TerminosRoute,
+    Char123LangChar125TratamientoDeDatosRoute:
+      Char123LangChar125TratamientoDeDatosRoute,
     Char123LangChar125IndexRoute: Char123LangChar125IndexRoute,
     Char123LangChar125CaracteristicasModuloRoute:
       Char123LangChar125CaracteristicasModuloRoute,

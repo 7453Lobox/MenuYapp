@@ -5,10 +5,11 @@ import { annualPrice, MODULE_KEYS, NO_MODULES, normalizeMode, packApplies, planQ
 import { Head, Points } from "./Blocks";
 import { useSales } from "./context";
 import { CurrencyPicker } from "./Shell";
+import { perDay } from "./Wins";
 
 const FEATURE: Record<ModuleKey, string> = { caja: "caja", cocina: "cocina", mesero: "mesero", domicilios: "domicilios", facturacion: "factura", ar: "ar", pagos: "pagos" };
 export function Prices({ builder = false, h1 = false }: { builder?: boolean; h1?: boolean }) {
-  const { t, data, price, to, converted, currency } = useSales(), p = t.price, pr = data.pricing, [mode, setMode] = useState<"full" | "menu">("full");
+  const { t, data, price, to, converted, currency } = useSales(), p = t.price, pr = data.pricing, [mode, setMode] = useState<"full" | "menu">("full"), [all, setAll] = useState<PlanId | null>(null);
   return (
     <section className="sl-sec" id="precios"><div className="sl-wrap">
       {h1 ? <div className="sl-head"><h1>{p.title}</h1><p>{p.lead}</p></div> : <Head title={p.title} lead={p.lead} />}
@@ -16,14 +17,16 @@ export function Prices({ builder = false, h1 = false }: { builder?: boolean; h1?
       <div className="sl-plans">{pr.plans.map((plan) => {
         const text = p.plans[plan.id]!, best = plan.id === "pro", year = annualPrice(plan.id, normalizeMode(plan.id, mode), false, pr);
         return (
-          <article key={plan.id} className={best ? "best" : ""}>
+          <article key={plan.id} className={`${best ? "best" : ""} ${all === plan.id ? "all" : ""}`}>
             <h3>{text.name}{best && <em>{p.recommended}</em>}</h3><p>{text.desc}</p>
-            <div className="sl-amount"><b>{price(year)}</b> <span>{p.from}</span><small>{plan.monthly ? fill(p.plusMonth, { x: price(plan.monthly) }) : p.noMonthly}</small></div>
+            <div className="sl-amount"><b>{price(year)}</b> <span>{p.from}</span><small>{plan.monthly ? fill(p.plusMonth, { x: price(plan.monthly) }) : p.noMonthly}</small><i>{perDay(p.perDay, year, plan.monthly, price)}</i></div>
             <a className={best ? "btn-fire" : "btn-ghost"} href={to("/crear")}>{p.start}</a>
             <Points list={text.points.filter((x) => mode === "full" || !/landing|page d'accueil|Startseite/i.test(x) || plan.id === "esencial").map((x) => fill(x, { x: price(pr.extraBranch.setup), y: price(pr.extraBranch.monthly) }))} />
+            <button type="button" className="sl-link sl-all" aria-expanded={all === plan.id} onClick={() => setAll(all === plan.id ? null : plan.id)}>{all === plan.id ? p.lessIn : p.allIn}<span className="sr-only"> · {text.name}</span></button>
           </article>
         );
       })}</div>
+      <ul className="sl-calm">{p.calm.map((x) => <li key={x}><Check size={17} strokeWidth={3} aria-hidden />{x}</li>)}<li><a className="sl-link" href={to("/garantias")}>{p.guarantee} <ArrowRight size={16} aria-hidden /></a></li></ul>
       <div className="sl-addon"><div><h3>{p.arName}</h3><p>{fill(p.arText, { n: pr.arDishes })}</p></div><b>{price(pr.arSetup)} <small>{p.once}</small> + {price(pr.modules.ar.price)} <small>/ {p.month}</small></b><a className="sl-link" href={to("/menu-3d")}>{t.ar.cta} <ArrowRight size={16} /></a></div>
       <p className="sl-fine">{p.pay} {p.abroad} {fill(p.prepaid, { a: pr.discounts.semester, b: pr.discounts.year })} {converted && fill(p.approx, { x: currency })}{converted && <> <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer nofollow">Rates By Exchange Rate API</a></>}</p>
       {builder ? <Builder /> : <p className="sl-center"><a className="btn-ghost" href={`${to("/precios")}#arma-tu-plan`}>{p.build} <ArrowRight size={17} /></a></p>}

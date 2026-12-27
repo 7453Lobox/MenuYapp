@@ -19,4 +19,4 @@ export function salesHead({ lang, path, title, text, image = "/s/og.png", graph 
   };
 }
 export const faqLd = (items: string[][]) => ({ "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
-export const SALES_PAGES = ["/", "/caracteristicas", "/plantillas", "/menu-3d", "/llave-en-mano", "/precios", "/preguntas"];
+export const SALES_PAGES = ["/", "/caracteristicas", "/plantillas", "/menu-3d", "/llave-en-mano", "/precios", "/preguntas", "/terminos", "/privacidad", "/garantias", "/tratamiento-de-datos", "/cookies"];

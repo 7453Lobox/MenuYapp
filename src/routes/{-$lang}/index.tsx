@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Ar, Faq, Final, Hero, How, Modules, Niches, Roi, TemplateRail, Ways } from "@/components/sales/Blocks";
 import { Prices } from "@/components/sales/Prices";
+import { Pains, Quotes, Wins } from "@/components/sales/Wins";
 import { Shell } from "@/components/sales/Shell";
 import { faqLd, salesHead } from "@/lib/sales-seo";
 import { annualPrice, normalizeMode } from "@/lib/billing";
@@ -16,5 +17,5 @@ export const Route = createFileRoute("/{-$lang}/")({
       faqLd(d.t.faq.items.slice(0, 7)),
     ] });
   },
-  component: () => <Shell><Hero /><Ways /><How /><Ar /><Roi /><TemplateRail /><Modules /><Niches /><Prices /><Faq /><Final /></Shell>,
+  component: () => <Shell><Hero /><Pains /><Ways /><How /><Wins /><Ar /><Roi /><TemplateRail /><Modules /><Niches /><Prices /><Quotes /><Faq /><Final /></Shell>,
 });

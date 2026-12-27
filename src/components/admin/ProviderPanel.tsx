@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { MessageCircle, ImageUp, RotateCcw, WalletCards } from "lucide-react";
+import { MessageCircle, ImageUp, RotateCcw, Scale, WalletCards } from "lucide-react";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { readPhoto } from "@/components/admin/readImage";
 import { phoneLabel, waDigits } from "@/lib/brand";
-import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, providerDiff, providerWarnings, type AccountKey, type Provider, type ProviderAccount } from "@/lib/provider";
+import { ACCOUNT_KEYS, ACCOUNT_LABEL, accountText, DEFAULT_PROVIDER, LEGAL_KEYS, LEGAL_LABEL, providerDiff, providerWarnings, type AccountKey, type Provider, type ProviderAccount } from "@/lib/provider";
 import { providerAdmin } from "@/lib/provider.functions";
 
 const KEY = ["provider-admin"] as const;
@@ -49,6 +49,12 @@ export function ProviderPanel() {
             <small>Aquí llegan los avisos de pago y los cambios de plan. {wa && `Se lee como ${phoneLabel(wa)}.`}</small>
           </label>
         </div>
+      </article>
+
+      <article className="sa-card">
+        <h3><Scale size={19} /> Tus datos legales</h3>
+        <p>Salen en las páginas legales de tu web (términos, garantías, datos y cookies). Lo que dejes vacío no se muestra.</p>
+        <div className="sa-grid">{LEGAL_KEYS.map((k) => <label key={k} className="sa-field"><span>{LEGAL_LABEL[k]}</span><input className="adm-field" maxLength={120} autoComplete="off" value={p.legal[k]} onChange={(e) => setP((x) => ({ ...x, legal: { ...x.legal, [k]: e.target.value } }))} /></label>)}</div>
       </article>
 
       <article className="sa-card">

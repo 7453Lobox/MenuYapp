@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { legalText, PLATFORM_LEGAL } from "@/i18n/sales/platform-legal";
+import { legalBlocks, legalParts } from "@/lib/legal";
 import { accountText, DEFAULT_PROVIDER, normalizeProvider, providerDiff, providerWa, providerWarnings } from "@/lib/provider";
 import { DEFAULT_PRICING, normalizePricing, planById, pricingDiff } from "@/lib/billing";
 
@@ -26,7 +28,7 @@ describe("Cobros y contacto", () => {
     const b = normalizeProvider({ name: "MenuYApp", whatsapp: "3112223344", accounts: { nequi: { on: true, number: "300", holder: "" }, bancolombia: { on: false }, daviplata: { on: false } } });
     expect(providerDiff(DEFAULT_PROVIDER, DEFAULT_PROVIDER)).toEqual([]);
     expect(providerDiff(DEFAULT_PROVIDER, b)).toEqual(["WhatsApp: 302 252 5442 → 311 222 3344", "Nequi · cuenta: vacío → 300", "Bancolombia: se oculta", "Daviplata: se oculta"]);
-    expect(providerWarnings(b)).toEqual([expect.stringMatching(/Bre-B no tiene titular/), expect.stringMatching(/Nequi no tiene titular/)]);
+    expect(providerWarnings(b)).toEqual([expect.stringMatching(/^Datos legales sin llenar: .*teléfono\./), expect.stringMatching(/Bre-B no tiene titular/), expect.stringMatching(/Nequi no tiene titular/)]);
   });
   it("Bre-B: aparece aunque lo guardado sea anterior, y otra llave nunca muestra el QR de fábrica", () => {
     expect(normalizeProvider({ accounts: { nequi: { on: true } } }).accounts.breb).toMatchObject({ on: true, number: "5425537", qr: "/pay/breb-5425537.png" });
@@ -38,5 +40,17 @@ describe("Cobros y contacto", () => {
     expect(planById("pro", normalizePricing({ plans: [{ id: "pro", monthly: 80000 }] })).desc).toBe(planById("pro").desc);
     const b = normalizePricing({ plans: [{ id: "pro", desc: "Todo en tu celular" }] });
     expect(pricingDiff(DEFAULT_PRICING, b)).toEqual([expect.stringMatching(/frase corta: .* → Todo en tu celular/)]);
+  });
+  it("datos legales: se guardan, se comparan y solo se muestra lo que está lleno", () => {
+    const p = normalizeProvider({ legal: { name: " Ana Ruiz ", id: 5, city: "Cali, Colombia" } });
+    expect(p.legal).toEqual({ name: "Ana Ruiz", id: "", address: "", city: "Cali, Colombia", phone: "" });
+    expect(providerDiff(DEFAULT_PROVIDER, p)).toContain("Nombre completo o razón social: vacío → Ana Ruiz");
+    for (const d of Object.values(PLATFORM_LEGAL)) {
+      const mine = legalText(d.text, p.legal), none = legalText(d.text, DEFAULT_PROVIDER.legal);
+      expect(mine).toContain("Ana Ruiz"); expect(mine).toContain("Cali, Colombia"); expect(mine).not.toContain("Dirección:");
+      expect(none).toContain("Xatrix Design"); expect(mine + none).not.toMatch(/\{\{|undefined/);
+      // Every link is drawn as a link, also the e-mail.
+      for (const b of legalBlocks(mine)) for (const v of [b.v].flat()) for (const x of legalParts(v)) if (x.t === "text") expect(x.v).not.toContain("](");
+    }
   });
 });

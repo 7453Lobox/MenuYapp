@@ -61,8 +61,9 @@ function Footer() {
         <nav aria-label={t.foot.product}><b>{t.foot.product}</b>{MODULE_SLUGS.map((k) => <a key={k} href={to(`/caracteristicas/${k}`)}>{t.features[k]!.name}</a>)}<a href={to("/menu-3d")}>{t.nav.ar}</a></nav>
         <nav aria-label={t.foot.business}><b>{t.foot.business}</b>{NICHE_SLUGS.map((k) => <a key={k} href={to(`/para/${k}`)}>{t.niche.items[k]!.name}</a>)}</nav>
         <nav aria-label={t.foot.company}><b>{t.foot.company}</b><a href={to("/plantillas")}>{t.nav.templates}</a><a href={to("/llave-en-mano")}>{t.ways.done.name}</a><a href={to("/precios")}>{t.nav.prices}</a><a href={to("/preguntas")}>{t.nav.faq}</a><a href="/ingresar">{t.nav.signIn}</a><a href={wa()} target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:hola@menuyapp.com">hola@menuyapp.com</a></nav>
+        <nav aria-label={t.foot.legal}><b>{t.foot.legal}</b><a href={to("/terminos")}>{t.foot.terms}</a><a href={to("/privacidad")}>{t.foot.privacy}</a><a href={to("/garantias")}>{t.foot.guarantee}</a><a href={to("/tratamiento-de-datos")}>{t.foot.habeas}</a><a href={to("/cookies")}>{t.foot.cookies}</a></nav>
       </div>
-      <div className="sl-wrap sl-foot-end"><span>© {new Date().getFullYear()} MenuYApp. {t.foot.rights}</span><span><a href={to("/terminos")}>{t.foot.terms}</a><a href={to("/privacidad")}>{t.foot.privacy}</a></span></div>
+      <div className="sl-wrap sl-foot-end"><span>© {new Date().getFullYear()} MenuYApp. {t.foot.rights} {t.foot.by} <a href="https://www.xatrix.co/" target="_blank" rel="noopener">Xatrix.co</a></span></div>
     </footer>
   );
 }

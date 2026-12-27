@@ -310,10 +310,10 @@ export function legalBlocks(text: string): LegalBlock[] {
   return out.filter((b, i) => b.t !== "h" || (out[i + 1] && out[i + 1]!.t !== "h"));
 }
 export type LegalPart = { t: "text" | "b"; v: string } | { t: "a"; v: string; href: string };
-/** Bold and links. Only https:// and pages of this site are turned into links. */
+/** Bold and links. Only https://, e-mail and pages of this site are turned into links. */
 export const legalParts = (line: string): LegalPart[] =>
-  line.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\((?:https:\/\/|\/(?!\/))[^\s)]+\))/).filter(Boolean).map((s): LegalPart => {
-    const a = s.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+|\/(?!\/)[^\s)]+)\)$/);
+  line.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\((?:https:\/\/|mailto:|\/(?!\/))[^\s)]+\))/).filter(Boolean).map((s): LegalPart => {
+    const a = s.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+|mailto:[^\s)]+|\/(?!\/)[^\s)]+)\)$/);
     return a ? { t: "a", v: a[1]!, href: a[2]! } : /^\*\*.+\*\*$/.test(s) ? { t: "b", v: s.slice(2, -2) } : { t: "text", v: s };
   });
 
