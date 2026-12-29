@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, BadgeDollarSign, Boxes, Building2, ChevronDown, FlaskConical, Globe2, History, Inbox, LayoutDashboard, FileSpreadsheet, Percent, LogOut, PanelLeft, PanelTop, Megaphone, Menu as MenuIcon, ReceiptText, Settings2, ShieldCheck, Users as UsersIcon, Wallet, X, type LucideIcon } from "lucide-react";
+import { Activity, BadgeDollarSign, Boxes, Building2, ChevronDown, FlaskConical, Globe2, History, Image as ImageIcon, Inbox, LayoutDashboard, FileSpreadsheet, Percent, LogOut, PanelLeft, PanelTop, Megaphone, Menu as MenuIcon, ReceiptText, Settings2, ShieldCheck, Users as UsersIcon, Wallet, X, type LucideIcon } from "lucide-react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { CenterPage, Logo } from "@/components/app/Pages";
 import { Defs } from "@/components/admin/charts";
@@ -8,16 +8,16 @@ import { LoginForm } from "@/components/admin/LoginForm";
 import { appClient } from "@/lib/app-client";
 import { usePlatform } from "./shared";
 
-export const SUPER_TABS = ["dashboard", "reportes", "mapa", "bitacora", "restaurantes", "usuarios", "interesados", "pagos", "historial", "precios", "promos", "comisiones", "modulos", "seguridad", "contacto", "pruebas", "sistema"] as const;
+export const SUPER_TABS = ["dashboard", "reportes", "mapa", "bitacora", "restaurantes", "usuarios", "interesados", "pagos", "historial", "precios", "promos", "comisiones", "modulos", "seguridad", "contacto", "ingreso", "pruebas", "sistema"] as const;
 export type SuperTab = (typeof SUPER_TABS)[number];
 const INFO: Record<SuperTab, [string, LucideIcon]> = {
   dashboard: ["Dashboard", LayoutDashboard], reportes: ["Reportes", FileSpreadsheet], comisiones: ["Comisiones", Percent], mapa: ["Mapa en vivo", Globe2], bitacora: ["Bitácora", History], restaurantes: ["Restaurantes", Building2], usuarios: ["Usuarios", UsersIcon], interesados: ["Interesados", Inbox],
-  pagos: ["Pagos por confirmar", Wallet], historial: ["Historial de pagos", ReceiptText], precios: ["Planes y precios", BadgeDollarSign], promos: ["Promociones", Megaphone], modulos: ["Módulos", Boxes], seguridad: ["Seguridad", ShieldCheck], contacto: ["Cobros y contacto", Settings2], sistema: ["Sistema", Activity], pruebas: ["Datos de prueba", FlaskConical],
+  pagos: ["Pagos por confirmar", Wallet], historial: ["Historial de pagos", ReceiptText], precios: ["Planes y precios", BadgeDollarSign], promos: ["Promociones", Megaphone], modulos: ["Módulos", Boxes], seguridad: ["Seguridad", ShieldCheck], contacto: ["Cobros y contacto", Settings2], ingreso: ["Pantalla de ingreso", ImageIcon], sistema: ["Sistema", Activity], pruebas: ["Datos de prueba", FlaskConical],
 };
 /** Side menu, the main one. */
-const SIDE: [string, SuperTab[]][] = [["", ["dashboard", "reportes"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Plataforma", ["modulos", "seguridad", "contacto", "sistema", "pruebas"]]];
+const SIDE: [string, SuperTab[]][] = [["", ["dashboard", "reportes"]], ["Operación", ["mapa", "bitacora"]], ["Clientes", ["restaurantes", "usuarios", "interesados"]], ["Dinero", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Plataforma", ["modulos", "seguridad", "contacto", "ingreso", "sistema", "pruebas"]]];
 /** The same sections for those who prefer the menu at the top. */
-const GROUPS: [string, SuperTab[]][] = [["Dashboard", ["dashboard"]], ["Restaurantes", ["restaurantes", "usuarios", "interesados"]], ["Pagos", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Mapa en vivo", ["mapa"]], ["Reportes", ["reportes"]], ["Sistema", ["sistema", "seguridad", "bitacora", "modulos", "contacto", "pruebas"]]];
+const GROUPS: [string, SuperTab[]][] = [["Dashboard", ["dashboard"]], ["Restaurantes", ["restaurantes", "usuarios", "interesados"]], ["Pagos", ["pagos", "historial", "precios", "promos", "comisiones"]], ["Mapa en vivo", ["mapa"]], ["Reportes", ["reportes"]], ["Sistema", ["sistema", "seguridad", "bitacora", "modulos", "contacto", "ingreso", "pruebas"]]];
 const LOOKS = [["marca", "Marca", "#FF6A33"], ["dark", "Oscuro", "#10131A"], ["light", "Claro", "#FFFFFF"]] as const;
 type Look = (typeof LOOKS)[number][0];
 

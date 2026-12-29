@@ -115,3 +115,9 @@ html[data-theme="dark"]:has(.pf) { --side: #11141D; --side2: #202636; --side-lin
 .co-body > section { min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .co-body > section > div:first-child h2 { display: none; }
 .co-view { display: flex; gap: 6px; } .co-view button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 14px; font-weight: 600; } .co-view button.on { background: var(--ink); color: var(--ink-fg); border-color: transparent; }
+
+/* «Pantalla de ingreso»: the real page made small, next to its controls. */
+.ll { display: grid; gap: 20px; align-items: start; } .ll-view { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #2a211a; } .ll.phone .ll-view { max-width: 260px; margin-inline: auto; border-radius: 22px; }
+.ll-view iframe { position: absolute; inset: 0 auto auto 0; max-width: none; border: 0; transform-origin: 0 0; pointer-events: none; }
+.ll-set { display: grid; gap: 16px; min-width: 0; } .ll-slide { display: grid; gap: 6px; font-size: 14px; font-weight: 600; } .ll-slide span { display: flex; justify-content: space-between; gap: 10px; } .ll-slide b { color: var(--muted-foreground); font-weight: 600; } .ll-slide input { width: 100%; min-height: 28px; accent-color: var(--primary); }
+@media (min-width: 900px) { .ll { grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); } .ll.phone { grid-template-columns: 260px minmax(240px, 420px); } }

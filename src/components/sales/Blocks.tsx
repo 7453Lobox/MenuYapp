@@ -137,7 +137,7 @@ export function Modules() {
 /** Real captures of the product. */
 export const Shot = ({ k, alt }: { k: string; alt: string }) => <figure className="sl-shot"><img src={`/s/${k}.webp`} alt={alt} loading="lazy" width={1280} height={800} /></figure>;
 export function Niches() {
-  const { t, to } = useSales(), img: Record<string, string> = { hamburgueserias: "brasa-a", pizzerias: "pizzeria-a", sushi: "minimal-a", cafeterias: "cafe-a", bares: "nocturno-a", "comida-rapida": "street-a", saludable: "saludable-a", "alta-cocina": "gourmet-a" };
+  const { t, to } = useSales(), img: Record<string, string> = { hamburgueserias: "d/brasa-clasica-de-brasa", pizzerias: "d/pizzeria-margarita", sushi: "minimal-a", cafeterias: "d/cafe-latte-de-vainilla", bares: "d/nocturno-old-fashioned", "comida-rapida": "d/street-combo-perro", saludable: "d/saludable-bowl-vegano", "alta-cocina": "d/gourmet-pesca-de-linea" };
   return <section className="sl-sec"><div className="sl-wrap"><Head title={t.niche.title} /><div className="sl-niches">{NICHE_SLUGS.map((k, i) => <Reveal key={k} kind="photo" delay={(i % 4) * 70}><a href={to(`/para/${k}`)}><img src={`/t/${img[k]}.webp`} alt="" loading="lazy" /><b>{t.niche.items[k]!.name}</b></a></Reveal>)}</div></div></section>;
 }
 export function Faq({ full = false, h1 = false }: { full?: boolean; h1?: boolean }) {

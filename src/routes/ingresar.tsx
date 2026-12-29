@@ -15,9 +15,9 @@ const NOTE: Record<string, string> = {
   "usa-clave": "Ya tienes una cuenta con ese correo. Entra con tu contraseña.", fallo: "No se pudo completar el ingreso. Intenta de nuevo o usa tu contraseña.",
 };
 export const Route = createFileRoute("/ingresar")({
-  ssr: false, validateSearch: z.object({ aviso: z.string().optional() }),
+  ssr: false, validateSearch: z.object({ aviso: z.string().optional(), muestra: z.coerce.number().optional().catch(undefined) }),
   head: () => ({ meta: [{ title: "Ingresar · MenuYApp" }, { name: "robots", content: "noindex" }] }),
-  component: SignIn,
+  component: () => Route.useSearch().muestra ? <LoginForm sample next="/ingresar" footer={<p>¿Aún no tienes tu menú? <a href="/crear">Créalo gratis</a></p>} /> : <SignIn />,
 });
 type Me = { name: string; superadmin: boolean; restaurants: MyRestaurant[] };
 

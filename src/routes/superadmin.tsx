@@ -8,6 +8,7 @@ import { PricingPanel } from "@/components/admin/PricingPanel";
 import { PromosPanel } from "@/components/admin/PromosPanel";
 import { ProviderPanel } from "@/components/admin/ProviderPanel";
 import { Dashboard } from "@/components/admin/super/Dashboard";
+import { LoginLook } from "@/components/admin/super/LoginLook";
 import { LogView } from "@/components/admin/super/LogView";
 import { MapView, VIEWS } from "@/components/admin/super/MapView";
 import { Commissions } from "@/components/admin/super/Commissions";
@@ -43,7 +44,7 @@ function Body() {
   const { ref } = Route.useSearch(), at = useAt(), q = usePlatform();
   const wait = !q.data && (["restaurantes", "interesados", "pagos"] as SuperTab[]).includes(at);
   return wait ? <p>{q.isError ? "No se pudo cargar. Revisa tu conexión." : "Cargando…"}</p> : at === "dashboard" ? <Dashboard /> : at === "reportes" ? <Reports /> : at === "comisiones" ? <Commissions /> : at === "mapa" ? <MapView /> : at === "bitacora" ? <LogView /> : at === "restaurantes" ? <Restaurants list={q.data!.restaurants} /> : at === "usuarios" ? <Users /> : at === "interesados" ? <Leads list={q.data!.leads} />
-          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : at === "pruebas" ? <TestData /> : <System />;
+          : at === "pagos" ? <Pending highlight={ref} /> : at === "historial" ? <Payments /> : at === "precios" ? <PricingPanel /> : at === "promos" ? <PromosPanel /> : at === "modulos" ? <Modules /> : at === "seguridad" ? <Security /> : at === "contacto" ? <ProviderPanel /> : at === "ingreso" ? <LoginLook /> : at === "pruebas" ? <TestData /> : <System />;
 }
 
 const KIND: Record<string, string> = { llave: "Llave en Mano", multi: "Multi-Sedes", ar: "3D y Realidad Aumentada", carta: "Envió su carta", duda: "Pregunta" };

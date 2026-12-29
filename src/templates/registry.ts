@@ -29,7 +29,7 @@ const cat = (name: string, items: Raw[], extra: Partial<SampleCategory> = {}): S
 const TERM = pick("termino", "Término de la carne", 1, 1, "Tres cuartos", "Medio", "Bien asada");
 const DRINK = pick("bebida", "Bebida", 1, 1, "Gaseosa", "Limonada", "Agua");
 
-export const TEMPLATES: Template[] = [
+const BASE: Template[] = [
   {
     id: "brasa", name: "Brasa", tagline: "Madera, fuego y fotos grandes", niches: ["Hamburguesas", "Asados", "Parrilla"], scheme: "dark",
     vars: { bg: "#17100C", fg: "#FBF3EA", card: "#241912", card2: "#2F2119", border: "#46332A", muted: "#C3B0A1", primary: "#F26A1B", accent: "#F7B267", ink: "#0D0806", inkFg: "#FBF3EA" },
@@ -188,6 +188,8 @@ export const TEMPLATES: Template[] = [
     featured: ["lomo-madurado-y-oro", "vieiras-y-trufa", "copa-de-reserva", "pesca-de-linea"], combos: "menu-degustacion",
   },
 ];
+/** A dish without its own `img` uses `public/t/d/<template id>-<dish id>.webp` (the dish id is the slug of its name). */
+export const TEMPLATES: Template[] = BASE.map((t) => ({ ...t, menu: t.menu.map((c) => ({ ...c, items: c.items.map((d) => ({ ...d, img: d.img ?? `/t/d/${t.id}-${d.id}.webp` })) })) }));
 export const TEMPLATE_IDS = TEMPLATES.map((t) => t.id) as [TemplateId, ...TemplateId[]];
 export const template = (id: string | null | undefined): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]!;
 

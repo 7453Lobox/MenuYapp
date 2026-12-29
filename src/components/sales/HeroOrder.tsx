@@ -5,7 +5,7 @@ import { samplePrice } from "@/templates/registry";
 import { money } from "@/lib/money";
 import { useSales } from "./context";
 
-const PHOTOS = ["/t/brasa-a.webp", "/t/brasa-b.webp", "/t/brasa-c.webp"];
+const PHOTOS = ["/t/brasa-a.webp", "/t/d/brasa-costillas-bbq.webp", "/t/brasa-c.webp"];
 /** The product in one glance: what the guest taps on the phone is what the restaurant reads on WhatsApp. */
 export function HeroOrder() {
   const { t, currency } = useSales(), h = t.hero;

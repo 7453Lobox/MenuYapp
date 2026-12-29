@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AuthPage } from "@/components/admin/AuthPage";
 import { Logo } from "@/components/app/Pages";
 import { PasswordField } from "@/components/admin/PasswordField";
 import { access } from "@/lib/access.functions";
@@ -25,10 +26,10 @@ function Reset() {
     catch (err) { toast.error(err instanceof Error ? err.message : "El enlace venció"); } finally { setBusy(false); }
   };
   return (
-    <main className="auth-page"><form onSubmit={submit} className="auth-card">
+    <AuthPage><form onSubmit={submit} className="auth-card">
       <a href="/" aria-label="MenuYApp, inicio"><Logo /></a><h1>Nueva contraseña</h1><p>{PASSWORD_HINT}</p>
       <PasswordField value={pw} onChange={setPw} placeholder="Nueva contraseña" /><PasswordField value={again} onChange={setAgain} placeholder="Repite la contraseña" />
       <button className="btn-fire w-full justify-center" disabled={busy || !token}>{busy ? "Guardando…" : token ? "Guardar" : "El enlace no es válido"}</button>
-    </form></main>
+    </form></AuthPage>
   );
 }

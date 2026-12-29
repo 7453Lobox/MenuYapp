@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
+import { AuthPage } from "@/components/admin/AuthPage";
 import { Logo } from "@/components/app/Pages";
 import { Robot } from "@/components/app/Robot";
 import { PasswordField } from "@/components/admin/PasswordField";
@@ -27,7 +28,7 @@ export function SocialButtons({ next, label = "Continuar con" }: { next: string;
 }
 
 /** Sign in to the platform, or to one restaurant when it shows its brand. */
-export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { name: string; logoSrc: string } | undefined; next: string; onIn?: ((r: { superadmin: boolean; restaurants: MyRestaurant[] }) => void) | undefined; onLocked?: ((lock: LockInfo) => void) | undefined; footer?: ReactNode }) {
+export function LoginForm({ brand, next, onIn, onLocked, footer, sample = false }: { sample?: boolean; brand?: { name: string; logoSrc: string } | undefined; next: string; onIn?: ((r: { superadmin: boolean; restaurants: MyRestaurant[] }) => void) | undefined; onLocked?: ((lock: LockInfo) => void) | undefined; footer?: ReactNode }) {
   const [mode, setMode] = useState<"in" | "forgot">("in"), [mail, setMail] = useState(""), [password, setPassword] = useState(""), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), [code, setCode] = useState(""), [robot, setRobot] = useState(""), [round, setRound] = useState(0), [temp, setTemp] = useState(false), [fresh, setFresh] = useState(""), [again, setAgain] = useState(""), [invite, setInvite] = useState<{ renew: boolean } | null>(null), [joinKey, setJoinKey] = useState("");
   // A new password is chosen with a temporary one, or when another restaurant opened the account.
   const renew = temp || !!invite?.renew, asking = temp || !!invite;
@@ -56,7 +57,7 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
     } catch (err) { toast.error(err instanceof Error ? err.message : "No se pudo completar. Intenta de nuevo."); } finally { setBusy(false); setRound((n) => n + 1); }
   };
   return (
-    <main className="auth-page">
+    <AuthPage sample={sample}>
       <form onSubmit={submit} className="auth-card" noValidate>
         {brand ? <div className="auth-brand">{brand.logoSrc && <img src={brand.logoSrc} alt="" />}<b>{brand.name}</b></div> : <a href="/" aria-label="MenuYApp, inicio"><Logo /></a>}
         <h1>{invite ? `Únete ${brand ? `a ${brand.name}` : "al equipo"}` : temp ? "Crea tu contraseña" : mode === "in" ? (brand ? "Entra a tu panel" : "Bienvenido de nuevo") : "Recupera tu acceso"}</h1>
@@ -67,11 +68,11 @@ export function LoginForm({ brand, next, onIn, onLocked, footer }: { brand?: { n
         {renew && <><label>Contraseña nueva<PasswordField value={fresh} onChange={setFresh} placeholder="Tu contraseña nueva" autoComplete="new-password" /><small>{PASSWORD_HINT}</small></label><label>Repítela<PasswordField value={again} onChange={setAgain} placeholder="La misma contraseña" autoComplete="new-password" /></label></>}
         {mode === "in" && !asking && <label>Contraseña<PasswordField value={password} onChange={setPassword} placeholder="Tu contraseña" autoComplete="current-password" /></label>}
         {mode === "in" && ask && <label>Código de seguridad<input className="adm-field" autoFocus autoComplete="one-time-code" maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 números de tu aplicación" /><small>¿No tienes el celular? Escribe uno de tus códigos de respaldo.</small></label>}
-        <Robot onToken={setRobot} round={round} blocked="Tu navegador bloqueó la comprobación contra robots. Desactiva el bloqueador para esta página y recárgala." />
+        {!sample && <Robot onToken={setRobot} round={round} blocked="Tu navegador bloqueó la comprobación contra robots. Desactiva el bloqueador para esta página y recárgala." />}
         <button disabled={busy} className="btn-fire w-full justify-center">{busy ? "Un momento…" : asking ? (renew ? "Guardar y entrar" : "Entrar al equipo") : mode === "in" ? "Entrar" : "Enviar enlace"}</button>
         <button type="button" className="auth-link" onClick={() => { if (asking) back(); else setMode(mode === "in" ? "forgot" : "in"); }}>{mode === "in" && !asking ? "¿Olvidaste tu contraseña?" : "Volver"}</button>
         {footer}
       </form>
-    </main>
+    </AuthPage>
   );
 }

@@ -26,10 +26,14 @@ const SIGN: [RegExp, string][] = [[/^ffd8ff/, 'image/jpeg'], [/^89504e47/, 'imag
 /** Saves an uploaded photo and returns its address. The content decides the type, never what the browser says. */
 export async function storeImage(conn: Conn, v: string): Promise<string> {
   if (!v.startsWith('data:')) return v;
+  const { type, body } = imageBody(v);
+  return storeMedia(conn, type, body);
+}
+export function imageBody(v: string): { type: string; body: Buffer } {
   const body = Buffer.from(v.slice(v.indexOf(',') + 1), 'base64');
   const type = SIGN.find(([re]) => re.test(body.subarray(0, 12).toString('hex')))?.[1];
   if (!type) throw new Error('La foto no es válida. Usa JPG, PNG o WEBP.');
-  return storeMedia(conn, type, body);
+  return { type, body };
 }
 /** Room for photos and 3D models of one restaurant. */
 const QUOTA = 400 * 1024 * 1024;

@@ -65,7 +65,7 @@ html[data-theme="light"]:has(.pn) { color-scheme: light; --background: #F2F4F7; 
 .pn .pn-themes button { display: flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-height: 34px; padding: 5px 10px; border-radius: 7px; font-size: 13.5px; font-weight: 600; color: var(--muted-foreground); }
 .pn .pn-themes button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 4px rgb(0 0 0 / .2); } .pn-themes i { flex: none; width: 13px; height: 13px; border-radius: 4px; border: 1px solid rgb(128 128 128 / .55); } .pn-themes i.dark { background: #10131A; } .pn-themes i.light { background: #fff; } .pn-themes i.marca { background: linear-gradient(135deg, #2F8FE0, #D0479A 55%, #EE5A24); }
 html[data-theme="marca"] .pn-themes i.marca { background: var(--primary); }
-.pn-end > .pn-themes { display: none; } @media (min-width: 1240px) { .pn-end > .pn-themes { display: flex; } .pn-pop .pn-looks > div:first-child { display: none; } }
+.pn-end > .pn-themes { display: none; } @media (min-width: 1360px) { .pn-end > .pn-themes { display: flex; } .pn-pop .pn-looks > div:first-child { display: none; } }
 
 /* Softer corners everywhere in the panel, its dialogs included. */
 html:has(.pn) :is(.btn-fire, .btn-ghost, .btn-wa, .pos-btn, .pos-select, .courier-act, .ck-solid, .dash-cost-chips button, .dash-cost-chips span) { border-radius: 10px; }

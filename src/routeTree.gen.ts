@@ -38,6 +38,7 @@ import { Route as Char123LangChar125PrivacidadRouteImport } from './routes/{-$la
 import { Route as Char123LangChar125TerminosRouteImport } from './routes/{-$lang}/terminos'
 import { Route as Char123LangChar125TratamientoDeDatosRouteImport } from './routes/{-$lang}/tratamiento-de-datos'
 import { Route as ApiAuthProviderRouteImport } from './routes/api/auth.$provider'
+import { Route as ApiPhotoIdRouteImport } from './routes/api/photo.$id'
 import { Route as ApiPublicWompiWebhookRouteImport } from './routes/api/public/wompi-webhook'
 import { Route as PanelSlugIndexRouteImport } from './routes/panel.$slug.index'
 import { Route as PanelSlugEditorRouteImport } from './routes/panel.$slug.editor'
@@ -206,6 +207,11 @@ const ApiAuthProviderRoute = ApiAuthProviderRouteImport.update({
   path: '/api/auth/$provider',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPhotoIdRoute = ApiPhotoIdRouteImport.update({
+  id: '/api/photo/$id',
+  path: '/api/photo/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWompiWebhookRoute = ApiPublicWompiWebhookRouteImport.update({
   id: '/api/public/wompi-webhook',
   path: '/api/public/wompi-webhook',
@@ -300,6 +306,7 @@ export interface FileRoutesByFullPath {
   '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
+  '/api/photo/$id': typeof ApiPhotoIdRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
@@ -340,6 +347,7 @@ export interface FileRoutesByTo {
   '/panel': typeof PanelIndexRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
+  '/api/photo/$id': typeof ApiPhotoIdRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
@@ -384,6 +392,7 @@ export interface FileRoutesById {
   '/panel/': typeof PanelIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$provider': typeof ApiAuthProviderRoute
+  '/api/photo/$id': typeof ApiPhotoIdRoute
   '/api/public/wompi-webhook': typeof ApiPublicWompiWebhookRoute
   '/panel/$slug/editor': typeof PanelSlugEditorRoute
   '/r/$slug/admin': typeof RSlugAdminRoute
@@ -429,6 +438,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
+    | '/api/photo/$id'
     | '/api/public/wompi-webhook'
     | '/panel/$slug/editor'
     | '/r/$slug/admin'
@@ -469,6 +479,7 @@ export interface FileRouteTypes {
     | '/panel'
     | '/{-$lang}'
     | '/api/auth/$provider'
+    | '/api/photo/$id'
     | '/api/public/wompi-webhook'
     | '/panel/$slug/editor'
     | '/r/$slug/admin'
@@ -512,6 +523,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/{-$lang}/'
     | '/api/auth/$provider'
+    | '/api/photo/$id'
     | '/api/public/wompi-webhook'
     | '/panel/$slug/editor'
     | '/r/$slug/admin'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   SuperadminSlugRoute: typeof SuperadminSlugRoute
   PanelIndexRoute: typeof PanelIndexRoute
   ApiAuthProviderRoute: typeof ApiAuthProviderRoute
+  ApiPhotoIdRoute: typeof ApiPhotoIdRoute
   ApiPublicWompiWebhookRoute: typeof ApiPublicWompiWebhookRoute
   ApiMediaTidIdRoute: typeof ApiMediaTidIdRoute
   ApiPublicCobroSlugRoute: typeof ApiPublicCobroSlugRoute
@@ -754,6 +767,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthProviderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/photo/$id': {
+      id: '/api/photo/$id'
+      path: '/api/photo/$id'
+      fullPath: '/api/photo/$id'
+      preLoaderRoute: typeof ApiPhotoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/wompi-webhook': {
       id: '/api/public/wompi-webhook'
       path: '/api/public/wompi-webhook'
@@ -934,6 +954,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuperadminSlugRoute: SuperadminSlugRoute,
   PanelIndexRoute: PanelIndexRoute,
   ApiAuthProviderRoute: ApiAuthProviderRoute,
+  ApiPhotoIdRoute: ApiPhotoIdRoute,
   ApiPublicWompiWebhookRoute: ApiPublicWompiWebhookRoute,
   ApiMediaTidIdRoute: ApiMediaTidIdRoute,
   ApiPublicCobroSlugRoute: ApiPublicCobroSlugRoute,

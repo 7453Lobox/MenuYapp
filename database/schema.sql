@@ -272,6 +272,8 @@ CREATE TABLE IF NOT EXISTS leads (id CHAR(36) PRIMARY KEY, kind VARCHAR(20) NOT 
 CREATE TABLE IF NOT EXISTS branches (tenant_id INT UNSIGNED NOT NULL, id CHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(60) NOT NULL, address VARCHAR(120) NOT NULL DEFAULT '', whatsapp VARCHAR(15) NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE, sort INT NOT NULL DEFAULT 0, INDEX idx_branches (tenant_id, sort), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS categories (tenant_id INT UNSIGNED NOT NULL, id VARCHAR(80) NOT NULL, name VARCHAR(60) NOT NULL, note VARCHAR(160) NULL, img VARCHAR(500) NULL, visible BOOLEAN NOT NULL DEFAULT TRUE, sort INT NOT NULL DEFAULT 0, i18n JSON NULL, PRIMARY KEY (tenant_id,id), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS media (tenant_id INT UNSIGNED NOT NULL, id CHAR(24) NOT NULL, type VARCHAR(40) NOT NULL, bytes LONGBLOB NOT NULL, size INT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (tenant_id,id), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Fotos propias de MenuYApp (pantalla de ingreso), subidas en el Súper Admin.
+CREATE TABLE IF NOT EXISTS platform_media (id CHAR(24) PRIMARY KEY, type VARCHAR(40) NOT NULL, bytes LONGBLOB NOT NULL, size INT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT IGNORE INTO schema_version(version) VALUES (1);
 
 -- Bitácora detallada: quién, desde dónde, con qué equipo y qué cambió. Cada registro queda encadenado al anterior.
@@ -332,3 +334,6 @@ ALTER TABLE visits ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FAL
 
 -- Clave temporal creada por el Súper Admin: hasta cuándo sirve. Vacío = contraseña normal.
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS temp_until DATETIME NULL;
+
+-- Las demos de las plantillas creadas antes de tener todas las fotos toman la suya. Solo las demos y solo si falta.
+UPDATE menu_items m JOIN tenants t ON t.id=m.tenant_id SET m.img=CONCAT('/t/d/',t.template,'-',m.id,'.webp') WHERE t.is_demo=1 AND t.slug=CONCAT('demo-',t.template) AND m.img IS NULL;

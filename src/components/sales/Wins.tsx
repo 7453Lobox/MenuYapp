@@ -69,12 +69,12 @@ function useCount(goal: number) {
   }, [goal]);
   return n;
 }
-const SOLD = [[12, 9, 14], [18, 17, 15], [21, 26, 17], [29, 31, 18]], DISH = ["/t/brasa-a.webp", "/t/brasa-b.webp", "/t/brasa-c.webp"];
+const SOLD = [[12, 9, 14], [18, 17, 15], [21, 26, 17], [29, 31, 18]], DISH = ["/t/d/brasa-clasica-de-brasa.webp", "/t/d/brasa-punta-de-anca.webp", "/t/d/brasa-limonada-de-panela.webp"];
 function Top() {
   const { t } = useSales(), w = t.wins, [ref, i] = useBeat(SOLD.length, 1800), now = SOLD[i]!, order = [...now.keys()].sort((a, b) => now[b]! - now[a]!), max = Math.max(...now);
   return (
     <div ref={ref} className="wn-pic wn-top" aria-hidden><em>{w.example}</em><span>{w.top}</span>
-      <div>{now.map((n, k) => <div key={k} style={{ "--r": order.indexOf(k) } as React.CSSProperties}><img src={DISH[k]} alt="" width={40} height={40} loading="lazy" /><p><b>{t.hero.dishes[k]![0]}</b><i style={{ transform: `scaleX(${n / max})` }} /></p><strong>{n}</strong></div>)}</div>
+      <div>{now.map((n, k) => <div key={k} style={{ "--r": order.indexOf(k) } as React.CSSProperties}><img src={DISH[k]} alt="" width={40} height={40} loading="lazy" /><p><b>{w.sold[k]}</b><i style={{ transform: `scaleX(${n / max})` }} /></p><strong>{n}</strong></div>)}</div>
     </div>
   );
 }
