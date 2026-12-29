@@ -188,9 +188,10 @@ function OrderDetail({ order, close, update, deliver, busy }: { order: Dashboard
           <div className="dash-order-actions">
             {order.status !== "confirmed" && <button className="btn-fire" disabled={busy} onClick={() => update("confirmed")}><CheckCircle2 size={16} /> Confirmar</button>}
             {order.status === "confirmed" && !order.delivered && !order.demo && <button className="btn-fire" disabled={busy} onClick={deliver}><PackageCheck size={16} /> Marcar entregado</button>}
-            {order.status !== "pending" && !order.delivered && <button className="btn-ghost" disabled={busy} onClick={() => update("pending")}><RefreshCw size={16} /> Volver a pendiente</button>}
-            {order.status !== "cancelled" && <button className="btn-ghost danger" disabled={busy} onClick={() => update("cancelled")}><XCircle size={16} /> Cancelar pedido</button>}
+            {order.status !== "pending" && !order.delivered && !order.paid && <button className="btn-ghost" disabled={busy} onClick={() => update("pending")}><RefreshCw size={16} /> Volver a pendiente</button>}
+            {order.status !== "cancelled" && !order.paid && <button className="btn-ghost danger" disabled={busy} onClick={() => update("cancelled")}><XCircle size={16} /> Cancelar pedido</button>}
           </div>
+          {order.paid && order.status !== "cancelled" && <p className="text-sm text-muted-foreground">Ya está cobrado. Para cancelarlo, un administrador primero anula su comprobante en Caja.</p>}
         </div>
       </section>
     </div>

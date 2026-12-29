@@ -380,15 +380,33 @@ export async function voidReceipt(actor: Actor, id: string, reason: string) {
   });
 }
 
+/** What already has a valid receipt cannot stop being a sale: that receipt goes first. */
+async function uncharged(c: Conn, o: PosOrder) {
+  if (activeReceipt(o)) fail('El pedido ya está cobrado: primero anula su comprobante en Caja (Administrador)');
+  if (!o.tabId) return;
+  const [paid] = await q<{ n: number }>(c, 'SELECT COUNT(*) AS n FROM receipts WHERE tenant_id={T} AND tab_id=? AND voided_at IS NULL', [o.tabId]);
+  if (Number(paid?.n ?? 0) > 0) fail('La cuenta de esta mesa ya tiene pagos: primero anula esos cobros en Caja (Administrador)');
+}
+
 export async function cancelOrder(id: string, reason: string) {
   return tx(async (c) => {
     const o = await oneOrder(c, id, true);
-    if (activeReceipt(o)) fail('El pedido ya tiene comprobante: primero anúlalo (Administrador)');
-    if (o.tabId) {
-      const [paid] = await q<{ n: number }>(c, 'SELECT COUNT(*) AS n FROM receipts WHERE tenant_id={T} AND tab_id=? AND voided_at IS NULL', [o.tabId]);
-      if (Number(paid?.n ?? 0) > 0) fail('La cuenta de esta mesa ya tiene pagos: anúlalos antes de cancelar una ronda (Administrador)');
-    }
+    await uncharged(c, o);
     await run(c, "UPDATE orders SET status='cancelled', cancel_reason=?, updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?", [reason.trim().slice(0, 160) || 'Cancelado en caja', id]);
+    return oneOrder(c, id);
+  });
+}
+
+/** Status changed from Inicio. The same rules as Caja: what is already charged needs its receipt voided first. */
+export async function setStatus(id: string, status: 'pending' | 'confirmed' | 'cancelled') {
+  // Sample orders never reach the till.
+  const demo = await run(database(), 'UPDATE orders SET status=?,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=? AND is_demo=1', [status, id]);
+  if (demo.affectedRows) return null;
+  if (status === 'cancelled') return cancelOrder(id, 'Cancelado desde Inicio');
+  return tx(async (c) => {
+    const o = await oneOrder(c, id, true);
+    if (status === 'pending') await uncharged(c, o);
+    await run(c, `UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),wa_received_at=IF(status='confirmed',COALESCE(wa_received_at,UTC_TIMESTAMP(3)),IF(status='pending' AND kitchen='none' AND receipt_id IS NULL,NULL,wa_received_at)),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?`, [status, status, id]);
     return oneOrder(c, id);
   });
 }

@@ -22,7 +22,7 @@ export function TeamLink() {
   </article>;
 }
 /** Sends one person their way in. The password is never part of the message. */
-export function SendAccess({ who, className = "btn-ghost" }: { who: { name: string; email: string; role: string }; className?: string }) {
+export function SendAccess({ who, className = "btn-ghost" }: { who: { name: string; email: string; role: string; waiting?: boolean }; className?: string }) {
   const { slug } = useTenant(), { name } = useBrand();
   return <a className={className} target="_blank" rel="noopener noreferrer" href={share(teamInvite({ restaurant: name, url: panelAddress(slug), who }))}><MessageCircle size={15} /> Enviar acceso por WhatsApp</a>;
 }

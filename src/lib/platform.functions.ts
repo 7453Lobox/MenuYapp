@@ -94,21 +94,21 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
     const { normalizeService } = await import('./service');
     const { readPricing } = await import('./billing.server');
     const db = database();
-    let created: string | null = null;
+    let created: string | null = null, waiting = false;
     if (data.action === 'lead') {
       const [l] = await rows<{ name: string; status: string }>(db, 'SELECT name,status FROM leads WHERE id=?', [data.id]), LABEL = { new: 'Nuevo', contacted: 'Contactado', won: 'Ganado', lost: 'Perdido' } as Record<string, string>;
       await db.execute('UPDATE leads SET status=? WHERE id=?', [data.status, data.id]);
       if (l) await audit('lead', '', actor.id, db, { ref: l.name, changes: [{ field: 'Estado', from: LABEL[l.status] ?? l.status, to: LABEL[data.status]! }] });
     }
     if (data.action === 'create') {
-      const { createTenant, inTransaction, newId } = await import('./create.server');
-      const hash = await (await import('bcryptjs')).hash(data.owner.password, 12);
+      const { createTenant, inTransaction } = await import('./create.server'), { withTenant } = await import('./tenant.server'), { addToTeam } = await import('./invites.server');
       created = await inTransaction(async (conn) => {
-        const [old] = await rows<{ id: string }>(conn, 'SELECT id FROM accounts WHERE email=? FOR UPDATE', [data.owner.email]);
-        const id = old?.id ?? newId();
-        // Someone who already has an account keeps their own password.
-        if (!old) await conn.execute('INSERT INTO accounts(id,email,display_name,password_hash,lang) VALUES (?,?,?,?,?)', [id, data.owner.email, data.owner.name, hash, data.restaurant.lang]);
-        return (await createTenant(conn, { ...data.restaurant, ownerId: id })).slug;
+        const t = await createTenant(conn, { ...data.restaurant, ownerId: null });
+        // Someone who already has an account keeps their own password, and comes in with this one as key.
+        const who = await withTenant(t, () => addToTeam(conn, { ...data.owner, role: 'owner', createdIn: null, lang: data.restaurant.lang }));
+        waiting = who.waiting;
+        await conn.execute('UPDATE tenants SET created_by=? WHERE id=?', [who.id, t.id]);
+        return t.slug;
       });
       await audit('restaurant.create', created, actor.id);
     }
@@ -132,5 +132,5 @@ export const platformAdmin = createServerFn({ method: 'POST' }).middleware([safe
       return { ...r, demo: !!r.demo, test: !!r.test, createdAt: iso(r.createdAt), lastOrder: r.lastOrder ? iso(r.lastOrder) : null, mode: normalizeMode(r.plan, r.mode), paidUntil: day(r.paidUntil), cycleEnd: day(r.cycleEnd), items: Number(r.items), orders30: Number(r.orders30), ordersMonth: Number(r.ordersMonth), users: Number(r.users), usersMax: (() => { const l = normalizeLimits(parse(limits)); return LIMITED_ROLES.reduce((s, k) => s + l[k], 0); })(),
         state: sv.state, trialEnds: sv.trialEnds, monthly: paying ? monthlyAmount(r.plan, Number(extra), modulesMonthly((parse(modules) ?? {}) as Parameters<typeof modulesMonthly>[0], pricing), pricing) : 0 };
     });
-    return { created, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map(({ payload, brand, country: c, owned, ...p }): PendingRow => ({ ...p, items: payItems(payload, parse(owned) as Parameters<typeof payItems>[1], pricing), phone: phoneOf({ phone: p.phone, brand, country: c }), amount: Number(p.amount), createdAt: iso(p.createdAt), proofAt: p.proofAt ? iso(p.proofAt) : null })) };
+    return { created, waiting, restaurants, leads: leads.map((l) => ({ ...l, createdAt: iso(l.createdAt) })), pending: pending.map(({ payload, brand, country: c, owned, ...p }): PendingRow => ({ ...p, items: payItems(payload, parse(owned) as Parameters<typeof payItems>[1], pricing), phone: phoneOf({ phone: p.phone, brand, country: c }), amount: Number(p.amount), createdAt: iso(p.createdAt), proofAt: p.proofAt ? iso(p.proofAt) : null })) };
   });

@@ -80,6 +80,9 @@ export const extendTrial = (s: Pick<Service, "state" | "trialEnds">, days: numbe
   return addDays(s.state === "trial" && s.trialEnds > t ? s.trialEnds : t, days);
 };
 
+/** In trial, or stopped before buying a plan. Buying one, or the Super Admin activating it, clears `trialEnds`. */
+export const beforePlan = (s: Pick<Service, "state" | "trialEnds">) => s.state === "trial" || (s.state === "suspended" && !!s.trialEnds);
+
 export const TRIAL_OVER = "Terminó el período de prueba";
 /** Days the public menu stays open after a trial ends without a plan. */
 export const TRIAL_GRACE = 7;

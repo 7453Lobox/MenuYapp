@@ -14,7 +14,7 @@ export const BRANCH_KEY = ["branches"] as const;
 export const useBranches = (enabled = true) => { const call = useServerFn(branchAdmin); return useQuery({ queryKey: BRANCH_KEY, queryFn: () => call({ data: { action: "get" } }), enabled }); };
 
 /** Plan Multi: each branch with its address, WhatsApp, QR and people. */
-export function BranchesPanel() {
+export function BranchesPanel({ more = "amplía tu plan en Suscripción" }: { more?: string }) {
   const q = useBranches(), qc = useQueryClient(), call = useServerFn(branchAdmin), { slug } = useTenant();
   const [f, setF] = useState<BranchInput | null>(null);
   const m = useMutation({ mutationFn: (data: BranchAction) => call({ data }), onSuccess: (r) => { qc.setQueryData(BRANCH_KEY, r); setF(null); toast.success("Sedes actualizadas"); }, onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo guardar") });
@@ -22,7 +22,7 @@ export function BranchesPanel() {
   const { branches, max, people } = q.data, active = branches.filter((b) => b.active).length;
   return (
     <section className="adm-box">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl">Sedes</h2><p className="ed-help">{active} de {max} sedes activas. Para agregar más, amplía tu plan en Suscripción.</p></div>
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl">Sedes</h2><p className="ed-help">{active} de {max} sedes activas. Para agregar más, {more}.</p></div>
         <button type="button" className="btn-fire" disabled={active >= max} onClick={() => setF({ id: uid(), name: "", address: "", whatsapp: "", active: true, sort: branches.length * 10 })}><Plus size={17} /> Agregar sede</button></div>
       {f && <form className="sa-card" onSubmit={(e) => { e.preventDefault(); m.mutate({ action: "save", branch: { ...f, whatsapp: waDigits(f.whatsapp) } }); }}>
         <div className="sa-grid">

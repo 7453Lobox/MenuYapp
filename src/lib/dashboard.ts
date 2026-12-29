@@ -36,6 +36,8 @@ export type DashboardOrder = {
   tip?: number;
   code?: string;
   delivered?: boolean;
+  /** Has a receipt that is still valid: it cannot be cancelled until that one is voided in Caja. */
+  paid?: boolean;
   createdAt: string;
   confirmedAt: string | null;
   /** Sample order created from the Super Admin tab. */

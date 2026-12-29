@@ -3,7 +3,7 @@
  * write `{T}` where its id goes (it is sent as a normal parameter). Pure, so it can be tested.
  */
 export const TENANT_TABLES = [
-  'user_roles', 'categories', 'menu_items', 'menu_stock', 'site_settings', 'orders', 'subscriptions', 'payments', 'counters',
+  'user_roles', 'team_invites', 'categories', 'menu_items', 'menu_stock', 'site_settings', 'orders', 'subscriptions', 'payments', 'counters',
   'cash_sessions', 'receipts', 'table_tabs', 'kitchen_alerts', 'einvoices', 'courier_settlements', 'branches', 'media', 'commissions', 'commission_cuts', 'payment_proofs',
 ] as const;
 /** Children reached only by the id of a parent row that was already filtered. */

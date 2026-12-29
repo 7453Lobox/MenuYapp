@@ -31,7 +31,7 @@ export const access = createServerFn({ method: 'POST' })
   }).parse(input))
   .handler(async ({ data }) => {
     const { database, rows } = await import('./db.server');
-    const { randomBytes, randomUUID } = await import('node:crypto');
+    const { randomBytes } = await import('node:crypto');
     const bcrypt = await import('bcryptjs');
     const s = await import('./session.server');
     const { clearHits, hit, must, SLOW } = await import('./rate.server');
@@ -55,7 +55,7 @@ export const access = createServerFn({ method: 'POST' })
       };
     }
     if (data.action === 'login') {
-      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional(), robot: z.string().max(2048).optional(), next: z.string().max(72).optional() }).parse(p);
+      const d = z.object({ email: emailSchema, password: z.string().max(72), code: z.string().max(12).optional(), robot: z.string().max(2048).optional(), next: z.string().max(72).optional(), join: z.string().max(72).optional() }).parse(p);
       const who = `login:${d.email}`;
       const door = hit(`login-ip:${clientIp()}`, 30, 10 * 60_000);
       // Before counting tries on the account, so a robot cannot lock its owner out.
@@ -78,6 +78,10 @@ export const access = createServerFn({ method: 'POST' })
         if (d.next === undefined) return { ok: false as const, temp: true as const };
         if (strongPassword.parse(d.next) === d.password) throw new Error('Elige una contraseña distinta de la temporal');
       }
+      const { join, pendingInvite } = await import('./invites.server');
+      const waits = here && !u.is_superadmin ? await pendingInvite(db, u.id) : null;
+      // Asked before the second step, so that a backup code is not spent twice.
+      if (waits && !waits.expired && d.join === undefined) return { ok: false as const, join: true as const, renew: temp || waits.renew };
       if (u.totp) {
         if (!d.code?.trim()) return { ok: false as const, code: true as const };
         const { checkCode, findBackup } = await import('./totp.server'), backup = findBackup(u.totp_codes, d.code);
@@ -87,25 +91,37 @@ export const access = createServerFn({ method: 'POST' })
           await s.audit('2fa.recovery', `Quedan ${backup.left.length}`, u.id);
         } else if (!checkCode(u.id, u.totp, d.code)) { await s.audit('login.code', '', u.id); throw new Error('El código no es correcto. Mira el que aparece ahora en tu celular.'); }
       }
-      const restaurants = await s.myRestaurants(u.id);
+      let invite: typeof waits = null, renew = temp;
       if (here && !u.is_superadmin) {
         const [r] = await rows<{ role: TeamRole }>(db, 'SELECT role FROM user_roles WHERE tenant_id={T} AND user_id=?', [u.id]);
-        if (!r) throw new Error('Tu cuenta no tiene acceso a este restaurante');
+        if (!r) {
+          invite = waits;
+          if (!invite) throw new Error('Tu cuenta no tiene acceso a este restaurante');
+          if (invite.expired) throw new Error('La invitación venció. Pide en el restaurante que te agreguen otra vez.');
+          renew ||= invite.renew;
+          if (!await bcrypt.compare(d.join ?? '', invite.hash)) { await s.audit('login.fail', 'Clave de invitación', u.id); throw new Error('La clave del restaurante no es correcta'); }
+          if (invite.renew && !temp && strongPassword.parse(d.next) === d.password) throw new Error('Elige una contraseña distinta de la que tenías');
+        }
         // The reason is only shown to someone with a valid account, and no session is opened.
-        const lock = await lockFor(r.role);
+        const as = (r?.role ?? invite?.role)!, lock = await lockFor(as);
         // The owner enters anyway when it is suspended: that is where the plan is chosen and paid.
-        if (lock && !(lock.state === 'suspended' && canEditMenu(r.role))) return { ok: false as const, locked: lock };
+        if (lock && !(lock.state === 'suspended' && canEditMenu(as))) return { ok: false as const, locked: lock };
+      }
+      if (invite) {
+        const conn = await db.getConnection();
+        try { await conn.beginTransaction(); if (!await join(conn, u.id, invite.hash)) throw new Error('La invitación cambió. Pide la clave nueva.'); await conn.commit(); } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+        await s.audit('team.join', ROLE_LABEL[invite.role], u.id);
       }
       clearHits(who);
       await db.execute('UPDATE accounts SET last_sign_in=UTC_TIMESTAMP() WHERE id=?', [u.id]);
-      if (temp) {
+      if (renew) {
         // Only the first one to arrive changes it: two tabs cannot both use the same temporary password.
         const [r] = await db.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=? AND password_hash=?', [await bcrypt.hash(d.next!, 12), u.id, u.password_hash]) as unknown as [{ affectedRows: number }];
-        if (!r.affectedRows) throw new Error('Esa clave temporal ya se usó. Entra con tu contraseña nueva.');
-        await s.invalidate(db, u.id); u.session_version += 1; await s.audit('password.temp', '', u.id);
+        if (!r.affectedRows) throw new Error('Tu contraseña ya cambió. Entra con la nueva.');
+        await s.invalidate(db, u.id); u.session_version += 1; await s.audit(temp ? 'password.temp' : 'password.change', '', u.id);
       }
       await s.issueSession(u); await s.audit('login', '', u.id);
-      return { ok: true as const, superadmin: !!u.is_superadmin, restaurants };
+      return { ok: true as const, superadmin: !!u.is_superadmin, restaurants: await s.myRestaurants(u.id) };
     }
     if (data.action === 'logout' || data.action === 'idle') { if (actor) await s.audit(data.action === 'idle' ? 'session.idle' : 'logout'); await s.endSession(); return { ok: true as const }; }
     if (data.action === 'forgot') {
@@ -137,6 +153,8 @@ export const access = createServerFn({ method: 'POST' })
         if (!r) throw new Error('El enlace venció. Pide uno nuevo.');
         await conn.execute('UPDATE accounts SET password_hash=?,temp_until=NULL WHERE id=?', [hash, r.user_id]);
         await s.invalidate(conn, r.user_id);
+        // The link arrived at that address, so it belongs to this person.
+        await (await import('./invites.server')).proven(conn, r.user_id);
         await conn.execute('DELETE FROM password_resets WHERE user_id=?', [r.user_id]);
         await conn.commit();
         await s.audit('password.reset', '', r.user_id);
@@ -235,24 +253,35 @@ export const access = createServerFn({ method: 'POST' })
       await conn.execute('SELECT id FROM tenants WHERE id={T} FOR UPDATE');
       const members = await rows<Member>(conn, MEMBERS);
       if (role !== 'superadmin' && members.find((m) => m.id === actor.id)?.role !== role) throw new Error('Tu acceso cambió. Inicia sesión de nuevo.');
-      const safe = members.map((m) => ({ id: m.id, email: m.email, name: m.display_name ?? '', role: m.role, lastSignIn: m.lastSignIn ? new Date(m.lastSignIn).toISOString() : null }));
+      const { addToTeam, listInvites } = await import('./invites.server'), waiting = await listInvites(conn);
+      const safe = [...members.map((m) => ({ id: m.id, email: m.email, name: m.display_name ?? '', role: m.role, lastSignIn: m.lastSignIn ? new Date(m.lastSignIn).toISOString() : null, waiting: '' as '' | 'yes' | 'late' })),
+        // They hold their place, but have no access yet.
+        ...waiting.map((i) => ({ id: i.id, email: i.email, name: i.name, role: i.role, lastSignIn: null, waiting: Number(i.expired) ? 'late' as const : 'yes' as const }))];
       const limits = await readLimits(conn);
       const full = (r: TeamRole, ignore?: string) => { if (roleFull(r, safe, limits, ignore)) { const k = limitSlot(r)!; throw new Error(`No hay cupo para otra cuenta de ${ROLE_LABEL[k]} (límite: ${limits[k]}). Elimina una o pide ampliar el plan.`); } };
       if (data.action === 'team') { await conn.commit(); return { limits, counts: roleCounts(safe), members: visibleMembers(role, safe), assignable: assignableRoles(role, safe) }; }
-      let shared = false;
+      let wait = false;
       if (data.action === 'createMember') {
         const d = z.object({ name: personName, email: emailSchema, password: strongPassword, role: roleSchema }).parse(p);
         if (!assignableRoles(role, safe).includes(d.role)) throw new Error('No puedes asignar ese rol');
-        full(d.role);
+        // Written again, a waiting invitation gets a new key.
+        const again = waiting.find((i) => i.email === d.email);
+        if (again && !canManage(role, again.role)) throw new Error('No puedes modificar esta cuenta');
+        full(d.role, again?.id);
         const [old] = await rows<{ id: string; is_superadmin: boolean }>(conn, 'SELECT id,is_superadmin FROM accounts WHERE email=? FOR UPDATE', [d.email]);
-        if (old && (old.is_superadmin || safe.some((m) => m.id === old.id))) throw new Error('Ese correo ya tiene una cuenta');
-        // Someone who already works with another restaurant keeps their own password; we only add the role here.
-        const id = old?.id ?? randomUUID(); shared = !!old;
-        if (!old) await conn.execute('INSERT INTO accounts(id,email,display_name,password_hash,created_in) VALUES (?,?,?,?,?)', [id, d.email, d.name, await bcrypt.hash(d.password, 12), tenantId()]);
-        await conn.execute('INSERT INTO user_roles(tenant_id,user_id,role) VALUES ({T},?,?)', [id, d.role]);
-        await s.audit('team.add', `${ROLE_LABEL[d.role]}`, actor.id, conn, { ref: d.name });
+        if (old && (old.is_superadmin || members.some((m) => m.id === old.id))) throw new Error('Ese correo ya tiene una cuenta');
+        // Someone who already had an account keeps their own password; the one written here is only the key to join.
+        wait = (await addToTeam(conn, { ...d, createdIn: tenantId() })).waiting;
+        await s.audit(wait ? 'team.invite' : 'team.add', `${ROLE_LABEL[d.role]}`, actor.id, conn, { ref: d.name });
       } else {
         const d = z.object({ id: z.string().uuid(), password: strongPassword.optional(), role: roleSchema.optional(), name: personName.optional() }).parse(p);
+        const asked = waiting.find((i) => i.id === d.id);
+        if (asked && data.action === 'deleteMember') {
+          if (!canManage(role, asked.role)) throw new Error('No puedes modificar esta cuenta');
+          await conn.execute('DELETE FROM team_invites WHERE tenant_id={T} AND user_id=?', [d.id]);
+          await s.audit('team.deleteMember', ROLE_LABEL[asked.role], actor.id, conn, { ref: asked.name || asked.email }); await conn.commit();
+          return { ok: true as const, waiting: false };
+        }
         const target = members.find((m) => m.id === d.id);
         if (!target || d.id === actor.id || !canManage(role, target.role)) throw new Error('No puedes modificar esta cuenta');
         // Name and password belong to the person: only the restaurant that created the account, and only while it is the only one.
@@ -276,7 +305,7 @@ export const access = createServerFn({ method: 'POST' })
         await s.audit(`team.${data.action}`, ROLE_LABEL[target.role], actor.id, conn, { ref: target.display_name || target.email, changes: data.action === 'setMemberRole' ? diff({ r: ROLE_LABEL[target.role] }, { r: ROLE_LABEL[d.role!] }, { r: 'Rol' }) : data.action === 'setMemberName' ? diff({ n: target.display_name }, { n: d.name }, { n: 'Nombre' }) : [] });
       }
       await conn.commit();
-      return { ok: true as const, shared };
+      return { ok: true as const, waiting: wait };
     } catch (e) {
       await conn.rollback();
       if (e && typeof e === 'object' && 'code' in e && e.code === 'ER_DUP_ENTRY') throw new Error('Ese correo ya tiene una cuenta');

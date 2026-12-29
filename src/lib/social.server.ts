@@ -85,16 +85,16 @@ export async function finish(p: Provider, q: URLSearchParams): Promise<string> {
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
-      const [old] = await rows<Acc & { email_verified_at: unknown; created_in: number | null }>(conn, 'SELECT id,session_version,is_superadmin,email_verified_at,created_in FROM accounts WHERE email=? FOR UPDATE', [who.email]);
+      const [old] = await rows<Acc & { email_verified_at: unknown }>(conn, 'SELECT id,session_version,is_superadmin,email_verified_at FROM accounts WHERE email=? FOR UPDATE', [who.email]);
       if (old) {
         // Joining an existing account needs an address the provider has verified, and never the platform's own account.
         if (!who.verified || old.is_superadmin) throw new SocialError('usa-clave');
-        if (!old.email_verified_at && !old.created_in) {
-          // Someone could have signed up earlier with an address that was not theirs: that password stops working.
+        if (!old.email_verified_at) {
+          // Someone could have opened it earlier with an address that was not theirs: that password stops working.
           await conn.execute('UPDATE accounts SET password_hash=NULL,temp_until=NULL WHERE id=?', [old.id]);
           await invalidate(conn, old.id); old.session_version += 1;
         }
-        await conn.execute('UPDATE accounts SET email_verified_at=COALESCE(email_verified_at,UTC_TIMESTAMP()) WHERE id=?', [old.id]);
+        await (await import('./invites.server')).proven(conn, old.id);
         acc = old;
       } else {
         acc = { id: randomUUID(), session_version: 0, is_superadmin: false };

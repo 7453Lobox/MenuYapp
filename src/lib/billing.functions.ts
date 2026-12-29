@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { modulesMonthly, monthlyAmount, normalizeMode, PERIODS, planLabel } from './billing';
 import { livePromos, paymentConcept, promoPrice } from './promos';
-import { today } from './service';
+import { beforePlan, today } from './service';
 import { cop } from './money';
 import { isPhone, proofError, type Proof } from './payment-notice';
 import { proofImage } from './payment-review.functions';
@@ -54,6 +54,8 @@ export const startPayment = createServerFn({method:'POST'})
     const pricing=await readPricing(db);
     const [raw]=await rows<import('./billing.types').Subscription>(db,'SELECT plan,started_at,paid_until,cycle_end,site_mode,landing_bonus,extra_branches FROM subscriptions WHERE tenant_id={T}');
     if(!raw)throw new Error('No se encontró la suscripción');
+    // A month renews a plan already bought: the trial ends by buying one.
+    if(beforePlan(await (await import('./site.server')).readService(db)))return {ok:false as const,error:'Primero elige tu plan en «Suscripción». La mensualidad se paga después.',changed:true};
     const s=normalizeSub(raw),months=PERIODS[data.kind].months;
     const {getModules}=await import('./pos.server');
     const monthly=monthlyAmount(s.plan,Number(s.extra_branches??0),modulesMonthly(await getModules(db),pricing),pricing);

@@ -1,4 +1,5 @@
 @import "./charts.css";
+@import "./dpay.css";
 /* Super Admin of the platform */
 /* ---------- THEMES: Oscuro, Claro and Marca. Dialogs live outside .pf, so the colours hang from <html>. ---------- */
 html[data-theme="dark"]:has(.pf) { color-scheme: dark; --background: #0C0E15; --page-bg: #0C0E15; --foreground: #F4F6FA; --card: #151925; --card2: #262C3B; --glass: #151925; --border: #2B3242; --muted-foreground: #A3ACBD; --primary: #F4F6FA; --primary-hover: #DCE1EA; --primary-foreground: #0C0E15; --link: #8FB8FF; --amber: #8FB8FF; --gold: #FFC400; --up: #4CD295; --green: #4CD295; --brand-red: #FF8278; --destructive: #FF8278; --ink: #F4F6FA; --ink-2: #DCE1EA; --ink-fg: #0C0E15; --ink-muted: #566072;
@@ -109,3 +110,8 @@ html[data-theme="dark"]:has(.pf) { --side: #11141D; --side2: #202636; --side-lin
 .ts-now { display: flex; flex-wrap: wrap; gap: 8px 22px; } .ts-now b { font: 800 21px var(--font-head); margin-right: 5px; } .ts-list { display: grid; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; } .ts-list .su-tick { max-width: none; padding: 7px 12px; border-top: 1px solid var(--border); } .ts-list .su-tick:first-child { border: 0; } .ts-list small { display: block; color: var(--muted-foreground); font-size: 13.5px; } .ts-code { display: block; padding: 11px 13px; border-radius: 9px; background: var(--card2); font: 600 14px ui-monospace, monospace; overflow-wrap: anywhere; } .ts-danger { border-color: var(--brand-red); } .ts-ask { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 
 .su-key { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; } .su-key code { padding: 12px 18px; border-radius: 10px; background: var(--card2); font: 700 24px ui-monospace, monospace; letter-spacing: .03em; user-select: all; } .su-steps { display: grid; gap: 6px; padding-left: 20px; list-style: decimal; font-size: 15px; } .su-steps b { overflow-wrap: anywhere; }
+/* Sections shared with the restaurant's panel: the file already draws the card and the title. */
+.co-body { display: grid; gap: 20px; min-width: 0; grid-template-columns: minmax(0, 1fr); } .co-body[hidden] { display: none; }
+.co-body > section { min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.co-body > section > div:first-child h2 { display: none; }
+.co-view { display: flex; gap: 6px; } .co-view button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 14px; font-weight: 600; } .co-view button.on { background: var(--ink); color: var(--ink-fg); border-color: transparent; }

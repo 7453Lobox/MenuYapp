@@ -11,7 +11,7 @@ es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado. En un servid
 # shellcheck source=/dev/null
 . "$FICHA"
 umask 077
-DIR="$CARPETA/copias"; mkdir -p "$DIR"; T=$(mktemp -d "$DIR/.trabajo.XXXXXX"); trap 'rm -rf "$T"' EXIT
+carpeta_copias; T=$(mktemp -d "$DIR/.trabajo.XXXXXX"); trap 'rm -rf "$T"' EXIT
 aqui() { find "$DIR" -maxdepth 1 -name '*.sql.gz' -printf '%f  %k KB\n' | sed 's/\.sql\.gz//' | sort -r; }
 fuera() { [ -f "$NUBE" ] || return 0; nube lista; }
 # Deja la copia abierta en $T: base.sql.gz y .env

@@ -46,7 +46,7 @@ function Email({ a }: { a: MyAccount }) {
   const [email, setEmail] = useState(a.email), [password, setPassword] = useState(""), m = useAct("Correo cambiado. Desde ahora entras con el nuevo.", () => setPassword(""));
   useEffect(() => setEmail(a.email), [a.email]);
   return <section><h2>Correo para entrar</h2><form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate({ action: "email", email, password }); }}><label>Correo<input className="adm-field" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-    {email.trim().toLowerCase() !== a.email && <><label>Tu contraseña actual<PasswordField value={password} onChange={setPassword} placeholder="Para confirmar que eres tú" autoComplete="current-password" /></label><button className="btn-fire" disabled={!password || m.isPending}>{m.isPending ? "Cambiando…" : "Cambiar correo"}</button></>}</form></section>;
+    {email.trim().toLowerCase() !== a.email && <><label>Tu contraseña actual<PasswordField value={password} onChange={setPassword} placeholder="Para confirmar que eres tú" autoComplete="current-password" /></label><p>Si entras con Google, Facebook o Apple, esa conexión se quita: vuelve a entrar con la cuenta del correo nuevo.</p><button className="btn-fire" disabled={!password || m.isPending}>{m.isPending ? "Cambiando…" : "Cambiar correo"}</button></>}</form></section>;
 }
 function Sessions({ a }: { a: MyAccount }) {
   const m = useAct("Sesión cerrada");

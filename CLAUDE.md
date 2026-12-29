@@ -49,6 +49,9 @@ Las pestañas viven en `src/components/admin/super/`; los datos salen de `src/li
 ## Comisiones, reportes y copias
 - `commission.server.ts`: apagada de fábrica. Al encender un restaurante, cada pedido confirmado deja una línea fija en `commissions` con la regla de ese momento; el cancelado deja su devolución; el mes se cierra solo en `commission_cuts`. `syncOne` se puede repetir sin duplicar. La web promete «0 % de comisión»: si se activa para clientes nuevos hay que cambiar esos textos y los términos.
 - `reports.server.ts`: todos los reportes devuelven tarjetas, barras y tabla con la misma forma; la pantalla, el Excel y la impresión salen de ahí.
+- Dar un rol: siempre con `addToTeam` (`invites.server.ts`). Si el correo ya tenía cuenta sin comprobar, queda en `team_invites` y no hay rol hasta escribir la clave o comprobar el correo (`proven`). Nunca insertar en `user_roles` a una cuenta que ya existía sin pasar por ahí.
+- Un pedido con comprobante vigente no se cancela ni vuelve a pendiente: usar `cancelOrder`/`setStatus` de `pos.server.ts`.
+- Copias en `/var/backups/menuyapp` (solo root), nunca en la carpeta del sitio.
 - Copias: `deploy/nube.mjs` (cifra y sube a R2), `respaldo.sh`, `activar-copias.sh`, `restaurar.sh`. Las claves de la nube viven en `/etc/menuyapp-nube.conf`, solo de root, nunca en `.env`. El estado queda en `platform_settings.backup_last`.
 - `robot.server.ts`: Turnstile al entrar, registrarse, recuperar contraseña y pedir información. Si Cloudflare se cae, deja pasar.
 

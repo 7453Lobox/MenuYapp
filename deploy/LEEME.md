@@ -40,7 +40,7 @@ cd /home/xatrix && unzip -q -o MenuyApp-VPS.zip && cd menuyapp-vps && bash actua
 Guarda una copia antes y, si la nueva no arranca, vuelve sola a la anterior. Para volver tú: `bash actualizar.sh --volver`.
 
 ## Copias de seguridad
-La copia diaria (4:15 a. m.) se programa sola al instalar o actualizar. Quedan 14 días en `private/menuyapp/copias`. Para guardarlas también fuera del servidor, en Cloudflare R2:
+La copia diaria (4:15 a. m.) se programa sola al instalar o actualizar. Quedan 14 días en `/var/backups/menuyapp`, una carpeta que solo abre root. Para guardarlas también fuera del servidor, en Cloudflare R2:
 
 1. En Cloudflare: **R2 Object Storage** → **Create bucket** → nombre `menuyapp-copias` → **Create bucket**. Déjalo privado.
 2. En R2 → **Manage API tokens** → **Create API token**: permiso **Object Read & Write**, solo para el bucket `menuyapp-copias`. Copia la dirección S3, el **Access Key ID** y el **Secret Access Key** (este último se muestra una sola vez).

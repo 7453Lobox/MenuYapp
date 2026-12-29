@@ -8,7 +8,7 @@ es_root; [ -f "$FICHA" ] || alto "MenuYApp aún no está instalado."
 # shellcheck source=/dev/null
 . "$FICHA"
 umask 077
-DIR="$CARPETA/copias"; mkdir -p "$DIR"; AHORA=$(date -u +%Y%m%d-%H%M%S)
+carpeta_copias; AHORA=$(date -u +%Y%m%d-%H%M%S)
 # Dos copias en el mismo segundo no se pisan.
 while [ -e "$DIR/$AHORA.sql.gz" ]; do sleep 1; AHORA=$(date -u +%Y%m%d-%H%M%S); done
 T=$(mktemp -d "$DIR/.trabajo.XXXXXX"); OK=false; PESO=0; ESTADO=off; FALLO=""

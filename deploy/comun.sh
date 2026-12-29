@@ -44,8 +44,23 @@ apuntar() { ln -sfn "$1" "$2/actual.nuevo"; mv -Tf "$2/actual.nuevo" "$2/actual"
 GUIONES=/usr/local/lib/menuyapp
 NUBE=/etc/menuyapp-nube.conf
 TAREA=/etc/cron.d/menuyapp
+RESPALDOS=/var/backups/menuyapp
 UNIDAD=/etc/systemd/system/$SERVICIO
 node_de() { local n; n=$(sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$UNIDAD" 2>/dev/null | head -1); [ -x "$n" ] && echo "$n" || command -v node; }
+# Deja DIR lista: solo root entra. Trae lo que había en la carpeta del sitio, que el propio sitio podía leer o borrar.
+carpeta_copias() {
+  local vieja="$CARPETA/copias"; DIR=$RESPALDOS
+  [ ! -L "$DIR" ] || alto "$DIR es un acceso directo y no una carpeta. Escríbeme antes de seguir."
+  install -d -m 700 -o root -g root "$DIR"
+  if [ -d "$vieja" ] && [ ! -L "$vieja" ]; then
+    # Solo archivos con nombre de copia; nunca accesos directos.
+    find "$vieja" -maxdepth 1 -type f \( -name '[0-9]*-[0-9]*.sql.gz' -o -name '[0-9]*-[0-9]*.env' -o -name antes-de-restaurar.env -o -name .ultima-nube \) -exec mv -n -t "$DIR" -- {} + || aviso "Algunas copias siguen en $vieja (¿falta espacio?)"
+    find "$DIR" -maxdepth 1 -type l -delete
+    find "$DIR" -maxdepth 1 -type f -exec chown root:root {} + -exec chmod 600 {} +
+    find "$vieja" -mindepth 1 -maxdepth 1 -type d -name '.trabajo.*' -exec rm -rf {} +
+    if rmdir "$vieja" 2>/dev/null; then bien "Las copias anteriores pasaron a $DIR"; else aviso "Quedaron archivos en $vieja: revísalos."; fi
+  fi
+}
 # Ejecuta una orden de la nube con las claves de su archivo. Nunca se ven en la lista de programas.
 nube() ( local k; for k in R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY BACKUP_KEY; do export "$k=$(dato "$NUBE" "$k")"; done; "$(node_de)" "$AQUI/nube.mjs" "$@" )
 # Deja los guiones de copia en una carpeta de root y programa la copia diaria a las 4:15.

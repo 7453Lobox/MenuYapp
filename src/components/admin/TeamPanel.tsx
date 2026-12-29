@@ -34,20 +34,20 @@ export function TeamPanel({ me }: { me: TeamRole }) {
   const [role, setR] = useState<TeamRole>("caja");
   const [pwFor, setPwFor] = useState<string | null>(null);
   const [newPw, setNewPw] = useState("");
-  const [toDelete, setToDelete] = useState<{ id: string; email: string } | null>(null);
-  const [ready, setReady] = useState<{ name: string; email: string; role: string } | null>(null);
+  const [toDelete, setToDelete] = useState<{ id: string; email: string; waiting: boolean } | null>(null);
+  const [ready, setReady] = useState<{ name: string; email: string; role: string; waiting: boolean } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["team"] });
   const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "No se pudo completar");
 
   const add = useMutation({
     mutationFn: () => create({ data: { name, email, password: pw, role: role as Exclude<TeamRole, "superadmin"> } }),
-    onSuccess: () => { toast.success(`Cuenta creada para ${name}. Entrégale su contraseña temporal.`); setReady({ name: name.trim(), email: email.trim().toLowerCase(), role: ROLE_LABEL[role] }); setNewName(""); setEmail(""); setPwd(""); refresh(); },
+    onSuccess: (r) => { const waiting = "waiting" in r && !!r.waiting; toast.success(waiting ? `${name} ya tenía cuenta. Falta que entre con la clave que escribiste.` : `Cuenta creada para ${name}. Entrégale su contraseña temporal.`); setReady({ name: name.trim(), email: email.trim().toLowerCase(), role: ROLE_LABEL[role], waiting }); setNewName(""); setEmail(""); setPwd(""); refresh(); },
     onError: err,
   });
   const pwM = useMutation({ mutationFn: (id: string) => setPw({ data: { id, password: newPw } }), onSuccess: () => { toast.success("Contraseña asignada"); setPwFor(null); setNewPw(""); }, onError: err });
   const roleM = useMutation({ mutationFn: (v: { id: string; role: TeamRole }) => setRole({ data: { id: v.id, role: v.role as Exclude<TeamRole, "superadmin"> } }), onSuccess: () => { toast.success("Rol actualizado"); refresh(); }, onError: err });
   const nameM = useMutation({ mutationFn: (id: string) => setName({ data: { id, name: editName } }), onSuccess: () => { toast.success("Nombre actualizado"); setNameFor(null); refresh(); }, onError: err });
-  const delM = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: () => { toast.success("Acceso eliminado"); refresh(); }, onError: err });
+  const delM = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: () => { toast.success("Listo, ya no puede entrar"); refresh(); }, onError: err });
 
   const roles = q.data?.assignable ?? [];
   const limits = q.data?.limits, counts = q.data?.counts;
@@ -63,7 +63,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
         <h2 className="text-lg">Equipo y accesos</h2>
         {limits && counts && <div className="flex flex-wrap gap-1.5">
           {LIMITED_ROLES.filter((r) => limits[r] > 0 || counts[r] > 0).map((r) => (
-            <span key={r} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${counts[r] >= limits[r] ? "bg-destructive text-foreground" : "bg-[var(--card2)]"}`}>{ROLE_LABEL[r]} {counts[r]}/{limits[r]}</span>
+            <span key={r} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${counts[r] >= limits[r] ? "bg-destructive text-background" : "bg-[var(--card2)]"}`}>{ROLE_LABEL[r]} {counts[r]}/{limits[r]}</span>
           ))}
         </div>}
       </div>
@@ -73,7 +73,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
       {q.isLoading ? <p className="text-muted-foreground">Cargando equipo…</p> : q.isError ? <p className="text-destructive">No se pudo cargar el equipo.</p> : (
         <div className="space-y-3">
           {(q.data?.members ?? []).map((m) => {
-            const can = canManage(me, m.role);
+            const manage = canManage(me, m.role), can = manage && !m.waiting;
             return (
               <article key={m.id} className="rounded-xl border bg-[var(--card2)] p-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
@@ -82,6 +82,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
                     <p className="truncate font-semibold">{m.name || <span className="text-destructive">Sin nombre</span>}</p>
                     <p className="truncate text-xs text-muted-foreground">{m.email}</p>
                     <p className="text-xs text-muted-foreground">{ROLE_LABEL[m.role]} · {DESC[m.role]}</p>
+                    {m.waiting && <p className="mt-1 text-xs font-semibold text-[var(--amber)]">{m.waiting === "late" ? "La invitación venció. Agrega a esta persona otra vez para darle una clave nueva." : "Falta que entre: usa su contraseña de siempre y, la primera vez, la clave que le diste."}</p>}
                   </div>
                   {can && roles.length > 1 && (
                     <select aria-label="Rol" className="rounded-md border bg-card px-2 py-1 text-sm" value={m.role} onChange={(e) => roleM.mutate({ id: m.id, role: e.target.value as TeamRole })}>
@@ -89,9 +90,9 @@ export function TeamPanel({ me }: { me: TeamRole }) {
                     </select>
                   )}
                   {can && <button className="btn-ghost" onClick={() => { setNameFor(nameFor === m.id ? null : m.id); setEditName(m.name); }}><Pencil size={15} /> Nombre</button>}
-                  {can && <SendAccess who={{ name: m.name, email: m.email, role: ROLE_LABEL[m.role] }} />}
+                  {manage && m.waiting !== "late" && <SendAccess who={{ name: m.name, email: m.email, role: ROLE_LABEL[m.role], waiting: !!m.waiting }} />}
                   {can && <button className="btn-ghost" onClick={() => { setPwFor(pwFor === m.id ? null : m.id); setNewPw(""); }}><KeyRound size={15} /> Nueva contraseña</button>}
-                  {can && <button className="grid h-9 w-9 place-items-center rounded-lg bg-destructive text-foreground" aria-label={`Eliminar acceso de ${m.email}`} onClick={() => setToDelete({ id: m.id, email: m.name || m.email })}><Trash2 size={15} /></button>}
+                  {manage && <button className="grid h-9 w-9 place-items-center rounded-lg bg-destructive text-background" aria-label={`${m.waiting ? "Cancelar la invitación" : "Eliminar acceso"} de ${m.email}`} onClick={() => setToDelete({ id: m.id, email: m.name || m.email, waiting: !!m.waiting })}><Trash2 size={15} /></button>}
                   {!can && m.role === "owner" && <span className="text-xs text-muted-foreground">Cuenta protegida</span>}
                 </div>
                 {nameFor === m.id && (
@@ -113,7 +114,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
         </div>
       )}
 
-      {ready && <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-[var(--card2)] p-4" role="status"><p className="min-w-0 flex-[1_1_240px]"><b>La cuenta de {ready.name} está lista.</b><span className="block text-sm text-muted-foreground">Envíale el link y su correo. La contraseña no va en el mensaje: dásela en persona o por llamada.</span></p><SendAccess who={ready} className="btn-fire sm" /><button type="button" className="btn-ghost sm" onClick={() => setReady(null)}>Listo</button></div>}
+      {ready && <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-[var(--card2)] p-4" role="status"><p className="min-w-0 flex-[1_1_240px]"><b>{ready.waiting ? `${ready.name} ya tenía una cuenta con ese correo.` : `La cuenta de ${ready.name} está lista.`}</b><span className="block text-sm text-muted-foreground">{ready.waiting ? "Entra con su contraseña de siempre y, solo la primera vez, escribe la clave que acabas de poner. Dásela en persona o por llamada; vence en 7 días. Si no recuerda su contraseña, que use «¿Olvidaste tu contraseña?»." : "Envíale el link y su correo. La contraseña no va en el mensaje: dásela en persona o por llamada."}</span></p><SendAccess who={ready} className="btn-fire sm" /><button type="button" className="btn-ghost sm" onClick={() => setReady(null)}>Listo</button></div>}
       {roles.length > 0 && (
         <form className="space-y-3 rounded-xl border p-4" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) { toast.error("Escribe el nombre del empleado"); return; } if (pw.length < 8) { toast.error("La contraseña temporal debe tener al menos 8 caracteres"); return; } add.mutate(); }}>
           <h3 className="flex items-center gap-2 text-base"><UserPlus size={17} /> Crear acceso</h3>
@@ -131,7 +132,7 @@ export function TeamPanel({ me }: { me: TeamRole }) {
           </>}
         </form>
       )}
-      <ConfirmDialog open={!!toDelete} title="¿Eliminar este acceso?" text={toDelete ? `La cuenta de ${toDelete.email} ya no podrá entrar al panel de ${brandName}.` : ""}
+      <ConfirmDialog open={!!toDelete} title={toDelete?.waiting ? "¿Cancelar la invitación?" : "¿Eliminar este acceso?"} text={toDelete ? `La cuenta de ${toDelete.email} ya no podrá entrar al panel de ${brandName}.` : ""}
         onCancel={() => setToDelete(null)} onConfirm={() => { if (toDelete) delM.mutate(toDelete.id); setToDelete(null); }} />
     </section>
   );

@@ -131,7 +131,7 @@ const options = (value: unknown): Picked[] => {
 type OrderRow = {
   id: string; customer_name: string; customer_phone: string; delivery: Delivery;
   table_number: string; address: string; payment: DashboardOrder["payment"]; cash_with: string;
-  notes: string; status: OrderStatus; total: number; tip: number; code: string | null; delivered_at: string | Date | null; served_at: string | Date | null; created_at: string | Date; confirmed_at: string | Date | null; is_demo?: number | boolean;
+  notes: string; status: OrderStatus; total: number; tip: number; code: string | null; paid: number; delivered_at: string | Date | null; served_at: string | Date | null; created_at: string | Date; confirmed_at: string | Date | null; is_demo?: number | boolean;
 };
 type ItemRow = {
   id: string; order_id: string; item_id: string; category_id: string; name: string;
@@ -157,7 +157,7 @@ export const getDashboardOrders = createServerFn({ method: "POST" })
       const { getModules } = await import("@/lib/pos.server");
       const onlySent = (await getModules(db).catch(() => ({ caja: false }))).caja ? " AND (code IS NULL OR wa_received_at IS NOT NULL OR status='confirmed')" : "";
       const b = (await import("@/lib/scope.server")).inScope("branch_id");
-      const orderRows = await rows<OrderRow>(db, `SELECT id,customer_name,customer_phone,delivery,table_number,address,IF(source='mesero','Mesa (cobro en caja)',payment) AS payment,cash_with,notes,status,total,tip,code,delivered_at,served_at,created_at,confirmed_at,is_demo
+      const orderRows = await rows<OrderRow>(db, `SELECT id,customer_name,customer_phone,delivery,table_number,address,IF(source='mesero','Mesa (cobro en caja)',payment) AS payment,cash_with,notes,status,total,tip,code,(EXISTS(SELECT 1 FROM receipts r WHERE r.tenant_id={T} AND r.voided_at IS NULL AND (r.id=orders.receipt_id OR r.tab_id=orders.tab_id))) AS paid,delivered_at,served_at,created_at,confirmed_at,is_demo
         FROM orders WHERE tenant_id={T} AND created_at>=? AND created_at<?${onlySent}${b.sql} ORDER BY created_at DESC LIMIT 1000`, [sqlDate(data.from), sqlDate(data.to), ...b.values]);
       const itemRows = orderRows.length ? await rows<ItemRow>(db, `SELECT i.id,i.order_id,i.item_id,i.category_id,i.name,i.unit_base_price,i.unit_cost,i.quantity,i.unit_addons_total,i.line_total,i.addons,i.note
         FROM order_items i JOIN (
@@ -180,6 +180,7 @@ export const getDashboardOrders = createServerFn({ method: "POST" })
         tip: Number(o.tip ?? 0),
         code: o.code ?? "",
         delivered: !!(o.delivered_at || o.served_at),
+        paid: !!Number(o.paid),
         createdAt: isoDate(o.created_at)!,
         confirmedAt: isoDate(o.confirmed_at),
         demo: !!o.is_demo,
@@ -200,12 +201,11 @@ export const setOrderStatus = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["pending", "confirmed", "cancelled"]) }).parse(d))
   .handler(async ({ data }) => {
     await requireDashboardRole();
-    const { database, rows } = await import("@/lib/db.server");
-    const db = database();
-    const b = (await import("@/lib/scope.server")).inScope("branch_id");
-    await db.execute(`UPDATE orders SET status=?,confirmed_at=IF(?='confirmed',UTC_TIMESTAMP(3),NULL),wa_received_at=IF(status='confirmed',COALESCE(wa_received_at,UTC_TIMESTAMP(3)),IF(status='pending' AND kitchen='none' AND receipt_id IS NULL,NULL,wa_received_at)),updated_at=UTC_TIMESTAMP(3) WHERE tenant_id={T} AND id=?${b.sql}`, [data.status, data.status, data.id, ...b.values]);
-    const updated = await rows<{ id: string }>(db, `SELECT id FROM orders WHERE tenant_id={T} AND id=?${b.sql}`, [data.id, ...b.values]);
-    if (!updated.length) throw new Error("No se pudo actualizar el pedido");
+    const pos = await import("@/lib/pos.server");
+    try {
+      const o = await pos.setStatus(data.id, data.status);
+      if (o && data.status !== "confirmed") await (await import("@/lib/session.server")).audit(data.status === "cancelled" ? "order.cancel" : "order.reopen", "Desde Inicio", null, undefined, { ref: o.code ?? "" });
+    } catch (e) { if (pos.isPosError(e)) throw e; throw new Error("No se pudo actualizar el pedido"); }
     const { publish } = await import("@/lib/realtime.server");
     publish({ type: "orders" }); publish({ type: "status", order: data.id });
     return { ok: true };

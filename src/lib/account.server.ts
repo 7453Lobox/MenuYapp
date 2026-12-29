@@ -48,6 +48,8 @@ export async function changeEmail(a: Actor, email: string, password: string) {
   catch (e) { if (e && typeof e === 'object' && 'code' in e && e.code === 'ER_DUP_ENTRY') throw new Error('No se puede usar ese correo'); throw e; }
   // Links to recover the password sent to the old address stop working, and so do the other devices.
   await db.execute('DELETE FROM password_resets WHERE user_id=?', [a.id]); await db.execute('DELETE FROM sessions WHERE user_id=? AND token_hash<>?', [a.id, mine()]);
+  // Google, Facebook or Apple belonged to the old address, and so did the invitations sent to it.
+  await db.execute('DELETE FROM identities WHERE user_id=?', [a.id]); await db.execute('/*all-tenants*/ DELETE FROM team_invites WHERE user_id=?', [a.id]);
   await audit('account.email', '', a.id, db, { changes: diff({ e: a.email }, { e: email }, { e: 'Correo' }) });
 }
 /** One session, or every other one when there is no key. */
@@ -74,7 +76,7 @@ export async function closeAccount(a: Actor, password: string) {
       closed.push(x.slug);
     }
     await audit('account.close', '', a.id, conn, { ref: a.id.slice(0, 8) });
-    await conn.execute('/*all-tenants*/ DELETE FROM user_roles WHERE user_id=?', [a.id]); await conn.execute('DELETE FROM identities WHERE user_id=?', [a.id]); await conn.execute('DELETE FROM password_resets WHERE user_id=?', [a.id]);
+    await conn.execute('/*all-tenants*/ DELETE FROM user_roles WHERE user_id=?', [a.id]); await conn.execute('/*all-tenants*/ DELETE FROM team_invites WHERE user_id=?', [a.id]); await conn.execute('DELETE FROM identities WHERE user_id=?', [a.id]); await conn.execute('DELETE FROM password_resets WHERE user_id=?', [a.id]);
     await conn.execute("UPDATE accounts SET email=?,display_name='Cuenta cerrada',phone='',photo=NULL,password_hash=NULL,totp=NULL,totp_next=NULL,totp_codes=NULL,blocked=1 WHERE id=?", [`cerrada-${a.id}@cuenta.invalid`, a.id]);
     await invalidate(conn, a.id);
   });
